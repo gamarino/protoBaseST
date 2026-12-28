@@ -30,7 +30,7 @@ deals := db run: [:tr | | s ann pat |
     ann := s create: 'erp.User' with: { 'login' -> 'ann'. 'name' -> 'Ann Lee' }.
     pat := s create: 'erp.Person' with: { 'name' -> 'Pat Doe'. 'company' -> 'Globex' }.
     #(1 2 3 4) collect: [:n |
-        s create: 'erp.Opportunity' with: { 'number' -> n. 'title' -> 'deal ' , n printString. 'amount' -> (Decimal fromString: (#('12000' '0' '0' '30000') at: n)). 'owner' -> ann. 'contact' -> pat }]].
+        s create: 'erp.Opportunity' with: { 'number' -> n. 'title' -> ('deal ' , n printString). 'amount' -> (Decimal fromString: (#('12000' '0' '0' '30000') at: n)). 'owner' -> ann. 'contact' -> pat }]].
 
 "An exception names one deal and says why. It is recorded, with its author, and then accepted."
 db run: [:tr | | s id |

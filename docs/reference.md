@@ -211,8 +211,9 @@ not failed) reading that root leaves the commit with no candidate, and the full 
 permission (`PBTransaction >> _prepassUnavailable:`). It builds each new version from the
 *current* roots, with this transaction's writes set or removed. Nothing is merged: a write replaces its
 root or cell, except a linked write, whose intentions are reapplied on the current collection (see
-[Linked collections](#linked-collections)). The reserved roots `__intentLog` (left by a writer of an intents mode, R55) and
-`__commitReport` (D77) are dropped unless the commit writes them. Atoms are saved before the lock
+[Linked collections](#linked-collections)). The reserved root `__intentLog` (left by a writer of an intents mode, R55) is dropped unless the
+commit writes it; `__commitReport` (D77) holds the reports of the commit that wrote the version and is dropped by
+the next commit that has none, unless that commit writes it itself (phase 5, Task 12). Atoms are saved before the lock
 is taken, once. The round ends with one flush and one
 publish: the storage epoch advances once per round, and every commit keeps its own version in
 the history. A commit alone in the queue runs exactly the single-commit protocol (the same
@@ -2454,6 +2455,7 @@ rewritten.
 | `aSession verifiedQueriesOf: aTypeName` | The verified queries in force about the type (`PBStatements verifiedQueriesOf:in:`); an unknown type is `PBValidationError` "The semantic catalog describes no type '<name>'". |
 | `aSession listEntities`, `listEntities: aFilter` | `'type_name'`, `'label'` and `'meaning'` of each type, by type name, retired types left out; with a filter, those whose name, meaning, labels or synonyms contain it, both folded as Python's `str.casefold` folds them (`PBSemanticSession class >> casefold:`, `PBCaseFolding casefold:`). A filter that is not a String is `PBUserError`. |
 | `aSession version` | `'number'` and `'ref'`, the version's reference in base64, which `aDatabase snapshotAt:` takes. |
+| `aSession commitReport` | The commit report of the session's version (`__commitReport`; D77, decision P5-40): the reports of the warned and audited rules the commit that wrote the version violated, each a map of `'rule'`, `'kind'` (`'commit'`), `'version'`, `'checked'`, `'conforming'`, `'exempted'`, `'violators'` (at most 20 cell names, in code-point order), in rule order; `#()` when it violated none. A transaction's session reads the version the transaction started from (its own commit's report is the next version's) and records nothing. A value that is not a List, or an element that is not a valid commit report, is `PBCorruptionError` naming the root and the element's position. |
 | `aSession reports`, `aSession writeReports` | The stored audit reports (`__semanticReports`) and write reports (`__semanticWriteReports`), rule to `'rule'`, `'kind'`, `'version'`, `'checked'`, `'conforming'`, `'exempted'`, `'violators'`. A root that is not a Dictionary, or an entry that is not a valid report of the root's kind stored under its own rule, is `PBCorruptionError` naming the root and the rule. |
 | `PBSemanticSession class >> ruleName: aTypeName constraint: aConstraint` | `Type.constraint`, the type being the one that declares the rule (its `'inherited_from'` on a subtype). |
 
@@ -2461,7 +2463,7 @@ rewritten.
 and records in the transaction's read set what rc6 records (`tests/unit/semantic_tx_reads.st`): every root whose
 name starts with `__` (the semantic catalog, statements, reports, notes, the module list; reserved for the format,
 R37) is read from that version outside the read set, so `describe:`, `catalog`, `listEntities`,
-`verifiedQueriesOf:`, `statementView:`, `reports`, `writeReports` and `version` record nothing; an entity a query
+`verifiedQueriesOf:`, `statementView:`, `commitReport`, `reports`, `writeReports` and `version` record nothing; an entity a query
 reaches is read through the transaction (`getMutable:`, `getRootObject:`), which records its `#cell`, or the whole
 root a query from a root reads, as any read does (R22.semantic); the notes of an entity record the `#key` of its cell
 in `__semanticNotes` with the base entry's token, or the root `__semanticNotes` absent while it does not exist (rc6
@@ -2503,6 +2505,33 @@ statement changes alter what a structural rule evaluates is refused with Task 15
 note:value:`) sets a note of an entity (`nil` removes it), checked by rc6's `check_name` and `checked_value`
 (`PBEntityWriter class >> checkNoteName:type:model:`, `checkedNoteValue:`). Notes are stored in `__semanticNotes`
 (cell, then note name, then value), and the transaction's session reads its own pending notes.
+
+**Rule levels, audits and reports** (phase 5, Task 12; decision P5-40). The statement kinds `'rule_level'`,
+`'rule_exception'` and `'verified_query'` are written as every other kind, with rc6's checks: a rule statement names a
+rule (`Type.constraint`), never a structural one when it states a value, an exception names the rule where it is
+declared and its value is a pair (cell name, reason), a level is one of `'described'`, `'warned'`, `'audited'`, and a
+checked level is refused on a rule a commit cannot check (`_check_rule_level_checkable`); a verified query's value is
+`{question, tree, parameters?}`, its parameters declared as its tree reads them, its tree without `'since'`, a query
+(`PBSemanticQueryEngine check:`), and not refused by every query over the catalog (rc6 check_verified_reads,
+`PBSemanticDiagnosis refuseBeforeReading:session:`). At commit, outside the root and after the `#ending` claim, the
+warned and audited rules of every entity the commit wrote are evaluated (`PBConstraints checkCommit:` answers
+`PBRules commitReports:touched:items:reader:`), skipping the entities an exception in force exempts; a violation
+never refuses the commit. Under the root, the commit writes the reports (`PBSemanticCommit class >>
+reportsInto:current:state:version:writes:`, engine code): `__commitReport` the List of `ValidationReport` records of
+the rules it violated, `__semanticWriteReports` each of them under its rule (D99), and, for an audit,
+`__semanticReports` its report under its rule, the audited rule's write report removed. The tables are merged onto
+the roots current at publication and record no precondition. `audit:` runs a rule over every stored entity of its
+type family, over a snapshot of the version the transaction read, outside every lock, then reads the cell names and
+each cell of the family through the transaction and records `#key` of the rule in `__semanticReports` (the root
+absent while there is none), so a concurrent audit of the same rule, a new entity of the family or a change of a
+cell it read conflicts its commit, and two audits of two rules compose.
+
+| Message | Meaning |
+|---|---|
+| `aSession audit: aRule` | Audit the operational rule aRule (`Type.constraint`, `<relationship>.key` of a key not enforced, or `<type>.<field>.required`, D92) and answer its report: `'rule'`, `'kind'` (`'audit'`), `'version'` (the version the transaction read), `'checked'`, `'conforming'`, `'exempted'`, `'violators'` (at most 20 cell names). The commit stores it under aRule in `__semanticReports`. A rule the catalog does not hold, a structural one or one that cannot be audited is `PBValidationError` with rc6's text; through a snapshot's session it is the read-only `PBUserError`. The pending writes and statements of the transaction are not read. |
+| `PBRules class >> auditAt: aSnapshot rule: aRule` | The report `audit:` answers in a transaction that reads aSnapshot's version; nothing is written (rc6 `semantic/rules.py:481` audit_at). |
+| `PBRules class >> commitReports: aModel touched: anArray items: anItems reader: aReader` | The reports of the warned and audited rules the entities anArray (`{ cell name. record }` pairs) violate, without the version, in rule order; each rule evaluated through `PBConstraints evaluateRule:record:reader:what:`, refused with the space root held. |
+| `PBSemanticCommit class >> reportsInto: anObjects current: aCurrentObjects state: aState version: aVersion writes: aWrites` | Engine only, under the root: the root map with the audit reports, the commit reports and `__commitReport` written, or `__commitReport` removed when the commit has none and did not write it. |
 
 | Message | Meaning |
 |---|---|
@@ -2634,16 +2663,16 @@ back as an opaque atom of its type name.
 | `#create`, `#update`, `#link`, `#unlink` (enabled) | 9 | `semantic/entities.py:1578`, `:1606`, `:1717` (Operations) and `semantic/constraints.py:211` check_commit |
 | `#relate`, `#unrelate`, `#supersede` (enabled) | 10 | `semantic/entities.py:1731`, `:1877`, `:1775` and `:1835` link_lineage |
 | `#invoke` (enabled) | 11 | `semantic/entities.py:2113` Operations.invoke, `semantic/constraints.py:621` requires_error |
-| `#audit` | 12 | `semantic/rules.py:459` audit |
+| `#audit` (enabled) | 12 | `semantic/rules.py:459` audit |
 | `#note`, `#acceptPolicy` (enabled) | 13 | `semantic/session.py:399` note, `semantic/notes.py:53`, `:70`; `transactions.py:2497` accept_policy, `semantic/statements.py:1663` |
 | `#proposeExtension` | 15 (moved from 13, P5-39) | `session.py:340` extend |
 | `#reclassify`, `#proposeType` | 14 | `semantic/entities.py:2017`; `semantic/session.py:357` declare_type |
 | `#proposeMigration`, `#promote`, `#backfill` | 15 | `semantic/session.py:324`, `semantic/migrations.py:1389`; `session.py:1106`, `migrations.py:2072`; `migrations.py:1848` |
-| `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query; 14 data_type; 15 migration and data_extension (P5-39); 13 every other kind (enabled) | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
+| `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query (enabled); 14 data_type; 15 migration and data_extension (P5-39); 13 every other kind (enabled) | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
 | `{ #maintainedAggregate }` (enabled) | 9 | `semantic/entities.py:1254` _write and _propagate (computed_stored), `:609` |
 | `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }`, `{ #endIndex }` (enabled) | 10 | `semantic/constraints.py:409`, `:149`; `entities.py:1731` (D108), `:1835`, `:1700-1706` (index_by) |
 | `{ #invariants }`, `{ #relationshipInvariants }`, `{ #versionBinding }` (enabled) | 11 | `semantic/constraints.py:203`, `:610`; `semantic/entities.py:1266` |
-| `{ #warnedRules }`, `{ #auditedRules }` | 12 | `semantic/rules.py:162` commit_reports |
+| `{ #warnedRules }`, `{ #auditedRules }` (enabled) | 12 | `semantic/rules.py:162` commit_reports |
 | `{ #dataExtensions }` | 15 (moved from 13, P5-39) | `semantic/statements.py:626` |
 | `{ #dataTypes }` | 14 | `semantic/statements.py:609` |
 | `{ #migrations }` | 15 | `semantic/entities.py:553` |

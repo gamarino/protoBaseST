@@ -1205,9 +1205,10 @@ PBStatements class >> newStatementId
  statementKinds, its subject one the kind takes (_checkSubject:kind:subject:stating:), its value of the kind's shape
  (for a proposed or accepted statement), with the defined-concept checks (no qualifiers, D101; an expression over
  the declared kinds, D90), its qualifiers a map from non-empty str, its evidence a sequence of non-empty str, its
- reason a str, and a retracted or superseded statement states a reason. The checks of the kinds the write gate
- still refuses (verified_query, rule_level and rule_exception: Task 12; migration and data_extension: Task 15;
- data_type: Task 14) are those tasks': the session's gate refuses those kinds before this check runs."
+ reason a str, and a retracted or superseded statement states a reason; a rule_level a commit checks is refused on
+ a rule the commit cannot check (phase 5, Task 12). The checks of the kinds the write gate still refuses (migration
+ and data_extension: Task 15; data_type: Task 14) are those tasks': the session's gate refuses those kinds before
+ this check runs."
 PBStatements class >> checkWrite: anItem model: aModel
   | kind status stating qualifiers evidence reason value |
   kind := anItem at: 'kind' ifAbsent: [nil].
@@ -1223,6 +1224,8 @@ PBStatements class >> checkWrite: anItem model: aModel
   stating ifTrue: [
     value := anItem at: 'value' ifAbsent: [nil].
     self _checkValue: aModel kind: kind value: value.
+    kind = 'rule_level' ifTrue: [
+      self _checkRuleLevelCheckable: aModel subject: (anItem at: 'subject') level: value].
     (kind = 'defined_concept' and: [(self _isFalsy: qualifiers) not]) ifTrue: [
       ^ self _invalid: self qualifiedConceptRefusal].
     (kind = 'defined_concept' and: [value notNil]) ifTrue: [| subject dot |
@@ -1245,6 +1248,71 @@ PBStatements class >> checkWrite: anItem model: aModel
   ^ anItem.
 
 "The index of the last '.' of aString, 0 when it holds none (str.rpartition)."
+"_check_verified_query (:472): aValue is a map {question, tree, parameters?}, its question a non-empty str, its
+ parameters declared as the tree reads them (_checkParameters:), its tree without 'since' and a query
+ (PBSemanticQueryEngine check:, its parameters as nil placeholders)."
+PBStatements class >> _checkVerifiedQuery: aValue
+  | keys tree question |
+  keys := (self _isMap: aValue) ifTrue: [(self _keysOf: aValue) asArray] ifFalse: [nil].
+  (keys notNil and: [((keys reject: [:k | k = 'parameters']) asSet = #('question' 'tree') asSet)
+      and: [(keys reject: [:k | k = 'parameters']) size = 2]]) ifFalse: [
+    ^ self _invalid: 'the value of a ''verified_query'' statement is a map {''question'': str, ''tree'': query tree, '
+      , '''parameters''?: {name: value kind}}, not ' , (self repr: aValue)].
+  question := aValue at: 'question'.
+  ((self _isText: question) and: [question trimSeparators notEmpty]) ifFalse: [
+    ^ self _invalid: 'the question of a ''verified_query'' statement is a non-empty str'].
+  self _checkParameters: aValue.
+  tree := aValue at: 'tree'.
+  ((self _isMap: tree) and: [(self _keysOf: tree) includes: 'since']) ifTrue: [
+    ^ self _invalid: 'the tree of a ''verified_query'' statement does not fix ''since'': where a series starts belongs '
+      , 'to whoever runs it, so pass ''since'' with the reference ({''verified'': id, ''since'': version})'].
+  [(Smalltalk at: #PBSemanticQueryEngine) check: ((Smalltalk at: #PBAgentRead) withoutParameters: (self plain: tree))]
+    on: PBValidationError, PBNotSupportedError do: [:e |
+      ^ self _invalid: 'the tree of a ''verified_query'' statement is a query: ' , e messageText].
+  ^ self.
+
+"_check_parameters (:447): the parameters aValue declares are a map of non-empty names to value kinds of the catalog
+ (PBCatalogModel valueKinds), each read by the tree, and every parameter the tree reads is declared."
+PBStatements class >> _checkParameters: aValue
+  | declared names read |
+  declared := aValue at: 'parameters' ifAbsent: [PBItemMap new].
+  ((self _isMap: declared) and: [(self _keysOf: declared) allSatisfy: [:name | (self _isText: name) and: [name notEmpty]]])
+    ifFalse: [
+      ^ self _invalid: 'the parameters of a ''verified_query'' statement are a map of non-empty names to value kinds, '
+        , 'not ' , (self repr: declared)].
+  names := (self _keysOf: declared) asArray.
+  names do: [:name | | kind |
+    kind := declared at: name.
+    ((self _isText: kind) and: [PBCatalogModel valueKinds includes: kind]) ifFalse: [
+      ^ self _invalid: 'the kind of the parameter ' , (self repr: name) , ' is one of '
+        , (self repr: PBCatalogModel valueKinds) , ', not ' , (self repr: kind)]].
+  read := self queryParameters: (aValue at: 'tree').
+  read do: [:name | (names includes: name) ifFalse: [
+    ^ self _invalid: 'the tree of a ''verified_query'' statement reads the parameter ' , (self repr: name)
+      , ', which it does not declare']].
+  names do: [:name | (read includes: name) ifFalse: [
+    ^ self _invalid: 'a ''verified_query'' statement declares the parameter ' , (self repr: name)
+      , ', which its tree never reads']].
+  ^ self.
+
+"query_parameters (:410): the names of the parameters the query aTree reads, each node ['param', name], in tree order
+ with repeats; a const operand is a value, never searched."
+PBStatements class >> queryParameters: aTree
+  | found stack |
+  found := OrderedCollection new.
+  stack := OrderedCollection with: aTree.
+  [stack isEmpty] whileFalse: [| node |
+    node := stack removeLast.
+    (self _isMap: node)
+      ifTrue: [(self _keysOf: node) asArray reverseDo: [:k | stack addLast: (node at: k)]]
+      ifFalse: [((self _isSequence: node) and: [node asArray notEmpty]) ifTrue: [| items |
+        items := node asArray.
+        items first = 'const' ifFalse: [
+          (items first = 'param' and: [items size = 2 and: [self _isText: (items at: 2)]])
+            ifTrue: [found addLast: (items at: 2)]
+            ifFalse: [items reverseDo: [:child | stack addLast: child]]]]]].
+  ^ found asArray.
+
 PBStatements class >> _lastDot: aString
   aString size to: 1 by: -1 do: [:i | (aString at: i) = $. ifTrue: [^ i]].
   ^ 0.
@@ -1315,7 +1383,42 @@ PBStatements class >> _checkSubject: aModel kind: aKind subject: aSubject statin
     (resolved at: 2) = 'constraints' ifFalse: [
       ^ self _invalid: 'the subject of a ' , (self repr: aKind) , ' statement is a rule, ''Type.constraint'', not '
         , (self repr: aSubject)].
-    ^ self _laterTask: aKind check: 'semantic/statements.py:269 _check_rule_subject'].
+    ^ self _checkRuleSubject: aModel kind: aKind subject: aSubject resolved: resolved stating: isStating].
+  ^ self.
+
+"_check_rule_subject (:276): the subject of a rule_level or rule_exception is a constraint of the model, and, for a
+ statement that states a value, an operational one (a structural rule changes level only through a migration and
+ admits no exception); an exception names the rule where it is declared (the name its reports carry). A retraction
+ or a withdrawal needs the rule only."
+PBStatements class >> _checkRuleSubject: aModel kind: aKind subject: aSubject resolved: aResolved stating: isStating
+  | constraint name |
+  constraint := (((aModel at: 'entities') at: aResolved first) at: 'constraints') asArray
+    detect: [:c | (c at: 'name') = (aResolved at: 3)].
+  (isStating and: [(PBComposition effectiveLevel: constraint) = 'structural']) ifTrue: [
+    ^ self _invalid: (self repr: aSubject) , ' is a structural rule (enforced), which '
+      , (aKind = 'rule_exception'
+        ifTrue: ['admits no exception: a structural rule with legitimate exceptions is an operational rule']
+        ifFalse: ['changes level only through a migration (tighten or relax)'])].
+  name := (Smalltalk at: #PBMigrations) ruleName: aResolved first constraint: constraint.
+  (aKind = 'rule_exception' and: [name ~= aSubject]) ifTrue: [
+    ^ self _invalid: 'an exception names the rule where it is declared, ' , (self repr: name) , ', not '
+      , (self repr: aSubject)].
+  ^ self.
+
+"_check_rule_level_checkable (:296): a rule_level a commit checks (warned or audited) is refused on a rule the commit
+ cannot check, one that reads beyond its entity's own attributes (PBComposition uncheckedReason:of:): it would be
+ presented as checked while every commit skips it."
+PBStatements class >> _checkRuleLevelCheckable: aModel subject: aSubject level: aLevel
+  | resolved entity constraint marked reason |
+  resolved := self resolveSubject: aSubject in: (aModel at: 'entities').
+  entity := (aModel at: 'entities') at: resolved first.
+  constraint := (entity at: 'constraints') asArray detect: [:c | (c at: 'name') = (resolved at: 3)].
+  marked := constraint copy.
+  marked at: 'level' put: aLevel.
+  reason := PBComposition uncheckedReason: entity of: marked.
+  reason isNil ifFalse: [
+    ^ self _invalid: (self repr: aSubject) , ' cannot be raised to the level ' , (self repr: aLevel) , ': ' , reason
+      , '; it stays ''described'''].
   ^ self.
 
 "_check_free (:296): a defined_concept names Type.name, a type of the model and an identifier; when it states a
@@ -1380,9 +1483,18 @@ PBStatements class >> _checkValue: aModel kind: aKind value: aValue
       ^ self _invalid: 'the value of an ''origin'' statement is one of ' , (self repr: self origins) , ', not '
         , (self repr: aValue)].
     ^ self].
-  aKind = 'verified_query' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:446 _check_verified_query'].
-  aKind = 'rule_level' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:396 _check_rule_level'].
-  aKind = 'rule_exception' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:402 _check_rule_exception'].
+  aKind = 'verified_query' ifTrue: [^ self _checkVerifiedQuery: aValue].
+  aKind = 'rule_level' ifTrue: [
+    ((self _isText: aValue) and: [PBCatalogModel ruleLevels includes: aValue]) ifFalse: [
+      ^ self _invalid: 'the value of a ''rule_level'' statement is one of ' , (self repr: PBCatalogModel ruleLevels)
+        , ', not ' , (self repr: aValue)].
+    ^ self].
+  aKind = 'rule_exception' ifTrue: [
+    ((self _isSequence: aValue) and: [aValue asArray size = 2
+        and: [aValue asArray allSatisfy: [:part | (self _isText: part) and: [part notEmpty]]]]) ifFalse: [
+      ^ self _invalid: 'the value of a ''rule_exception'' statement is a pair (cell name of the exempted entity, '
+        , 'reason), both non-empty str, not ' , (self repr: aValue)].
+    ^ self].
   aKind = 'migration' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:546 _check_migration'].
   ^ self _laterTask: aKind check: 'semantic/statements.py:560-623 the data extension and data type checks'.
 

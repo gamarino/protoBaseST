@@ -17,8 +17,9 @@ the chapters is explained in [Reading the Smalltalk of the model track](reading-
 
 > **Status:** the terms of chapters M0 to M6 and M8 are taught in drafts, whose programs run (M8's install program
 > since protoBaseST writes the catalog an install adds); those of M7 are taught in a draft whose programs run but one
-> (protoBaseST writes entities of a kind whose rules it checks), and those of M9, M10 and M12 in drafts whose programs
-> wait for protoBaseST to check the rest of a kind's rules. A term of a chapter
+> (protoBaseST writes entities of a kind whose rules it checks), those of M9 in a draft whose programs run but the one
+> that promotes a rule (Task 15), and those of M10 and M12 in drafts whose programs wait for protoBaseST to check the
+> rest of a kind's rules. A term of a chapter
 > not written yet is defined here ahead of it.
 
 | Term | Plain definition | Taught in | Smalltalk analogue |

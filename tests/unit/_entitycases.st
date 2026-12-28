@@ -25,6 +25,7 @@ Import from: '../fixtures/modules/uml_fixtures'.
 Import from: '_acmefixtures'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/erp_model'.
+Import from: 'protobase/modules/erp_sales'.
 
 Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls marks'.
 
@@ -233,6 +234,8 @@ EntityCases >> statementStep: op step: aStep tr: tr session: s
   value := (aStep at: 'consts' ifAbsent: [false]) == true
     ifTrue: [self plain: (self _consts: (aStep at: 'value'))]
     ifFalse: [self plain: (aStep at: 'value' ifAbsent: [nil])].
+  "{name_of: label} is that cell's name (Task 12)."
+  (aStep at: 'cells' ifAbsent: [false]) == true ifTrue: [value := self _named: value].
   op = 'propose' ifTrue: [
     ^ self statement: aStep id: (s propose: (aStep at: 'kind') about: (aStep at: 'subject') value: value
       qualifiers: qualifiers evidence: evidence reason: reason)].
@@ -299,6 +302,64 @@ EntityCases >> statementStep: op step: aStep tr: tr session: s
     t := db newTransaction.
     [answer := (t _reservedRoot: (aStep at: 'name')) notNil] ensure: [t abort].
     ^ answer].
+  ^ #none.
+
+"aValue with each {name_of: label} (a PBItemMap of that one key, as plain: makes it) the name of that labelled cell."
+EntityCases >> _named: aValue
+  (aValue isKindOf: PBItemMap) ifTrue: [| out |
+    ((PBItemMap keysOf: aValue) asArray = #('name_of')) ifTrue: [^ self cellOf: (aValue at: 'name_of')].
+    out := PBItemMap new.
+    (PBItemMap keysOf: aValue) do: [:k | out at: k put: (self _named: (aValue at: k))].
+    ^ out].
+  (aValue isKindOf: Array) ifTrue: [^ aValue collect: [:v | self _named: v]].
+  ^ aValue.
+
+"=== the rule, audit and report steps (phase 5, Task 12; tests/fixtures/rule_report_cases.json) ==="
+
+"A report's form: its fields with the violators written '<label>' or '#<new>'; with 'ordered' whether the violators
+ are in code-point order, with 'sort' their forms sorted."
+EntityCases >> reportForm: aReport step: aStep
+  | out |
+  out := self deep: aReport.
+  (aStep at: 'ordered' ifAbsent: [false]) == true ifTrue: [| names |
+    names := (aReport at: 'violators') asArray.
+    out at: 'ordered' put: names = (_PBNames sorted: names) asArray].
+  (aStep at: 'sort' ifAbsent: [false]) == true ifTrue: [
+    out at: 'violators' put: ((out at: 'violators') asArray asSortedCollection: [:x :y | x <= y]) asArray].
+  ^ out.
+
+"The snapshot of the database's history entry at the position aPosition (0 the latest)."
+EntityCases >> historyAt: aPosition
+  ^ db snapshotAt: (db history at: aPosition + 1).
+
+"The rule, audit and report steps (Task 12), or #none for any other op."
+EntityCases >> reportStep: op step: aStep tr: tr session: s
+  op = 'audit' ifTrue: [^ self reportForm: (s audit: (aStep at: 'rule')) step: aStep].
+  op = 'snapshot-audit' ifTrue: [
+    ^ self reportForm: ((db snapshotAt: tr snapshotRef) semanticSession audit: (aStep at: 'rule')) step: aStep].
+  op = 'audit-at' ifTrue: [
+    ^ self reportForm: (PBRules auditAt: (self historyAt: (aStep at: 'at')) rule: (aStep at: 'rule')) step: aStep].
+  (#('commit-report' 'reports' 'write-reports') includes: op) ifTrue: [| session found out |
+    session := (aStep includesKey: 'at') ifTrue: [(self historyAt: (aStep at: 'at')) semanticSession] ifFalse: [s].
+    op = 'commit-report' ifTrue: [^ session commitReport asArray collect: [:r | self reportForm: r step: aStep]].
+    found := op = 'reports' ifTrue: [session reports] ifFalse: [session writeReports].
+    out := Dictionary new.
+    found keysAndValuesDo: [:rule :r | out at: (self text: rule) put: (self reportForm: r step: aStep)].
+    ^ out].
+  op = 'history-version' ifTrue: [^ (db history at: (aStep at: 'at') + 1) version].
+  op = 'caveats' ifTrue: [| tree |
+    tree := Dictionary new.
+    tree at: 'from' put: ({ 'via'. { 'cell'. self cellOf: ((aStep at: 'from') at: 2) } } , ((aStep at: 'from') allButFirst: 2));
+      at: 'aggregate' put: (aStep at: 'aggregate').
+    ^ self deep: ((s query: tree) at: 'caveats' ifAbsent: [nil])].
+  op = 'label-cell' ifTrue: [| found |
+    "the one cell whose name starts with 'prefix', labelled"
+    found := tr mutableNames asArray select: [:name | name beginsWith: (aStep at: 'prefix')].
+    labels add: (aStep at: 'label') -> found first.
+    ^ found size].
+  op = 'stored-version' ifTrue: [
+    "the format version of the cell's stored record, from its features (PBFormat; rc6 reads it from the bytes)"
+    ^ PBFormat versionOfFeatures: (PBFormat featuresOf: (tr getMutable: (self cellOf: (aStep at: 'target'))))].
   ^ #none.
 
 EntityCases >> tx: aName
@@ -621,6 +682,8 @@ EntityCases >> step: aStep
     tr setMutable: cell value: (PBEntityRecord typeName: (PBMigrations typeNameOf: record)
       state: (PBFrozenDict withAssociations: state asArray) parents: nil).
     ^ nil].
+  (self reportStep: op step: aStep tr: tr session: s) ifNotNil: [:answer | answer == #none ifFalse: [^ answer]]
+    ifNil: [^ nil].
   (self statementStep: op step: aStep tr: tr session: s) ifNotNil: [:answer | answer == #none ifFalse: [^ answer]]
     ifNil: [^ nil].
   op = 'units' ifTrue: [

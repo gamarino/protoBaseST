@@ -90,14 +90,14 @@ c that: 'the gate text names the rc6 check and the task that ports it (F21)'
 c that: 'the gate text of a key left refused at release gives its reason instead (F21, Task 19)'
   is: (PBNotSupportedError semanticGateText: 'a check' task: 'it is a deviation (docs/deviations.md)')
   equals: 'This write is checked by the semantic layer in proto_db (a check); protoBaseST refuses it: it is a deviation (docs/deviations.md)'.
-c that: 'every key of the table is refused but the operations Tasks 7, 9, 10, 11 and 13 enabled (installModule, setCatalogObject; create, update, link, unlink; relate, unrelate, supersede; invoke; note, acceptPolicy), the features Tasks 9, 10 and 11 enabled (maintainedAggregate; keys, periods, identity, lineage, endIndex; invariants, relationshipInvariants, versionBinding) and the five statement operations of every kind Task 13 ports'
+c that: 'every key of the table is refused but the operations Tasks 7, 9, 10, 11, 12 and 13 enabled (installModule, setCatalogObject; create, update, link, unlink; relate, unrelate, supersede; invoke; audit; note, acceptPolicy), the features Tasks 9, 10, 11 and 12 enabled (maintainedAggregate; keys, periods, identity, lineage, endIndex; invariants, relationshipInvariants, versionBinding; warnedRules, auditedRules) and the five statement operations of every kind Tasks 13 and 12 port'
   is: (((table reject: [:row | (row at: 2) == #refused]) collect: [:row | PBSemanticWriteGate keyName: row first]) asArray
     asSortedCollection: [:x :y | x <= y]) asArray
-  equals: (((opTasks select: [:a | #(7 9 10 11 13) includes: a value]) collect: [:a | a key]) asArray
+  equals: (((opTasks select: [:a | #(7 9 10 11 12 13) includes: a value]) collect: [:a | a key]) asArray
     , #('feature maintainedAggregate' 'feature keys' 'feature periods' 'feature identity' 'feature lineage' 'feature endIndex'
-      'feature invariants' 'feature relationshipInvariants' 'feature versionBinding')
+      'feature invariants' 'feature relationshipInvariants' 'feature versionBinding' 'feature warnedRules' 'feature auditedRules')
     , ((statementOps inject: OrderedCollection new into: [:all :op |
-      all addAll: (task13Kinds collect: [:k | op , ' ' , k]); yourself]) asArray)
+      all addAll: ((task13Kinds , #('verified_query' 'rule_level' 'rule_exception')) collect: [:k | op , ' ' , k]); yourself]) asArray)
     asSortedCollection: [:x :y | x <= y]) asArray.
 c that: 'every row names its rc6 check by path and line, and its key once'
   is: { (table reject: [:row | ((row at: 3) isString and: [(row at: 3) includesSubstring: '.py:'])]) size.
@@ -218,7 +218,7 @@ c that: 'a create toward a role reaches the features of the target''s subtypes (
 c that: 'a create of a line is refused naming the key of the customer its aggregates climb to, also with #maintainedAggregate enabled'
   is: { refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.ALine' table: enabled].
     refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.ALine'
-      table: (PBSemanticWriteGate table: table enabling: { #create. #(#maintainedAggregate) })] }
+      table: (PBSemanticWriteGate table: enabled enabling: { #(#maintainedAggregate) })] }
   equals: { gate value: #(#warnedRules). gate value: #(#warnedRules) }.
 c that: 'a refused operation is refused with its own text, whatever it reaches'
   is: (refusal value: [PBSemanticWriteGate check: #reclassify in: model for: 'm.Inv']) equals: (gate value: #reclassify).
@@ -304,6 +304,9 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
    c that: 'the S5-W write ' , case key asString , ' is refused through its public selector with the table''s text, naming its task'
      is: { gated. (gated last includesSubstring: 'Task ' , ((rowOf value: case key) at: 4) printString , ',') }
      equals: { gate value: case key. true }].
+ c that: 'audit:, enabled (Task 12), states rc6''s own refusal (rules.py _find_rule, crossed in rules_reports.st): an enforced invariant is structural, with nothing to audit'
+   is: (refusal value: (cases detect: [:a | a key == #audit]) value)
+   equals: { #PBValidationError. '''erp.Opportunity.probability_range'' is a structural rule: the commit refuses what violates it, so there is nothing to audit' }.
  c that: 'Task 10''s writes, enabled: relate of a membership missing a role, unrelate of an entity and supersede of a type without a period are refused as rc6 refuses them (the invariants they reach are enabled by Task 11)'
    is: (#(#relate #unrelate #supersede) collect: [:k | refusal value: (cases detect: [:a | a key == k]) value])
    equals: { { #PBValidationError. 'relate(''erp.Membership''): every role of a relationship is given; [''group''] are missing' }.
@@ -334,13 +337,13 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
  c that: 'invoke:on:with:, enabled (Task 11), binds as rc6 binds: a call without the stage is refused with rc6''s text'
    is: (refusal value: [s invoke: 'move_to' on: deal with: (PBCall selector: #value arguments: #())])
    equals: { #PBValidationError. 'Intent ''move_to'': missing a required argument: ''stage''' }.
- c that: 'propose of every statement kind Task 13 does not port is refused with the text of its (operation, kind) key'
-   is: ((kinds reject: [:k | (kindTask value: k) = 13])
+ c that: 'propose of every statement kind Tasks 13 and 12 do not port is refused with the text of its (operation, kind) key'
+   is: ((kinds reject: [:k | #(12 13) includes: (kindTask value: k)])
      reject: [:k | (refusal value: [s propose: k about: 'erp.Person' value: 'v']) = (gate value: { #propose. k })]) asArray
    equals: #().
  c that: 'propose with qualifiers, evidence and a reason is refused under the same keys'
-   is: (refusal value: [s propose: 'rule_exception' about: 'erp.Person' value: 'v' qualifiers: nil evidence: #() reason: 'r'])
-   equals: (gate value: { #propose. 'rule_exception' }).
+   is: (refusal value: [s propose: 'data_type' about: 'erp.Person' value: 'v' qualifiers: nil evidence: #() reason: 'r'])
+   equals: (gate value: { #propose. 'data_type' }).
  "No statement is stored in the gate space: accept, replace, retract and withdraw of an id name no statement, and
   rc6's own text refuses them before any write (Task 13: the kind of a statement is known once it is found)."
  c that: 'accept, replace, retract and withdraw of an id that names no statement are refused with rc6''s text'

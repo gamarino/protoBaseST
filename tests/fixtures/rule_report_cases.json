@@ -1,0 +1,7149 @@
+{
+ "about": "The rule-level, audit, report, rule-statement and verified-query cases of phase 5, Task 12, over the kit's acme_sales with rc6's fixture modules acme_rules (and acme_rush, acme_unknown, acme_defchange) and the tutorial's erp_model and erp_sales where a case's 'source' names them. They extend the step language of tests/fixtures/statement_write_cases.json: audit {rule, ordered?, sort?} (the transaction's session audits the rule; the answer is the report, its violators written '<label>' or '#<new>'; ordered adds whether the violators are in code-point order, sort sorts their forms), snapshot-audit {rule} (a snapshot's session audits), audit-at {rule, at} (rules.audit_at over the snapshot of the database's history entry at position at, 0 the latest), commit-report {at?}, reports {at?}, write-reports {at?} (the session of that snapshot, or of the step's transaction), history-version {at}, caveats {from, aggregate} (the query's caveats, through the step's transaction), label-cell {prefix, label} (labels the one cell whose name starts with prefix), stored-version {target} (the format version of the stored record of the cell, from its features), and a propose with cells: true, whose value writes {name_of: label} as that cell's name. A seed step's 'patched' names a check rc6 runs without, besides Task 13's: required_missing (rc6 Operations._required_missing) and verified_reads (rc6 statements.check_verified_reads). Run by tests/interop/py_rc6_entity_writes.py (rc6) and tests/unit/_entitycases.st (protoBaseST); the outcomes are compared exactly.",
+ "cases": [
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "a_warned_rule_never_refuses_and_reports_the_violation",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "9000"
+       }
+      ]
+     ],
+     "tx": "u"
+    },
+    {
+     "op": "commit",
+     "tx": "u"
+    },
+    {
+     "op": "commit-report",
+     "at": 0
+    },
+    {
+     "op": "history-version",
+     "at": 0
+    },
+    {
+     "op": "commit-report",
+     "tx": "t"
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "a_described_rule_is_never_checked",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "rule_level",
+     "subject": "acme.sales.Customer.limit_cap",
+     "value": "described",
+     "label": "lvl_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "lvl_p",
+     "label": "lvl",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "describe",
+     "type": "acme.sales.Customer",
+     "constraint": "limit_cap",
+     "key": "level",
+     "tx": "r"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "9000"
+       }
+      ]
+     ],
+     "tx": "u"
+    },
+    {
+     "op": "commit",
+     "tx": "u"
+    },
+    {
+     "op": "commit-report",
+     "tx": "t"
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_exception_exempts_one_entity",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "rule_exception",
+     "subject": "acme.sales.Customer.limit_cap",
+     "value": [
+      {
+       "name_of": "bob"
+      },
+      "board approval 2026-11"
+     ],
+     "label": "exc_p",
+     "tx": "a",
+     "cells": true
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "exc_p",
+     "label": "exc",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "9000"
+       }
+      ]
+     ],
+     "tx": "u"
+    },
+    {
+     "op": "commit",
+     "tx": "u"
+    },
+    {
+     "op": "commit-report",
+     "tx": "t"
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "a_structural_rule_admits_no_exception_and_no_level",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "propose",
+     "kind": "rule_exception",
+     "subject": "acme.sales.Customer.invariant_9d9f212a",
+     "value": [
+      {
+       "name_of": "bob"
+      },
+      "x"
+     ],
+     "cells": true,
+     "tx": "p"
+    },
+    {
+     "op": "propose",
+     "kind": "rule_level",
+     "subject": "acme.sales.Customer.invariant_9d9f212a",
+     "value": "warned",
+     "tx": "p"
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "warned_rules_run_outside_the_root_lock",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "9000"
+       }
+      ]
+     ],
+     "tx": "u"
+    },
+    {
+     "op": "commit",
+     "tx": "u"
+    },
+    {
+     "op": "commit-report",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_audited_rule_is_checked_at_commit_too",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "update",
+     "target": "widget",
+     "with": [
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ]
+     ],
+     "tx": "u"
+    },
+    {
+     "op": "commit",
+     "tx": "u"
+    },
+    {
+     "op": "commit-report",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "a_rule_level_statement_on_a_checkable_rule_is_accepted",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "rule_level",
+     "subject": "acme.sales.Customer.limit_cap",
+     "value": "audited",
+     "label": "lvl_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "lvl_p",
+     "label": "lvl",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "describe",
+     "type": "acme.sales.Customer",
+     "constraint": "limit_cap",
+     "key": "level",
+     "tx": "r"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "9000"
+       }
+      ]
+     ],
+     "tx": "u"
+    },
+    {
+     "op": "commit",
+     "tx": "u"
+    },
+    {
+     "op": "commit-report",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "rule_statements_are_checked",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "propose",
+     "kind": "rule_level",
+     "subject": "acme.sales.Customer.limit_cap",
+     "value": "refused"
+    },
+    {
+     "op": "propose",
+     "kind": "rule_level",
+     "subject": "acme.sales.Customer.credit_limit",
+     "value": "warned"
+    },
+    {
+     "op": "propose",
+     "kind": "rule_exception",
+     "subject": "acme.sales.Customer.limit_cap",
+     "value": "acme.sales.Customer#x"
+    },
+    {
+     "op": "propose",
+     "kind": "rule_exception",
+     "subject": "acme.sales.Customer.limit_cap",
+     "value": [
+      "acme.sales.Customer#x",
+      ""
+     ]
+    },
+    {
+     "op": "propose",
+     "kind": "rule_exception",
+     "subject": "acme.sales.Customer",
+     "value": [
+      "acme.sales.Customer#x",
+      "why"
+     ]
+    },
+    {
+     "op": "statements"
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "the_report_adds_no_precondition",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "9000"
+       }
+      ]
+     ],
+     "tx": "slow"
+    },
+    {
+     "op": "update",
+     "target": "ann",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "8000"
+       }
+      ]
+     ],
+     "tx": "o"
+    },
+    {
+     "op": "commit",
+     "tx": "o"
+    },
+    {
+     "op": "commit",
+     "tx": "slow"
+    },
+    {
+     "op": "commit-report",
+     "at": 0
+    },
+    {
+     "op": "commit-report",
+     "at": 1
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_exception_accepted_concurrently_conflicts_the_data_write",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "begin",
+     "tx": "p",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "rule_exception",
+     "subject": "acme.sales.Customer.limit_cap",
+     "value": [
+      {
+       "name_of": "bob"
+      },
+      "board"
+     ],
+     "cells": true,
+     "label": "prop",
+     "tx": "p"
+    },
+    {
+     "op": "commit",
+     "tx": "p"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "9000"
+       }
+      ]
+     ],
+     "tx": "slow"
+    },
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "prop",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "slow"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "9000"
+       }
+      ]
+     ],
+     "tx": "r"
+    },
+    {
+     "op": "commit",
+     "tx": "r"
+    },
+    {
+     "op": "commit-report",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "a_proposal_concurrent_with_a_data_write_does_not_conflict_it",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "9000"
+       }
+      ]
+     ],
+     "tx": "slow"
+    },
+    {
+     "op": "begin",
+     "tx": "p",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "rule_exception",
+     "subject": "acme.sales.Customer.limit_cap",
+     "value": [
+      {
+       "name_of": "bob"
+      },
+      "board"
+     ],
+     "cells": true,
+     "tx": "p"
+    },
+    {
+     "op": "commit",
+     "tx": "p"
+    },
+    {
+     "op": "commit",
+     "tx": "slow"
+    },
+    {
+     "op": "commit-report",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "a_database_without_reports_keeps_its_roots",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "reserved-root",
+     "name": "__commitReport"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "9000"
+       }
+      ]
+     ],
+     "tx": "u"
+    },
+    {
+     "op": "commit",
+     "tx": "u"
+    },
+    {
+     "op": "reserved-root",
+     "name": "__commitReport"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "2000"
+       }
+      ]
+     ],
+     "tx": "v"
+    },
+    {
+     "op": "commit",
+     "tx": "v"
+    },
+    {
+     "op": "reserved-root",
+     "name": "__commitReport"
+    }
+   ]
+  },
+  {
+   "group": "task12_rules",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "the_next_commit_drops_the_report_and_two_rules_report_in_rule_order",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "decimal": "9000"
+       }
+      ]
+     ],
+     "tx": "u"
+    },
+    {
+     "op": "update",
+     "target": "widget",
+     "with": [
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ]
+     ],
+     "tx": "u"
+    },
+    {
+     "op": "commit",
+     "tx": "u"
+    },
+    {
+     "op": "commit-report",
+     "at": 0
+    },
+    {
+     "op": "report",
+     "tx": "x"
+    },
+    {
+     "op": "commit",
+     "tx": "x"
+    },
+    {
+     "op": "commit-report",
+     "at": 0
+    },
+    {
+     "op": "commit-report",
+     "at": 1
+    },
+    {
+     "op": "write-reports",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_audit_counts_and_samples",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 0"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 1"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 2"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 3"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 4"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 5"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 6"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 7"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 8"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 9"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 10"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 11"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 12"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 13"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 14"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 15"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 16"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 17"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 18"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 19"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 20"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 21"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 22"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 23"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 24"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "commit",
+     "tx": "z"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "a",
+     "ordered": true
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_audit_skips_exempted_entities_and_counts_them",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 0"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z",
+     "label": "f0"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 1"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z",
+     "label": "f1"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 2"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z",
+     "label": "f2"
+    },
+    {
+     "op": "commit",
+     "tx": "z"
+    },
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "rule_exception",
+     "subject": "acme.catalog.Product.positive_price",
+     "value": [
+      {
+       "name_of": "f0"
+      },
+      "a free sample"
+     ],
+     "label": "exc_p",
+     "tx": "a",
+     "cells": true
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "exc_p",
+     "label": "exc",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "c",
+     "sort": true
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "the_audit_is_stored_and_replaced_by_the_next_one",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "reports",
+     "at": 0
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 0"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z",
+     "label": "f0"
+    },
+    {
+     "op": "commit",
+     "tx": "z"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "reports",
+     "at": 0
+    },
+    {
+     "op": "history-version",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_audit_conflicts_with_a_concurrent_new_entity",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "a"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 0"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z"
+    },
+    {
+     "op": "commit",
+     "tx": "z"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "two_audits_of_one_rule_conflict_and_of_two_rules_do_not",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "a"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "c"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.sales.Customer.limit_cap",
+     "tx": "d"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    },
+    {
+     "op": "commit",
+     "tx": "d"
+    },
+    {
+     "op": "reports",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "two_first_audits_of_two_rules_conflict_on_the_absent_root",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "a"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.sales.Customer.limit_cap",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_audit_records_no_precondition_through_its_evaluation",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "units",
+     "tx": "a"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "a"
+    },
+    {
+     "op": "units",
+     "tx": "a"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.sales.Customer.limit_cap",
+     "tx": "a"
+    },
+    {
+     "op": "units",
+     "tx": "a"
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_audit_of_a_structural_unknown_or_unauditable_rule_is_refused",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.sales.Customer.nonexistent"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.sales.Nothing.rule"
+    },
+    {
+     "op": "audit",
+     "rule": "nodots"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.sales.Customer.invariant_9d9f212a"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.sales.OrderLine.key"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.sales.Order.date.required"
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_audit_in_a_read_only_session_is_refused",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "snapshot-audit",
+     "rule": "acme.catalog.Product.positive_price"
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_audit_in_a_writing_transaction_describes_the_version_it_read_only",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "b"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "audit-at",
+     "rule": "acme.catalog.Product.positive_price",
+     "at": 1
+    },
+    {
+     "op": "audit-at",
+     "rule": "acme.catalog.Product.positive_price",
+     "at": 0
+    },
+    {
+     "op": "reports",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_audit_ignores_the_pending_statements_of_its_transaction",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 0"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z",
+     "label": "f0"
+    },
+    {
+     "op": "commit",
+     "tx": "z"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "rule_exception",
+     "subject": "acme.catalog.Product.positive_price",
+     "value": [
+      {
+       "name_of": "f0"
+      },
+      "pending"
+     ],
+     "cells": true,
+     "label": "p",
+     "tx": "b"
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "tx": "b"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules",
+    "acme_rush"
+   ],
+   "name": "an_audit_covers_the_cells_of_subtypes",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "install",
+     "module": "acme_rush",
+     "tx": "r"
+    },
+    {
+     "op": "commit",
+     "tx": "r"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Order",
+     "label": "o1",
+     "with": [
+      [
+       "number",
+       1
+      ],
+      [
+       "date",
+       {
+        "date": "2026-06-10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ],
+     "tx": "o"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.RushOrder",
+     "label": "o2",
+     "with": [
+      [
+       "number",
+       2
+      ],
+      [
+       "date",
+       {
+        "date": "2026-06-11"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ],
+      [
+       "priority",
+       1
+      ]
+     ],
+     "tx": "o"
+    },
+    {
+     "op": "commit",
+     "tx": "o"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.sales.Order.number.required",
+     "tx": "a"
+    },
+    {
+     "op": "units",
+     "tx": "a"
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "a_concurrent_update_of_an_audited_cell_conflicts_the_audit",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "a"
+    },
+    {
+     "op": "update",
+     "target": "widget",
+     "with": [
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ]
+     ],
+     "tx": "u"
+    },
+    {
+     "op": "commit",
+     "tx": "u"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "an_audit_clears_the_write_report_and_a_later_violating_write_sets_it_again",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 0"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z",
+     "label": "f0"
+    },
+    {
+     "op": "commit",
+     "tx": "z"
+    },
+    {
+     "op": "write-reports",
+     "at": 0
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "caveats",
+     "from": [
+      "via",
+      "company",
+      "products"
+     ],
+     "aggregate": [
+      "sum",
+      [
+       "attr",
+       "list_price"
+      ]
+     ],
+     "tx": "q1"
+    },
+    {
+     "op": "write-reports",
+     "at": 0
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "name",
+       "Bob B."
+      ]
+     ],
+     "tx": "t"
+    },
+    {
+     "op": "commit",
+     "tx": "t"
+    },
+    {
+     "op": "write-reports",
+     "at": 0
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "with": [
+      [
+       "name",
+       "free 0"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "z2",
+     "label": "f1"
+    },
+    {
+     "op": "commit",
+     "tx": "z2"
+    },
+    {
+     "op": "caveats",
+     "from": [
+      "via",
+      "company",
+      "products"
+     ],
+     "aggregate": [
+      "sum",
+      [
+       "attr",
+       "list_price"
+      ]
+     ],
+     "tx": "q2"
+    },
+    {
+     "op": "write-reports",
+     "at": 0
+    },
+    {
+     "op": "history-version",
+     "at": 0
+    },
+    {
+     "op": "reports",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "a_transaction_that_audits_and_violates_keeps_both",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "free",
+     "with": [
+      [
+       "name",
+       "free"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "b"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.catalog.Product.positive_price",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "reports",
+     "at": 0
+    },
+    {
+     "op": "write-reports",
+     "at": 0
+    },
+    {
+     "op": "history-version",
+     "at": 0
+    },
+    {
+     "op": "commit-report",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_audits",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "name": "two_concurrent_violating_writes_do_not_conflict_and_the_later_version_is_kept",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "other",
+     "with": [
+      [
+       "name",
+       "Other"
+      ]
+     ],
+     "tx": "o"
+    },
+    {
+     "op": "commit",
+     "tx": "o"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "fa",
+     "with": [
+      [
+       "name",
+       "free"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "a"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "fb",
+     "with": [
+      [
+       "name",
+       "free"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "0"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "other"
+       }
+      ]
+     ],
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "write-reports",
+     "at": 0
+    },
+    {
+     "op": "history-version",
+     "at": 0
+    }
+   ]
+  },
+  {
+   "group": "task12_required",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_required_field_judges_what_the_write_does_not_stored_data",
+   "seed_steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "product",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Order",
+     "label": "order",
+     "with": [
+      [
+       "number",
+       3
+      ],
+      [
+       "date",
+       {
+        "date": "2026-06-10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "update",
+     "target": "order",
+     "with": [
+      [
+       "number",
+       null
+      ]
+     ],
+     "tx": "n",
+     "patched": "required_missing"
+    },
+    {
+     "op": "commit",
+     "tx": "n"
+    }
+   ],
+   "steps": [
+    {
+     "op": "label-cell",
+     "prefix": "acme.sales.Order#",
+     "label": "order",
+     "tx": "l"
+    },
+    {
+     "op": "label-cell",
+     "prefix": "acme.catalog.Product#",
+     "label": "product",
+     "tx": "l"
+    },
+    {
+     "op": "update",
+     "target": "order",
+     "with": [
+      [
+       "date",
+       {
+        "date": "2026-07-01"
+       }
+      ]
+     ],
+     "tx": "a"
+    },
+    {
+     "op": "relate",
+     "type": "acme.sales.OrderLine",
+     "tx": "a",
+     "with": [
+      [
+       "order",
+       {
+        "ref": "order"
+       }
+      ],
+      [
+       "product",
+       {
+        "ref": "product"
+       }
+      ],
+      [
+       "quantity",
+       {
+        "decimal": "1"
+       }
+      ],
+      [
+       "price",
+       {
+        "decimal": "10"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "read",
+     "target": "order",
+     "attr": "number",
+     "tx": "b"
+    },
+    {
+     "op": "update",
+     "target": "order",
+     "with": [
+      [
+       "number",
+       null
+      ],
+      [
+       "date",
+       {
+        "date": "2026-07-02"
+       }
+      ]
+     ],
+     "tx": "b"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.sales.Order.number.required",
+     "tx": "c"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    },
+    {
+     "op": "reports",
+     "at": 0
+    },
+    {
+     "op": "update",
+     "target": "order",
+     "with": [
+      [
+       "number",
+       4
+      ]
+     ],
+     "tx": "e"
+    },
+    {
+     "op": "commit",
+     "tx": "e"
+    },
+    {
+     "op": "audit",
+     "rule": "acme.sales.Order.number.required",
+     "tx": "f"
+    }
+   ]
+  },
+  {
+   "group": "task12_queries",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "each_kind_checks_its_subject_and_value",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "not_to_confuse_with",
+     "subject": "acme.sales.Order.total",
+     "value": "acme.sales.Nothing"
+    },
+    {
+     "op": "propose",
+     "kind": "origin",
+     "subject": "acme.sales.Customer.credit_limit",
+     "value": "guessed"
+    },
+    {
+     "op": "propose",
+     "kind": "value_meaning",
+     "subject": "acme.sales.Order.state",
+     "value": {
+      "en": "x"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Order.state=open",
+     "value": {
+      "en": "x"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Order.total",
+     "value": {
+      "question": "q",
+      "tree": {
+       "from": [
+        "root",
+        "orders"
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Order",
+     "value": {
+      "question": "q",
+      "tree": {
+       "from": "orders"
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Order",
+     "value": {
+      "question": "",
+      "tree": {
+       "from": [
+        "root",
+        "orders"
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "no_such_module:best",
+     "value": {
+      "question": "q",
+      "tree": {
+       "from": [
+        "root",
+        "orders"
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "alt_label",
+     "subject": "acme.sales.Order.confirm",
+     "value": {
+      "en": "x"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "scope_note",
+     "subject": "acme.sales.Order",
+     "value": "text"
+    }
+   ]
+  },
+  {
+   "group": "task12_queries",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_parameter_declaration_is_checked_when_proposed",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "mcp-agent",
+      "on_behalf_of": "operator",
+      "activity": "propose"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Order",
+     "tx": "a",
+     "value": {
+      "question": "q",
+      "parameters": {
+       "since": "date"
+      },
+      "tree": {
+       "from": [
+        "root",
+        "x"
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Order",
+     "tx": "a",
+     "value": {
+      "question": "q",
+      "tree": {
+       "from": [
+        "root",
+        "x"
+       ],
+       "where": [
+        "==",
+        [
+         "attr",
+         "a"
+        ],
+        [
+         "param",
+         "p"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Order",
+     "tx": "a",
+     "value": {
+      "question": "q",
+      "parameters": {
+       "p": "money"
+      },
+      "tree": {
+       "from": [
+        "root",
+        "x"
+       ],
+       "where": [
+        "==",
+        [
+         "attr",
+         "a"
+        ],
+        [
+         "param",
+         "p"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Order",
+     "tx": "a",
+     "value": {
+      "question": "q",
+      "parameters": [
+       [
+        "p",
+        "int"
+       ]
+      ],
+      "tree": {
+       "from": [
+        "root",
+        "x"
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Order",
+     "tx": "a",
+     "value": {
+      "question": "q",
+      "parameters": {
+       "": "int"
+      },
+      "tree": {
+       "from": [
+        "root",
+        "x"
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Order",
+     "tx": "a",
+     "value": {
+      "question": "q",
+      "parameters": {
+       "c": "str"
+      },
+      "tree": {
+       "from": [
+        "via",
+        [
+         "cell",
+         [
+          "param",
+          "c"
+         ]
+        ],
+        "orders"
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Order",
+     "tx": "a",
+     "label": "ok",
+     "value": {
+      "question": "Orders of a number",
+      "parameters": {
+       "n": "int"
+      },
+      "tree": {
+       "from": [
+        "root",
+        "x"
+       ],
+       "where": [
+        "==",
+        [
+         "attr",
+         "number"
+        ],
+        [
+         "param",
+         "n"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "statements",
+     "kind": "verified_query"
+    }
+   ]
+  },
+  {
+   "group": "task12_queries",
+   "database": "x",
+   "module": "dc_base",
+   "source": "acme_defchange",
+   "name": "a_verified_query_does_not_fix_since",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "dc.Rep",
+     "value": {
+      "question": "What is the pipeline?",
+      "tree": {
+       "from": [
+        "extent",
+        "dc.Rep"
+       ],
+       "aggregate": [
+        "sum",
+        [
+         "attr",
+         "pipeline"
+        ]
+       ],
+       "since": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "group": "task12_queries",
+   "database": "erp",
+   "module": "erp_model",
+   "source": [
+    "tutorial-path:erp_model",
+    "tutorial-path:erp_sales"
+   ],
+   "name": "a_verified_query_refused_proposed_written_and_a_parameter_not_judged",
+   "steps": [
+    {
+     "op": "install",
+     "module": "erp_sales",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "from": [
+      "extent",
+      "erp.SalesOrder"
+     ],
+     "where": [
+      "==",
+      [
+       "attr",
+       "state"
+      ],
+      [
+       "const",
+       "Z"
+      ]
+     ],
+     "aggregate": [
+      "count"
+     ],
+     "op": "query",
+     "tx": "q"
+    },
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "erp.SalesOrder",
+     "value": {
+      "question": "How many sales orders?",
+      "tree": {
+       "from": [
+        "extent",
+        "erp.SalesOrder"
+       ],
+       "where": [
+        "==",
+        [
+         "attr",
+         "state"
+        ],
+        [
+         "const",
+         "Z"
+        ]
+       ],
+       "aggregate": [
+        "count"
+       ]
+      }
+     },
+     "tx": "a"
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "erp.SalesOrder",
+     "value": {
+      "question": "How many sales orders?",
+      "tree": {
+       "from": [
+        "extent",
+        "erp.SalesOrder"
+       ],
+       "where": [
+        "!=",
+        [
+         "attr",
+         "state"
+        ],
+        [
+         "const",
+         "Z"
+        ]
+       ],
+       "aggregate": [
+        "count"
+       ]
+      }
+     },
+     "label": "nz_p",
+     "tx": "a"
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "erp.SalesOrder",
+     "value": {
+      "question": "How many sales orders in a state?",
+      "parameters": {
+       "state": "str"
+      },
+      "tree": {
+       "from": [
+        "extent",
+        "erp.SalesOrder"
+       ],
+       "where": [
+        "==",
+        [
+         "attr",
+         "state"
+        ],
+        [
+         "param",
+         "state"
+        ]
+       ],
+       "aggregate": [
+        "count"
+       ]
+      }
+     },
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "nz_p",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "statements",
+     "kind": "verified_query",
+     "status": "accepted"
+    }
+   ]
+  },
+  {
+   "group": "task12_queries",
+   "database": "erp",
+   "module": "erp_model",
+   "source": [
+    "tutorial-path:erp_model",
+    "tutorial-path:erp_sales"
+   ],
+   "name": "a_verified_query_that_can_never_hold_is_refused_when_accepted",
+   "seed_steps": [
+    {
+     "op": "install",
+     "module": "erp_sales",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "erp.SalesOrder",
+     "value": {
+      "question": "How many sales orders?",
+      "tree": {
+       "from": [
+        "extent",
+        "erp.SalesOrder"
+       ],
+       "where": [
+        "==",
+        [
+         "attr",
+         "state"
+        ],
+        [
+         "const",
+         "Z"
+        ]
+       ],
+       "aggregate": [
+        "count"
+       ]
+      }
+     },
+     "tx": "a",
+     "patched": "verified_reads"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    }
+   ],
+   "steps": [
+    {
+     "from": [
+      "extent",
+      "erp.SalesOrder"
+     ],
+     "where": [
+      "==",
+      [
+       "attr",
+       "state"
+      ],
+      [
+       "const",
+       "Z"
+      ]
+     ],
+     "aggregate": [
+      "count"
+     ],
+     "op": "query",
+     "tx": "q"
+    },
+    {
+     "op": "label-statement",
+     "kind": "verified_query",
+     "status": "proposed",
+     "label": "z_p",
+     "tx": "l"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "z_p",
+     "tx": "b"
+    }
+   ]
+  },
+  {
+   "group": "task12_values",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_unknown"
+   ],
+   "name": "the_format_version_of_a_record_with_and_without_unknown",
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_unknown",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "cyd",
+     "with": [
+      [
+       "name",
+       "Cyd"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "c"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    },
+    {
+     "op": "stored-version",
+     "target": "ann",
+     "tx": "r1"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "tax_id",
+       {
+        "unknown": true
+       }
+      ]
+     ],
+     "tx": "u"
+    },
+    {
+     "op": "commit",
+     "tx": "u"
+    },
+    {
+     "op": "stored-version",
+     "target": "bob",
+     "tx": "r2"
+    },
+    {
+     "op": "stored-version",
+     "target": "ann",
+     "tx": "r2"
+    }
+   ]
+  },
+  {
+   "group": "task12_values",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_unknown"
+   ],
+   "name": "unknown_and_no_value_stay_allowed_where_the_field_opts_in",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "customer",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "product",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "install",
+     "module": "acme_unknown",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "update",
+     "target": "customer",
+     "with": [
+      [
+       "score",
+       {
+        "unknown": true
+       }
+      ],
+      [
+       "tax_id",
+       {
+        "no_value": true
+       }
+      ]
+     ],
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "read",
+     "target": "customer",
+     "attr": "score",
+     "tx": "r"
+    },
+    {
+     "op": "read",
+     "target": "customer",
+     "attr": "tax_id",
+     "tx": "r"
+    },
+    {
+     "op": "update",
+     "target": "customer",
+     "with": [
+      [
+       "score",
+       "high"
+      ]
+     ],
+     "tx": "b"
+    },
+    {
+     "op": "update",
+     "target": "customer",
+     "with": [
+      [
+       "credit_limit",
+       {
+        "unknown": true
+       }
+      ]
+     ],
+     "tx": "c"
+    }
+   ]
+  },
+  {
+   "group": "task12_values",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_unknown"
+   ],
+   "name": "a_refusal_never_quotes_the_value_of_a_personal_or_secret_field",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "customer",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "product",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "install",
+     "module": "acme_unknown",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "update",
+     "target": "customer",
+     "with": [
+      [
+       "name",
+       987654321
+      ]
+     ],
+     "tx": "a",
+     "forms": true
+    },
+    {
+     "op": "update",
+     "target": "customer",
+     "with": [
+      [
+       "rating",
+       "s3cr3t-rating"
+      ]
+     ],
+     "tx": "b",
+     "forms": true
+    },
+    {
+     "op": "update",
+     "target": "customer",
+     "with": [
+      [
+       "credit_limit",
+       "lots"
+      ]
+     ],
+     "tx": "c",
+     "forms": true
+    }
+   ]
+  }
+ ]
+}

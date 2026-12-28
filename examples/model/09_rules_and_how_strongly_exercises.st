@@ -1,7 +1,4 @@
 "EXPECT: m09_x ok (7 checks)"
-"PENDING: phase 5 Task 12. Remove these two lines when the writes this program sends exist."
-'SKIP: pending phase 5 Task 12' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_rules'.
@@ -12,8 +9,8 @@ Import from: '../tutorial/_lesson'.
 
  What it shows: the exercises of the chapter, checked.
 
- It creates its own database in a new temporary directory and writes it from Smalltalk. It is written
- against the planned write spelling S5-W and is pending: the expected values have not been run.
+ It creates its own database in a new temporary directory and writes it from Smalltalk, through the write
+ spelling S5-W (phase 5).
  Run it: STPATH=<repository>/src protost 09_rules_and_how_strongly_exercises.st"
 
 | lesson dir space db deals names report |
@@ -30,7 +27,7 @@ deals := db run: [:tr | | s ann pat |
     ann := s create: 'erp.User' with: { 'login' -> 'ann'. 'name' -> 'Ann Lee' }.
     pat := s create: 'erp.Person' with: { 'name' -> 'Pat Doe'. 'company' -> 'Globex' }.
     #(1 2 3 4) collect: [:n |
-        s create: 'erp.Opportunity' with: { 'number' -> n. 'title' -> 'deal ' , n printString. 'amount' -> (Decimal fromString: (#('12000' '0' '0' '30000') at: n)). 'owner' -> ann. 'contact' -> pat }]].
+        s create: 'erp.Opportunity' with: { 'number' -> n. 'title' -> ('deal ' , n printString). 'amount' -> (Decimal fromString: (#('12000' '0' '0' '30000') at: n)). 'owner' -> ann. 'contact' -> pat }]].
 
 "Exercise 1: which rules does an opportunity have?"
 names := (db newTransaction model describe: 'erp.Opportunity') constraints collect: [:each | each at: 'name'].

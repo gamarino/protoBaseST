@@ -315,6 +315,17 @@ explicit.
   transaction commit, as in rc6 (`tests/unit/statements_write.st`, the cases
   `a_concept_change_is_audited_over_the_atoms_of_a_relationship` and
   `an_install_with_a_structural_rule_and_an_acceptance_in_one_transaction_commit`).
+  Rule levels, rule exceptions, verified queries, audits and the commit and write reports are written since Task 12
+  (decision P5-40), with rc6's checks, texts and records; rc6 reads back and verifies every space they write
+  (`tests/unit/rules_reports_to_py.st`). They differ from rc6 in two places. *Another thread's audit or rule
+  statement is refused:* rc6's `audit` and statement writes wait for an operation of another thread on the same
+  transaction; protoBaseST refuses them (P5-32). None of rc6's rule and audit rows run two threads on one
+  transaction: their concurrent rows (an audit against a new entity, two audits of one rule or of two rules, an
+  exception against a data write, two violating writes) use two transactions and are crossed as rc6's
+  (`tests/unit/rules_reports.st`, and in group and cluster mode `rules_reports_group_*.st`,
+  `rules_reports_cluster_*.st`). *Four rows wait for data extensions:* the rc6 rows whose world accepts a data
+  extension (three of `test_semantic_concept_audit.py`, one of `test_semantic_data_modules.py`) are Task 15's,
+  which ports data extensions (P5-39).
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its

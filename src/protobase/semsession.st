@@ -546,6 +546,60 @@ PBSemanticSession >> reports
   self _checkReadable.
   ^ self class reportTable: (snapshot getRootObject: self class reportsRoot) root: self class reportsRoot kind: 'audit'.]
 
+"The commit report of the session's version (session.py commit_report :570; decision D77): the reports of the
+ warned and audited rules that the commit which wrote this version violated, each a PBItemMap {rule, kind 'commit',
+ version, checked, conforming, exempted, violators (an Array of at most 20 cell names)}, in rule order; #() when it
+ violated none. A transaction's session reads the version it started from (its own commit's report is the next
+ version's), without entering a read set."
+PBSemanticSession >> commitReport
+  ^ self _reading: [
+  self _checkReadable.
+  ^ self class commitReports: (self class commitReportValue: (snapshot getRootObject: self class commitReportRoot)).]
+
+PBSemanticSession class >> commitReportRoot
+  ^ '__commitReport'.
+
+"aValue, the value of __commitReport read from a version (nil: absent), checked: a value that is not a List is
+ PBCorruptionError (atoms.py commit_report_value)."
+PBSemanticSession class >> commitReportValue: aValue
+  (aValue isNil or: [PBCatalogItems _is: aValue kindOf: PBList]) ifFalse: [
+    ^ self _corrupt: self commitReportRoot detail: 'its value is a ' , (PBRegistryRoots _pyTypeName: aValue)
+      , ', not a List'].
+  ^ aValue.
+
+"The reports of the commit report aList (nil: none), as PBItemMaps of their required fields and violators (an Array),
+ ext left out, in order (atoms.py commit_reports). An element that is not a ValidationReport of kind 'commit', or a
+ malformed one, is PBCorruptionError naming its position."
+PBSemanticSession class >> commitReports: aList
+  | out position |
+  aList isNil ifTrue: [^ #()].
+  out := OrderedCollection new.
+  position := 0.
+  aList do: [:record | | state problem report |
+    (PBCatalogItems _is: record kindOf: PBValidationReport) ifFalse: [
+      ^ self _corrupt: self commitReportRoot detail: 'element ' , position printString , ' is a '
+        , (PBRegistryRoots _pyTypeName: record) , ', not a ' , PBValidationReport typeName].
+    state := PBItemMap new.
+    PBValidationReport fieldOrder do: [:name | (record hasField: name) ifTrue: [state at: name put: (record at: name)]].
+    problem := self reportProblem: state.
+    (problem isNil and: [(state at: 'kind') ~= 'commit']) ifTrue: [
+      problem := 'kind is ' , (PBCatalogModel repr: (state at: 'kind')) , ', not ''commit'''].
+    problem isNil ifFalse: [
+      ^ self _corrupt: self commitReportRoot detail: 'element ' , position printString , ': ' , problem].
+    report := PBItemMap new.
+    PBValidationReport requiredFields do: [:name | report at: name put: (state at: name)].
+    report at: 'violators' put: ((state includesKey: 'violators') ifTrue: [(state at: 'violators') asArray] ifFalse: [#()]).
+    out addLast: report.
+    position := position + 1].
+  ^ out asArray.
+
+"The table aValue of the report root aRoot read from a version (nil: absent), checked as a Dictionary
+ (atoms.py _report_table_value): what the commit merges its reports onto, under the root."
+PBSemanticSession class >> reportTableValue: aValue root: aRoot
+  (aValue isNil or: [PBCatalogItems _is: aValue kindOf: PBDictionary]) ifFalse: [
+    ^ self _corrupt: aRoot detail: 'its value is a ' , (PBRegistryRoots _pyTypeName: aValue) , ', not a Dictionary'].
+  ^ aValue.
+
 PBSemanticSession >> writeReports
   ^ self _reading: [
   self _checkReadable.
@@ -918,9 +972,23 @@ PBSemanticSession >> _writeStatement: anItem changes: isChanging
   | tr |
   tr := self _writingTransaction.
   PBStatements checkWrite: anItem model: self _verified.
+  ((anItem at: 'kind') = 'verified_query' and: [#('proposed' 'accepted') includes: (anItem at: 'status')]) ifTrue: [
+    self _checkVerifiedReads: (anItem at: 'value')].
   isChanging ifTrue: [
     PBStatements runAcceptPolicy: tr database space acceptPolicy statement: anItem attribution: tr attribution].
   ^ tr _addStatement: anItem changes: isChanging.
+
+"check_verified_reads (statements.py:489): refuse a verified query's value whose tree every query over this
+ session's catalog refuses before reading (PBSemanticDiagnosis refuseBeforeReading:session:: an operator over kinds it
+ cannot take, a filter that can never hold over enforced values), with the query's own message; a parameter is a nil
+ placeholder, judged when it is bound, at the run."
+PBSemanticSession >> _checkVerifiedReads: aValue
+  [(Smalltalk at: #PBSemanticDiagnosis) refuseBeforeReading:
+      ((Smalltalk at: #PBAgentRead) withoutParameters: (PBStatements plain: (aValue at: 'tree'))) session: self]
+    on: PBValidationError do: [:e |
+      ^ PBStatements _invalid: 'the tree of a ''verified_query'' statement is refused as every query over the catalog '
+        , 'refuses it: ' , e messageText].
+  ^ self.
 
 "Refuse the retraction aRetraction of a defined concept when it removes the element (no defined concept of its
  subject stays in force) while a statement in force describes that element (its subject is the element, or a value
@@ -988,8 +1056,13 @@ PBSemanticSession >> promote: aRule reason: aReason
 PBSemanticSession >> promote: aRule reason: aReason to: aToOrNil
   ^ self _gate: #promote for: nil.
 
+"Audit the operational rule aRule ('Type.constraint', '<relationship>.key' or '<type>.<field>.required') over every
+ stored entity of its type family in the session's transaction, and answer its report (session.py audit :616,
+ rules.py audit :459; phase 5, Task 12): the commit stores it under aRule in __semanticReports. Gated first (P5-2);
+ a session over a snapshot is read-only (PBUserError). See PBRules audit:in:."
 PBSemanticSession >> audit: aRule
-  ^ self _gate: #audit for: nil.
+  self _gate: #audit for: nil.
+  ^ (Smalltalk at: #PBRules) audit: aRule in: self.
 
 "=== helpers ========================================================================================="
 

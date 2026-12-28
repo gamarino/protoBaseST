@@ -21,7 +21,8 @@
  #setCatalogObject; Task 9 #create, #update, #link, #unlink and the feature #maintainedAggregate; Task 10 #relate,
  #unrelate, #supersede and the features #keys, #periods, #identity, #lineage and #endIndex; Task 11 #invoke
  and the features #invariants, #relationshipInvariants and #versionBinding; Task 13 #note, #acceptPolicy and the
- statement pairs of the kinds it ports, enabledStatementKinds), and the table test
+ statement pairs of the kinds it ports, enabledStatementKinds; Task 12 #audit, the features #warnedRules and
+ #auditedRules, and the statement pairs of verified_query, rule_level and rule_exception), and the table test
  (tests/unit/semantic_write_gate.st) pins it against an independent list. The table is a constant: no state is
  kept anywhere (no mutable process-wide state); a test that needs an enabled key builds its own copy
  (table:enabling:) and passes it to the check:...table: seams."
@@ -111,19 +112,24 @@ PBSemanticWriteGate class >> _featureRows
  #installModule for every install, the semantic catalog written (PBSemanticCommit; decision P5-30), with the tests
  of every rc6 check behind them (tests/unit/registry_install.st, tests/unit/registry_install_concurrency.st,
  tests/unit/semantic_install.st). An install check that needed a later task's code refused under that feature's key
- until the task ported it (decision P5-30; the keys, identity and invariant audits, Tasks 10 and 11)."
+ until the task ported it (decision P5-30; the keys, identity and invariant audits, Tasks 10 and 11). Task 12 enabled
+ #audit and the features #warnedRules and #auditedRules (the commit reports, the audits and the report roots;
+ tests/unit/rules_reports.st)."
 PBSemanticWriteGate class >> enabledKeys
   ^ #(#installModule #setCatalogObject #create #update #link #unlink #maintainedAggregate #relate #unrelate #supersede
     #keys #periods #identity #lineage #endIndex #invariants #relationshipInvariants #versionBinding #invoke #note
-    #acceptPolicy).
+    #acceptPolicy #audit #warnedRules #auditedRules).
 
 "The statement kinds whose five operations are #enabled, with the task that ported every rc6 check behind them:
  Task 13 (check_statement's kind, subject, value, qualifier, evidence and reason checks, the defined-concept
  checks D90 and D101, the lifecycle of session.py, the acceptance policy, and the commit's stamping and
- recomposition; tests/unit/statements_write.st, tests/unit/statement_stamping.st)."
+ recomposition; tests/unit/statements_write.st, tests/unit/statement_stamping.st); Task 12 verified_query,
+ rule_level and rule_exception (the rule subject, level, exception, checkable-level, verified-query and parameter
+ checks, and the verified query's reads over the catalog; tests/unit/rules_reports.st)."
 PBSemanticWriteGate class >> enabledStatementKinds
   ^ #('definition' 'scope_note' 'example' 'history_note' 'editorial_note' 'pref_label' 'alt_label' 'hidden_label'
-    'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin').
+    'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin' 'verified_query' 'rule_level'
+    'rule_exception').
 
 "The table: { key. state. rc6 check. task } per key; the operations, then the statement pairs (operation by
  kind), then the features. A row is #refused until a task's enabling rule enables it (enabledKeys)."

@@ -54,7 +54,8 @@ first program appears.
 
 Drafts. The chapters are written ahead of the code that runs them, and every chapter is marked *pending*
 until its programs run; until then they skip. M0 to M6 and M8 run, M10's example 1 and exercises run (phase 5,
-Task 13); M7, M9, the rest of M10 and M12 are drafts whose programs skip. The table below says, for each chapter, from which step of the
+Task 13), and M9's examples 1 and 2 and exercises run (Task 12); M7, M9's example 3, the rest of M10 and M12 are
+drafts whose programs skip. The table below says, for each chapter, from which step of the
 status note above its programs run: reading the model, writing it, or serving assistants and reports.
 
 ## The chapters
@@ -172,8 +173,8 @@ no outside reader has reviewed the drafts yet.
 
 ## Where to start
 
-M0 to M6 and M8 are drafts, and their programs run; so do M10's example 1 and exercises. M7, M9, the rest of M10
-and M12 are drafts whose programs skip.
+M0 to M6 and M8 are drafts, and their programs run; so do M10's example 1 and exercises and M9's examples 1 and 2
+and exercises. M7, M9's example 3, the rest of M10 and M12 are drafts whose programs skip.
 
 1. Read the [concept guide](../../concepts/README.md): seven short pages of ideas without code, ending with a
    map from each idea to the chapter that makes it run. Read it before this track or alongside it.

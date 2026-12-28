@@ -153,6 +153,59 @@ _PBStatementState >> printOn: aStream
   aStream nextPutAll: '_PBStatementState('; print: items size; nextPutAll: ' statements, '; print: notes size;
     nextPutAll: ' entities noted)'.
 
+"=== _PBReportState (phase 5, Task 12) ===========================================
+
+What a transaction's audits and its commit's reports hold until its commit (rc6 _audit_reports, _commit_reports):
+immutable, kept in the transaction's Atom and replaced by compare-and-set (PBTransaction >> _stage:over:in:). Frozen by
+the commit's start (PBTransaction >> _freezeInstalls), so an audit that read the state before is refused, never lost.
+  audits         the audit reports, an Array of rule -> report (a PBItemMap of rc6's fields), in the order first
+                 audited; an audit of a rule audited again replaces its report in place (a dict)
+  commitReports  the reports PBRules commitReports:touched:items:reader: computed at the commit's start (no version:
+                 the build adds it, under the root), an Array of PBItemMaps in rule order
+  frozen         whether the commit froze the state"
+Object subclass: #_PBReportState instanceVariableNames: 'audits commitReports frozen'.
+
+_PBReportState class >> empty
+  ^ self basicNew _setAudits: #() commitReports: #() frozen: false.
+
+_PBReportState >> _setAudits: anAudits commitReports: aReports frozen: isFrozen
+  "Runs once, on a fresh instance."
+  audits isNil ifFalse: [^ PBUserError signal: '_PBReportState is immutable'].
+  audits := anAudits.
+  commitReports := aReports.
+  frozen := isFrozen.
+  ^ self.
+
+_PBReportState >> audits
+  ^ audits.
+
+_PBReportState >> commitReports
+  ^ commitReports.
+
+_PBReportState >> isFrozen
+  ^ frozen.
+
+"Whether the commit writes an audit report (an intention: rc6's _commit returns early only without one)."
+_PBReportState >> hasAudits
+  ^ audits notEmpty.
+
+_PBReportState >> withAudit: aRule report: aReport
+  | out |
+  out := (audits anySatisfy: [:each | each key = aRule])
+    ifTrue: [audits collect: [:each | each key = aRule ifTrue: [aRule -> aReport] ifFalse: [each]]]
+    ifFalse: [audits copyWith: aRule -> aReport].
+  ^ self class basicNew _setAudits: out commitReports: commitReports frozen: frozen.
+
+_PBReportState >> withCommitReports: anArray
+  ^ self class basicNew _setAudits: audits commitReports: anArray frozen: frozen.
+
+_PBReportState >> frozen
+  ^ self class basicNew _setAudits: audits commitReports: commitReports frozen: true.
+
+_PBReportState >> printOn: aStream
+  aStream nextPutAll: '_PBReportState('; print: audits size; nextPutAll: ' audits, '; print: commitReports size;
+    nextPutAll: ' commit reports)'.
+
 "=== _PBPreparedInstall ==========================================================="
 
 "What an install prepared at its call: immutable.
@@ -359,6 +412,56 @@ PBSemanticCommit class >> notesRoot: aRootOrNil with: aPendingNotes
       ifFalse: [(table has: cell) ifTrue: [table := table _engineRemoveKey: cell]]].
   (aRootOrNil isNil and: [table count = 0]) ifTrue: [^ nil].
   ^ table.
+
+"=== the report roots (phase 5, Task 12; rc6 transactions.py _applied_maps :4737-4752) ===================="
+
+"The ValidationReport record of aReport (a PBItemMap of rc6's report fields) of aKind at aVersion: violators a tuple,
+ present only when there is one (rc6 _audit_table, _commit_report). Engine code only."
+PBSemanticCommit class >> reportRecord: aReport kind: aKind version: aVersion
+  | fields violators |
+  fields := OrderedCollection new.
+  fields add: 'rule' -> (aReport at: 'rule'); add: 'kind' -> aKind; add: 'version' -> aVersion;
+    add: 'checked' -> (aReport at: 'checked'); add: 'conforming' -> (aReport at: 'conforming');
+    add: 'exempted' -> (aReport at: 'exempted').
+  violators := (aReport at: 'violators') asArray.
+  violators isEmpty ifFalse: [fields add: 'violators' -> (PBTuple withAll: violators)].
+  ^ PBValidationReport withFields: fields asArray.
+
+"anObjects (the root map being built over aCurrentObjects, the roots current where the build runs) with the report
+ roots of this commit, which produces the version aVersion, from aState (a _PBReportState): each audit report set under
+ its rule in __semanticReports (the current table, or a new one); __semanticWriteReports with the entry of each rule
+ audited removed, then each commit report set under its rule (D99), left as it is when nothing changes; __commitReport
+ the List of the commit reports, or, when there are none, removed unless the transaction wrote it itself (aWrites, its
+ raw root writes; D77). A report table that is not a Dictionary is PBCorruptionError. No precondition is recorded:
+ the tables are merged onto the current roots (rc6 _audit_table, _write_reports_table). Engine code only (P-C): no
+ rule is evaluated here, every report was computed outside the root."
+PBSemanticCommit class >> reportsInto: anObjects current: aCurrentObjects state: aState version: aVersion writes: aWrites
+  | out records reportsRoot writeRoot commitRoot |
+  out := anObjects.
+  reportsRoot := PBSemanticSession reportsRoot.
+  writeRoot := PBSemanticSession writeReportsRoot.
+  commitRoot := PBSemanticSession commitReportRoot.
+  aState hasAudits ifTrue: [| table |
+    table := (PBSemanticSession reportTableValue: (aCurrentObjects getAt: reportsRoot) root: reportsRoot)
+      ifNil: [PBDictionary new].
+    (_PBNames sorted: (aState audits collect: [:each | each key])) do: [:rule | | report |
+      report := (aState audits detect: [:each | each key = rule]) value.
+      table := table _engineAt: rule put: (self reportRecord: report kind: 'audit' version: (report at: 'version'))].
+    out := out _engineAt: reportsRoot put: table].
+  records := aState commitReports collect: [:report | self reportRecord: report kind: 'commit' version: aVersion].
+  (aState hasAudits or: [records notEmpty]) ifTrue: [| table removed |
+    table := (PBSemanticSession reportTableValue: (aCurrentObjects getAt: writeRoot) root: writeRoot)
+      ifNil: [PBDictionary new].
+    removed := (_PBNames sorted: (aState audits collect: [:each | each key])) select: [:rule | table has: rule].
+    (removed notEmpty or: [records notEmpty]) ifTrue: [
+      removed do: [:rule | table := table _engineRemoveKey: rule].
+      records do: [:record | table := table _engineAt: (record at: 'rule') put: record].
+      out := out _engineAt: writeRoot put: table]].
+  records notEmpty
+    ifTrue: [out := out _engineAt: commitRoot put: (PBList new extend: records)]
+    ifFalse: [((aWrites includesKey: commitRoot) not and: [aCurrentObjects has: commitRoot]) ifTrue: [
+      out := out _engineRemoveKey: commitRoot]].
+  ^ out.
 
 PBSemanticCommit class >> auditStatementChanges: aTransaction
   | session stored final found |

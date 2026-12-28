@@ -22,6 +22,18 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **Rule levels, audits, and commit and write reports** (phase 5, Task 12; decision P5-40). A transaction's semantic
+  session writes `rule_level`, `rule_exception` and `verified_query` statements, with rc6's checks and texts (a
+  checked level on a rule a commit cannot check, an exception away from the rule's declaration, a verified query
+  every query refuses are refused). At commit, outside the space root, the warned and audited rules of every entity
+  the commit wrote are evaluated, skipping the entities an exception exempts; a violation never refuses the commit.
+  The commit writes `__commitReport` (the reports of the rules it violated, dropped by the next commit that has
+  none) and `__semanticWriteReports`, read through `aSession commitReport` and `writeReports`. `aSession audit:`
+  runs an operational rule over every stored entity of its type family, outside every lock, and its commit stores
+  the report in `__semanticReports`: a concurrent audit of the same rule, a new entity of the family or a change of
+  a cell it read conflicts it, and audits of two rules compose. rc6 verifies and reads back the spaces protoBaseST
+  writes, and the cases run in the standalone, group and cluster modes. Four rc6 rows whose world accepts a data
+  extension wait for Task 15.
 - **Statements, attribution and notes are written** (phase 5, Task 13; decision P5-39). A transaction's semantic
   session proposes, accepts, replaces, retracts and withdraws statements of thirteen kinds (`definition`,
   `scope_note`, `example`, `history_note`, `editorial_note`, `pref_label`, `alt_label`, `hidden_label`,

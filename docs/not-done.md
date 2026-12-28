@@ -178,7 +178,8 @@ Not tested, or not proven:
   catalog since Task 8; create, update, link and unlink and the maintained aggregates they move since Task 9, for
   the types whose writes reach no feature still refused); relate, unrelate, supersede, keys, periods, identity,
   lineage and the end indexes since Task 10; invoke, invariants, relationship invariants and version binding Task 11; audit,
-  warned and audited rules and the rule and verified-query statements Task 12; notes, the acceptance policy and the
+  warned and audited rules, the rule and verified-query statements and the commit and write reports since Task 12
+  (decision P5-40; four rc6 rows whose world accepts a data extension wait for Task 15); notes, the acceptance policy and the
   other statement kinds since Task 13; reclassify, declared types and data types Task 14; migrations, promote,
   backfill, extensions and data extensions Task 15 (moved from Task 13, decision P5-39), which also ports the audit of
   a statement change over the stored data (refused with Task 15's gate text until then); abstract, complete, disjoint, bounds, enumerations and transitions Task

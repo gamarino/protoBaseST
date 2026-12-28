@@ -1,10 +1,11 @@
 # M9. Rules and how strongly
 
-> **Status:** draft. protoBaseST writes the model and checks its enforced rules (phase 5, Tasks 9 to 11), but not
-> yet the warned and audited ones, their reports and promotions: the programs of this chapter skip until it does,
-> and no figure below has been run. The figures repeat those of `proto_db`'s tutorial on the same data.
+> **Status:** draft. protoBaseST writes the model, checks its enforced rules (phase 5, Tasks 9 to 11) and checks,
+> reports and audits its warned and audited rules (Task 12): examples 1 and 2 and the exercises run and their
+> figures are checked. Promotion (example 3) is planned for Task 15, and that program skips until then. The figures
+> repeat those of `proto_db`'s tutorial on the same data.
 
-<!-- pending: phase 5 Tasks 12 and 15 (protoBaseST 0.7.0); the programs of this chapter skip until then -->
+<!-- pending: phase 5 Task 15 (protoBaseST 0.7.0); the program of example 3 skips until then -->
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · concept
 page: [Rules and how strongly they hold](../../concepts/04-rules-and-how-strongly.md) · previous:
@@ -54,7 +55,7 @@ deals := db run: [:tr | | s ann pat |
     ann := s create: 'erp.User' with: { 'login' -> 'ann'. 'name' -> 'Ann Lee' }.
     pat := s create: 'erp.Person' with: { 'name' -> 'Pat Doe'. 'company' -> 'Globex' }.
     #(1 2 3 4) collect: [:n |
-        s create: 'erp.Opportunity' with: { 'number' -> n. 'title' -> 'deal ' , n printString. 'amount' -> (Decimal fromString: (#('12000' '0' '0' '30000') at: n)). 'owner' -> ann. 'contact' -> pat }]].
+        s create: 'erp.Opportunity' with: { 'number' -> n. 'title' -> ('deal ' , n printString). 'amount' -> (Decimal fromString: (#('12000' '0' '0' '30000') at: n)). 'owner' -> ann. 'contact' -> pat }]].
 ```
 
 ### 1. Simple: refused, or reported
@@ -240,12 +241,14 @@ audit still does.
 
 Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
-- **Nothing here runs yet.** Writing from Smalltalk checks the enforced rules since phase 5, Task 11; the warned
-  and audited rules, their reports and promotions are planned for protoBaseST 0.7.0 (Tasks 12 and 15).
+- **Promotion does not run yet.** Writing from Smalltalk checks the enforced rules since phase 5, Task 11, and
+  the warned and audited rules, their reports, exceptions and audits since Task 12; promoting a rule to
+  structural is planned for protoBaseST 0.7.0 (Task 15), so example 3 skips.
 - **Rules in Python code are not run.** A rule whose condition is a Python function is evaluated by
   `proto_db` only.
 - **A report is not a live score.** It says what was true of one version.
 - **A `described` rule is never checked on a write.** Only an audit looks at it.
 
-*For maintainers:* phase 5 Tasks 11 (enforced invariants, done: decisions P5-37, P5-38), 12 and 15. `commitReport` is built by Task 12, which adds it to the S5-W
-table; it is the session's view of the last commit's report (rc6 `commit_report()`).
+*For maintainers:* phase 5 Tasks 11 (enforced invariants, done: decisions P5-37, P5-38), 12 (rule levels,
+exceptions, audits and reports, done: decision P5-40) and 15 (promotion). `commitReport` is in the S5-W table of the
+reference; it is the session's view of the report of the commit that wrote its version (rc6 `commit_report()`).

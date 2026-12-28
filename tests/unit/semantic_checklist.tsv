@@ -71,7 +71,7 @@ test_semantic_relations.py::test_a_query_from_another_thread_sees_a_semantic_ope
 test_semantic_relations.py::test_a_maintained_aggregate_added_to_existing_entities_is_computed_then_maintained	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_relations.py::test_a_missing_required_field_is_a_constraint_error_named_by_its_rule	ported	tests/unit/semantic_commit_checks.st	rc6 test_a_missing_required_field_is_a_constraint_error_named_by_its_rule: every step answers or refuses as rc6's does
 test_semantic_relations.py::test_a_required_field_is_required_on_every_write	ported	tests/unit/semantic_commit_checks.st	rc6 test_a_required_field_is_required_on_every_write: every step answers or refuses as rc6's does
-test_semantic_relations.py::test_a_required_field_judges_what_the_write_does_not_stored_data	deferred	12	a semantic write in direct mode (create, link, update, relate) and its rules
+test_semantic_relations.py::test_a_required_field_judges_what_the_write_does_not_stored_data	ported	tests/unit/rules_reports.st	rc6 test_a_required_field_judges_what_the_write_does_not_stored_data
 test_semantic_extent.py::test_the_shape_of_an_extent	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_an_extent_is_an_origin_of_the_from_only	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_extent.py::test_an_extent_of_a_type_the_catalog_does_not_describe_is_refused	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
@@ -171,10 +171,10 @@ test_semantic_diagnostics.py::test_check_query_says_the_same	ported	tests/unit/a
 test_semantic_diagnostics.py::test_an_enforced_list_answers_a_comparison_that_depends_on_the_data_with_a_warning	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_the_answers_over_enforced_values_are_the_datas	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_an_enforced_list_refuses_a_comparison_that_can_never_hold	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
-test_semantic_diagnostics.py::test_a_verified_query_that_can_never_hold_is_refused_when_written_with_the_query_message	deferred	12	a verified query refused when it is proposed and accepted, a statement write
-test_semantic_diagnostics.py::test_a_verified_query_that_depends_on_the_data_is_written	deferred	12	a verified query accepted as a statement, a statement write of phase 5
+test_semantic_diagnostics.py::test_a_verified_query_that_can_never_hold_is_refused_when_written_with_the_query_message	ported	tests/unit/rules_reports.st	rc6 test_a_verified_query_that_can_never_hold_is_refused_when_written_with_the_query_message [proposed], test_a_verified_query_that_depends_on_the_data_is_written and test_a_parameter_is_not_judged_when_written
+test_semantic_diagnostics.py::test_a_verified_query_that_depends_on_the_data_is_written	ported	tests/unit/rules_reports.st	rc6 test_a_verified_query_that_can_never_hold_is_refused_when_written_with_the_query_message [proposed], test_a_verified_query_that_depends_on_the_data_is_written and test_a_parameter_is_not_judged_when_written
 test_semantic_diagnostics.py::test_a_comparison_outside_the_filter_is_never_refused	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
-test_semantic_diagnostics.py::test_a_parameter_is_not_judged_when_written	deferred	12	a parameterised verified query is proposed without judging the parameter, a write
+test_semantic_diagnostics.py::test_a_parameter_is_not_judged_when_written	ported	tests/unit/rules_reports.st	rc6 test_a_verified_query_that_can_never_hold_is_refused_when_written_with_the_query_message [proposed], test_a_verified_query_that_depends_on_the_data_is_written and test_a_parameter_is_not_judged_when_written
 test_semantic_diagnostics.py::test_a_plain_program_query_carries_the_unit_findings_diagnose_gives	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_unit_not_checked_is_carried_too	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_a_query_without_a_unit_aggregate_runs_no_probe	ported	tests/unit/semantic_query_diagnostics.st	rc6 test_a_query_without_a_unit_aggregate_runs_no_probe: a count and a select find no unit and never probe; a sum does probe
@@ -186,8 +186,8 @@ test_semantic_diagnostics.py::test_checked_mode_and_the_baseline_probe_the_units
 test_semantic_unknown.py::test_absent_still_reads_none_without_the_opt_in	ported	tests/unit/model_view.st	rc6 test_absent_still_reads_none_without_the_opt_in
 test_semantic_unknown.py::test_unknown_and_no_value_read_as_themselves	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_unknown.py::test_unknown_without_the_opt_in_is_refused	ported	tests/unit/semantic_checks_crossed.st	rc6 test_unknown_without_the_opt_in_is_refused: every step answers or refuses as rc6's does
-test_semantic_unknown.py::test_a_record_without_unknown_stays_format_4	deferred	12	the format version a write of a record without UNKNOWN uses
-test_semantic_unknown.py::test_a_record_holding_unknown_is_version_8	deferred	12	the format version a write of a record holding UNKNOWN uses
+test_semantic_unknown.py::test_a_record_without_unknown_stays_format_4	ported	tests/unit/rules_reports.st	rc6 test_a_record_without_unknown_stays_format_4 and test_a_record_holding_unknown_is_version_8
+test_semantic_unknown.py::test_a_record_holding_unknown_is_version_8	ported	tests/unit/rules_reports.st	rc6 test_a_record_without_unknown_stays_format_4 and test_a_record_holding_unknown_is_version_8
 test_semantic_unknown.py::test_unknown_inside_a_container_is_refused	ported	tests/unit/semantic_write_gate.st	rc6 test_unknown_inside_a_container_is_refused
 test_semantic_unknown.py::test_a_sum_skips_unknown_and_says_how_many	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
 test_semantic_unknown.py::test_is_unknown_and_has_no_value	ported	tests/unit/expression_evaluate.st	rc6 test_is_unknown_and_has_no_value
@@ -304,47 +304,47 @@ test_semantic_relationship_rules.py::test_a_restating_install_binds_the_atoms_it
 test_semantic_relationship_rules.py::test_a_concurrent_violating_relate_conflicts_the_restating_install	ported	tests/unit/semantic_checks_crossed.st	rc6 test_a_concurrent_violating_relate_conflicts_the_restating_install: every step answers or refuses as rc6's does
 test_semantic_relationship_rules.py::test_describe_shows_the_level_not_the_enforcement_markers	ported	tests/unit/catalog_model.st	rc6 test_describe_shows_the_level_not_the_enforcement_markers
 test_semantic_relationship_rules.py::test_a_field_named_stored_reads_on_an_atom_version	ported	tests/unit/entity_read_fields.st	rc6 test_a_field_named_stored_reads_on_an_atom_version: a version adds no public message stored
-test_semantic_rules.py::test_a_warned_rule_never_refuses_and_reports_the_violation	deferred	12	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_warned_rule_never_refuses_and_reports_the_violation	ported	tests/unit/rules_reports.st	rc6 test_a_warned_rule_never_refuses_and_reports_the_violation
 test_semantic_rules.py::test_the_next_commit_drops_the_commit_report	deferred	phase-6	the commit report a later commit drops, a report of phase 6
-test_semantic_rules.py::test_a_described_rule_is_never_checked	deferred	12	rule levels checked at commit with commit reports and statements, writes
-test_semantic_rules.py::test_an_exception_exempts_one_entity	deferred	12	rule levels checked at commit with commit reports and statements, writes
-test_semantic_rules.py::test_a_structural_rule_admits_no_exception_and_no_level	deferred	12	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_described_rule_is_never_checked	ported	tests/unit/rules_reports.st	rc6 test_a_described_rule_is_never_checked
+test_semantic_rules.py::test_an_exception_exempts_one_entity	ported	tests/unit/rules_reports.st	rc6 test_an_exception_exempts_one_entity
+test_semantic_rules.py::test_a_structural_rule_admits_no_exception_and_no_level	ported	tests/unit/rules_reports.st	rc6 test_a_structural_rule_admits_no_exception_and_no_level
 test_semantic_rules.py::test_a_level_on_an_enforced_invariant_is_refused	ported	tests/unit/catalog_declarations.st	rc6 test_a_level_on_an_enforced_invariant_is_refused
-test_semantic_rules.py::test_warned_rules_run_outside_the_root_lock	deferred	12	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_warned_rules_run_outside_the_root_lock	ported	tests/unit/rules_reports.st	rc6 test_warned_rules_run_outside_the_root_lock (the report; the guard below)
 test_semantic_rules.py::test_a_module_cannot_change_enforced	ported	tests/unit/catalog_model.st	rc6 test_a_module_cannot_change_enforced
 test_semantic_rules.py::test_effective_level	ported	tests/unit/semantic_loading.st	rc6 test_effective_level
 test_semantic_rules.py::test_a_level_is_one_of_the_levels	ported	tests/unit/catalog_declarations.st	rc6 test_a_level_is_one_of_the_levels
-test_semantic_rules.py::test_an_audited_rule_is_checked_at_commit_too	deferred	12	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_an_audited_rule_is_checked_at_commit_too	ported	tests/unit/rules_reports.st	rc6 test_an_audited_rule_is_checked_at_commit_too
 test_semantic_rules.py::test_a_module_cannot_make_an_enforced_rule_operational	ported	tests/unit/catalog_model.st	rc6 test_a_module_cannot_make_an_enforced_rule_operational
 test_semantic_rules.py::test_a_later_module_changes_the_level_freely	ported	tests/unit/catalog_model.st	rc6 test_a_later_module_changes_the_level_freely
 test_semantic_rules.py::test_a_later_module_changes_the_examples_freely	ported	tests/unit/catalog_model.st	rc6 test_a_later_module_changes_the_examples_freely
 test_semantic_rules.py::test_a_rule_level_statement_sets_the_level_and_its_retraction_restores_it	ported	tests/unit/statements_read.st	rc6 test_a_rule_level_statement_sets_the_level_and_its_retraction_restores_it
 test_semantic_rules.py::test_a_warned_rule_over_another_entity_is_refused_at_composition	ported	tests/unit/catalog_model.st	rc6 test_a_warned_rule_over_another_entity_is_refused_at_composition
 test_semantic_rules.py::test_a_redefinition_that_omits_enforced_of_an_operational_rule_is_refused	ported	tests/unit/catalog_model.st	rc6 test_a_redefinition_that_omits_enforced_of_an_operational_rule_is_refused
-test_semantic_rules.py::test_a_rule_level_statement_cannot_raise_an_uncheckable_rule_to_a_checked_level	deferred	12	rule levels checked at commit with commit reports and statements, writes
-test_semantic_rules.py::test_a_rule_level_statement_on_a_checkable_rule_is_accepted	deferred	12	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_a_rule_level_statement_cannot_raise_an_uncheckable_rule_to_a_checked_level	ported	tests/unit/rules_reports.st	rc6 test_a_rule_level_statement_cannot_raise_an_uncheckable_rule_to_a_checked_level: protoBaseST refuses (proposed, accepted) and accepts (described, a retraction) as rc6's check_statement does, with its texts
+test_semantic_rules.py::test_a_rule_level_statement_on_a_checkable_rule_is_accepted	ported	tests/unit/rules_reports.st	rc6 test_a_rule_level_statement_on_a_checkable_rule_is_accepted
 test_semantic_rules.py::test_a_stored_uncheckable_rule_reads_as_described_and_not_checked	ported	tests/unit/semantic_loading.st	rc6 test_a_stored_uncheckable_rule_reads_as_described_and_not_checked
 test_semantic_rules.py::test_exempted_reads_the_exceptions_in_force	ported	tests/unit/statements_read.st	rc6 test_exempted_reads_the_exceptions_in_force
-test_semantic_rules.py::test_rule_statements_are_checked	deferred	12	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_rule_statements_are_checked	ported	tests/unit/rules_reports.st	rc6 test_rule_statements_are_checked (five parameters)
 test_semantic_rules.py::test_a_report_counts_checked_conforming_and_exempted	deferred	phase-6	the commit report's counts read through reports_of, a report of phase 6
 test_semantic_rules.py::test_the_violators_are_a_bounded_sample	deferred	phase-6	the commit report's bounded sample of violators, a report of phase 6
 test_semantic_rules.py::test_a_report_is_the_rule_evaluated_on_its_version	deferred	phase-6	the commit report reproduced from a version's records, a report of phase 6
-test_semantic_rules.py::test_the_report_adds_no_precondition	deferred	12	rule levels checked at commit with commit reports and statements, writes
-test_semantic_rules.py::test_an_exception_accepted_concurrently_conflicts_the_data_write	deferred	12	rule levels checked at commit with commit reports and statements, writes
-test_semantic_rules.py::test_a_proposal_concurrent_with_a_data_write_does_not_conflict_it	deferred	12	rule levels checked at commit with commit reports and statements, writes
+test_semantic_rules.py::test_the_report_adds_no_precondition	ported	tests/unit/rules_reports.st	rc6 test_the_report_adds_no_precondition
+test_semantic_rules.py::test_an_exception_accepted_concurrently_conflicts_the_data_write	ported	tests/unit/rules_reports.st	rc6 test_an_exception_accepted_concurrently_conflicts_the_data_write
+test_semantic_rules.py::test_a_proposal_concurrent_with_a_data_write_does_not_conflict_it	ported	tests/unit/rules_reports.st	rc6 test_a_proposal_concurrent_with_a_data_write_does_not_conflict_it
 test_semantic_rules.py::test_a_transaction_sees_the_report_of_its_snapshot	deferred	phase-6	commit_report read through a transaction's snapshot, a report of phase 6
 test_semantic_rules.py::test_the_validation_report_record	deferred	phase-6	the ValidationReport record of commit reports, a report of phase 6
 test_semantic_rules.py::test_a_constraint_with_a_level_and_a_report_use_the_feature_semantic_evolution	ported	tests/conformance/rc6_record_writers.st	rc6 test_a_constraint_with_a_level_and_a_report_use_the_feature_semantic_evolution
-test_semantic_rules.py::test_a_database_without_reports_keeps_its_roots	deferred	12	rule levels checked at commit with commit reports and statements, writes
-test_semantic_audits.py::test_an_audit_counts_and_samples	deferred	12	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_an_audit_skips_exempted_entities_and_counts_them	deferred	12	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_rules.py::test_a_database_without_reports_keeps_its_roots	ported	tests/unit/rules_reports.st	rc6 test_a_database_without_reports_keeps_its_roots
+test_semantic_audits.py::test_an_audit_counts_and_samples	ported	tests/unit/rules_reports.st	rc6 test_an_audit_counts_and_samples
+test_semantic_audits.py::test_an_audit_skips_exempted_entities_and_counts_them	ported	tests/unit/rules_reports.st	rc6 test_an_audit_skips_exempted_entities_and_counts_them
 test_semantic_audits.py::test_a_report_is_reproducible_at_its_version	deferred	phase-6	audit_at recomputes a report at a version, a report of phase 6
-test_semantic_audits.py::test_the_audit_is_stored_and_replaced_by_the_next_one	deferred	12	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_an_audit_conflicts_with_a_concurrent_new_entity	deferred	12	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_two_audits_of_one_rule_conflict_and_of_two_rules_do_not	deferred	12	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_an_audit_runs_outside_the_root_lock_and_records_no_precondition_through_its_evaluation	deferred	12	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_an_audit_of_a_structural_unknown_or_unauditable_rule_is_refused	deferred	12	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_an_audit_in_a_read_only_session_is_refused	deferred	12	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_the_audit_is_stored_and_replaced_by_the_next_one	ported	tests/unit/rules_reports.st	rc6 test_the_audit_is_stored_and_replaced_by_the_next_one
+test_semantic_audits.py::test_an_audit_conflicts_with_a_concurrent_new_entity	ported	tests/unit/rules_reports.st	rc6 test_an_audit_conflicts_with_a_concurrent_new_entity
+test_semantic_audits.py::test_two_audits_of_one_rule_conflict_and_of_two_rules_do_not	ported	tests/unit/rules_reports.st	rc6 test_two_audits_of_one_rule_conflict_and_of_two_rules_do_not
+test_semantic_audits.py::test_an_audit_runs_outside_the_root_lock_and_records_no_precondition_through_its_evaluation	ported	tests/unit/rules_reports.st	rc6 test_an_audit_runs_outside_the_root_lock_and_records_no_precondition_through_its_evaluation (the units; the guard below)
+test_semantic_audits.py::test_an_audit_of_a_structural_unknown_or_unauditable_rule_is_refused	ported	tests/unit/rules_reports.st	rc6 test_an_audit_of_a_structural_unknown_or_unauditable_rule_is_refused
+test_semantic_audits.py::test_an_audit_in_a_read_only_session_is_refused	ported	tests/unit/rules_reports.st	rc6 test_an_audit_in_a_read_only_session_is_refused
 test_semantic_audits.py::test_describe_shows_the_latest_report_and_its_version	ported	tests/unit/semantic_loading.st	rc6 test_describe_shows_the_latest_report_and_its_version
 test_semantic_audits.py::test_query_caveats_name_the_rule_its_level_and_report	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_audits.py::test_a_query_that_reads_no_attribute_of_a_rule_has_no_caveat	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
@@ -352,17 +352,17 @@ test_semantic_audits.py::test_caveats_point_at_each_term_that_reads_the_attribut
 test_semantic_audits.py::test_verify_model_reports_an_example_that_misbehaves	deferred	phase-6	verify_model runs the model's examples, a report of phase 6
 test_semantic_audits.py::test_a_model_without_examples_verifies_clean	deferred	phase-6	verify_model over a model without examples, a report of phase 6
 test_semantic_audits.py::test_an_agent_describe_shows_reports_but_not_those_of_a_rule_over_a_withheld_attribute	deferred	phase-6	missing: its 1 baseline call (the agent beyond the step-6 subset); its 2 catalog-mode agent calls are compared in agent_replay.st
-test_semantic_audits.py::test_an_audit_in_a_writing_transaction_describes_the_version_it_read_only	deferred	12	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_an_audit_ignores_the_pending_statements_of_its_transaction	deferred	12	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_an_audit_covers_the_cells_of_subtypes	deferred	12	the cells of a type family an audit reads, the audit being a write
-test_semantic_audits.py::test_a_concurrent_update_of_an_audited_cell_conflicts_the_audit	deferred	12	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_an_audit_in_a_writing_transaction_describes_the_version_it_read_only	ported	tests/unit/rules_reports.st	rc6 test_an_audit_in_a_writing_transaction_describes_the_version_it_read_only
+test_semantic_audits.py::test_an_audit_ignores_the_pending_statements_of_its_transaction	ported	tests/unit/rules_reports.st	rc6 test_an_audit_ignores_the_pending_statements_of_its_transaction
+test_semantic_audits.py::test_an_audit_covers_the_cells_of_subtypes	ported	tests/unit/rules_reports.st	rc6 test_an_audit_covers_the_cells_of_subtypes (as the audit it serves: its count and its units)
+test_semantic_audits.py::test_a_concurrent_update_of_an_audited_cell_conflicts_the_audit	ported	tests/unit/rules_reports.st	rc6 test_a_concurrent_update_of_an_audited_cell_conflicts_the_audit
 test_semantic_audits.py::test_caveats_never_present_an_unchecked_rule_as_checked	ported	tests/unit/semantic_query_checks.st	rc6 test_caveats_never_present_an_unchecked_rule_as_checked: a warned rule and an enforced one this revision cannot enforce are described
 test_semantic_audits.py::test_caveats_follow_aggregates_and_roles_to_the_type_they_read	ported	tests/unit/semantic_query_checks.st	rc6 test_caveats_follow_aggregates_and_roles_to_the_type_they_read: query_caveats of a sum in a where, through a via in a group_by, and of no rule
 test_semantic_audits.py::test_an_agent_query_drops_the_caveat_of_a_rule_that_reads_a_withheld_attribute	ported	tests/unit/agent_fail_closed.st	every call answers as rc6's (compare_semantic.py --strict)
 test_semantic_audits.py::test_a_caveat_carries_a_violation_a_write_recorded_after_later_commits	ported	tests/unit/semantic_loading.st	rc6 test_a_caveat_carries_a_violation_a_write_recorded_after_later_commits
-test_semantic_audits.py::test_an_audit_clears_the_write_report_and_a_later_violating_write_sets_it_again	deferred	12	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_a_transaction_that_audits_and_violates_keeps_both	deferred	12	an audit stores its report, a write; audits as writes are phase 5
-test_semantic_audits.py::test_two_concurrent_violating_writes_do_not_conflict_and_the_later_version_is_kept	deferred	12	an audit stores its report, a write; audits as writes are phase 5
+test_semantic_audits.py::test_an_audit_clears_the_write_report_and_a_later_violating_write_sets_it_again	ported	tests/unit/rules_reports.st	rc6 test_an_audit_clears_the_write_report_and_a_later_violating_write_sets_it_again
+test_semantic_audits.py::test_a_transaction_that_audits_and_violates_keeps_both	ported	tests/unit/rules_reports.st	rc6 test_a_transaction_that_audits_and_violates_keeps_both
+test_semantic_audits.py::test_two_concurrent_violating_writes_do_not_conflict_and_the_later_version_is_kept	ported	tests/unit/rules_reports.st	rc6 test_two_concurrent_violating_writes_do_not_conflict_and_the_later_version_is_kept
 test_semantic_audits.py::test_an_agent_never_sees_the_write_report_of_a_rule_over_a_withheld_attribute	deferred	phase-6	missing: its 1 baseline call (the agent beyond the step-6 subset); its 1 catalog-mode agent call is compared in agent_replay.st
 test_semantic_audits.py::test_a_corrupt_report_entry_is_corruption_naming_the_root_and_the_rule	ported	tests/unit/semantic_loading.st	rc6 test_a_corrupt_report_entry_is_corruption_naming_the_root_and_the_rule
 test_semantic_audits.py::test_a_report_root_that_is_not_a_dictionary_is_corruption	ported	tests/unit/semantic_loading.st	rc6 test_a_report_root_that_is_not_a_dictionary_is_corruption
@@ -503,8 +503,8 @@ test_semantic_uml.py::test_describe_states_whether_each_value_list_is_enforced	p
 test_semantic_value_types.py::test_a_value_of_another_kind_is_refused_at_creation	ported	tests/unit/semantic_commit_checks.st	rc6 test_a_value_of_another_kind_is_refused_at_creation: every step answers or refuses as rc6's does
 test_semantic_value_types.py::test_a_value_of_another_kind_is_refused_at_update_and_relate	ported	tests/unit/semantic_commit_checks.st	rc6 test_a_value_of_another_kind_is_refused_at_update_and_relate: every step answers or refuses as rc6's does
 test_semantic_value_types.py::test_nil_and_unset_stay_allowed	ported	tests/unit/semantic_commit_checks.st	rc6 test_nil_and_unset_stay_allowed: every step answers or refuses as rc6's does
-test_semantic_value_types.py::test_unknown_and_no_value_stay_allowed_where_the_field_opts_in	deferred	12	declared value types enforced or widened on a write, install or promotion
-test_semantic_value_types.py::test_a_refusal_never_quotes_the_value_of_a_personal_or_secret_field	deferred	12	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_unknown_and_no_value_stay_allowed_where_the_field_opts_in	ported	tests/unit/rules_reports.st	rc6 test_unknown_and_no_value_stay_allowed_where_the_field_opts_in
+test_semantic_value_types.py::test_a_refusal_never_quotes_the_value_of_a_personal_or_secret_field	ported	tests/unit/rules_reports.st	rc6 test_a_refusal_never_quotes_the_value_of_a_personal_or_secret_field
 test_semantic_value_types.py::test_an_int_is_widened_losslessly_into_a_decimal_or_a_float_field	ported	tests/unit/semantic_checks_crossed.st	rc6 test_an_int_is_widened_losslessly_into_a_decimal_or_a_float_field: every step answers or refuses as rc6's does
 test_semantic_value_types.py::test_a_lossy_or_cross_kind_value_is_refused	ported	tests/unit/semantic_checks_crossed.st	rc6 test_a_lossy_or_cross_kind_value_is_refused: every step answers or refuses as rc6's does
 test_semantic_value_types.py::test_a_described_field_widens_an_int_too_and_stores_any_other_value	ported	tests/unit/semantic_checks_crossed.st	rc6 test_a_described_field_widens_an_int_too_and_stores_any_other_value: every step answers or refuses as rc6's does

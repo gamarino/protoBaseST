@@ -61,6 +61,13 @@ def _load_rc6_module(file_name: str) -> dict:
     if file_name.startswith("kit:"):
         name = file_name[len("kit:"):]
         return {name: f"docs.kit.semantic.{name}"}
+    if file_name.startswith("tutorial-path:"):      # the same, imported by its bare name with examples/tutorial on
+        name = file_name[len("tutorial-path:"):]      # sys.path, as rc6's docs/kit/semantic/erp_experiment.py imports
+        import examples.tutorial                      # erp_model and erp_sales (erp_sales imports erp_model; Task 12)
+        folder = list(examples.tutorial.__path__)[0]
+        if folder not in sys.path:
+            sys.path.insert(0, folder)
+        return {name: name}
     if file_name.startswith("tutorial:"):           # the tutorial's module examples/tutorial/<name>.py
         name = file_name[len("tutorial:"):]
         return {name: f"examples.tutorial.{name}"}
@@ -257,6 +264,64 @@ class Case:
             return [self.note_form(v) for v in value]
         return self.form(value)
 
+    def _named(self, value):
+        """``value`` with each ``{"name_of": label}`` the name of that labelled cell (Task 12)."""
+        if isinstance(value, dict):
+            if set(value) == {"name_of"}:
+                return self.labels[value["name_of"]]
+            return {k: self._named(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self._named(v) for v in value]
+        return value
+
+    def report_form(self, report: dict, step: dict) -> dict:
+        """A report's form: its fields with the violators written '<label>' or '#<new>'; with "ordered" whether the
+        violators are in code-point order, with "sort" their forms sorted (Task 12)."""
+        out = self.deep(report)
+        if step.get("ordered"):
+            out["ordered"] = list(report["violators"]) == sorted(report["violators"])
+        if step.get("sort"):
+            out["violators"] = sorted(out["violators"])
+        return out
+
+    def _at(self, step: dict):
+        """The session a report step reads: a snapshot's at the database's history position "at", else the step's
+        transaction's."""
+        return semantic(self.db.snapshot_at(self.db.history()[step["at"]]))
+
+    def report_step(self, op: str, step: dict, tr, s):
+        """The rule, audit and report steps of Task 12, or NotImplemented."""
+        from proto_db.semantic import rules
+        if op == "audit":
+            return self.report_form(s.audit(step["rule"]), step)
+        if op == "snapshot-audit":
+            return self.report_form(semantic(self.db.snapshot_at(tr.snapshot_ref)).audit(step["rule"]), step)
+        if op == "audit-at":
+            return self.report_form(rules.audit_at(self.db.snapshot_at(self.db.history()[step["at"]]), step["rule"]),
+                                    step)
+        if op in ("commit-report", "reports", "write-reports"):
+            session = self._at(step) if "at" in step else s
+            if op == "commit-report":
+                return [self.report_form(r, step) for r in session.commit_report()]
+            found = session.reports() if op == "reports" else session.write_reports()
+            return {self.text(rule): self.report_form(r, step) for rule, r in found.items()}
+        if op == "history-version":
+            return self.db.history()[step["at"]].version
+        if op == "caveats":
+            query = {"from": ["via", ["cell", self.labels[step["from"][1]]], *step["from"][2:]],
+                     "aggregate": step["aggregate"]}
+            return self.deep(s.query(query).get("caveats"))
+        if op == "label-cell":              # the one cell whose name starts with "prefix", labelled
+            found = [name for name in tr.mutable_names() if name.startswith(step["prefix"])]
+            self.labels[step["label"]] = found[0]
+            return len(found)
+        if op == "stored-version":          # the format version of the cell's stored record, from its bytes
+            from proto_db.storage import format as fmt
+            record = tr.get_mutable(self.labels[step["target"]])
+            payload = record.context.storage.get_atom(record.atom_pointer)
+            return fmt.atom_version(payload, fmt.payload_features(payload))
+        return NotImplemented
+
     def sid(self, spec: str) -> str:
         return self.labels.get(spec, spec)
 
@@ -270,6 +335,8 @@ class Case:
             if "evidence" in step:
                 options["evidence"] = tuple(step["evidence"])
             value = self._consts(step["value"]) if step.get("consts") else step["value"]
+            if step.get("cells"):           # {"name_of": label} is that cell's name (Task 12)
+                value = self._named(value)
             return self.statement(step, s.propose(step["kind"], step["subject"], value, **options))
         if op == "accept":
             return self.statement(step, s.accept(self.sid(step["id"]), reason=step.get("reason")))
@@ -338,6 +405,9 @@ class Case:
         if op == "snapshot-propose":
             snapshot = semantic(self.db.snapshot_at(tr.snapshot_ref))
             return snapshot.propose(step["kind"], step["subject"], step["value"])
+        answer = self.report_step(op, step, tr, s)
+        if answer is not NotImplemented:
+            return answer
         if op == "reserved-root":           # whether the version the database holds now holds the root "name"
             current = self.db.new_transaction()
             try:
@@ -574,7 +644,9 @@ def _indexes_used(explain) -> set:
 def _patched(name: str):
     """The check an earlier writer did not make (Task 13): 'qualifiers', check_statement of a statement without its
     qualifiers (rc6 test_semantic_statement_kinds.py stored_qualified); 'concept_names', no concept-name check of an
-    install (rc6 test_semantic_concept_names.py test_a_database_that_already_holds_the_clash_still_opens_and_installs)."""
+    install (rc6 test_semantic_concept_names.py test_a_database_that_already_holds_the_clash_still_opens_and_installs);
+    Task 12: 'required_missing', no required-field check of a write, and 'verified_reads', no catalog check of a
+    verified query's reads."""
     from proto_db.semantic import migrations, statements
     if name == "qualifiers":
         original = statements.check_statement
@@ -582,6 +654,11 @@ def _patched(name: str):
             model, {k: v for k, v in item.items() if k != "qualifiers"}, **kw))
     if name == "concept_names":
         return mock.patch.object(migrations, "concept_names", lambda *args: None)
+    if name == "required_missing":      # rc6 test_a_required_field_judges_what_the_write_does_not_stored_data (Task 12)
+        from proto_db.semantic.entities import Operations
+        return mock.patch.object(Operations, "_required_missing", lambda self, *args, **kwargs: [])
+    if name == "verified_reads":        # rc6 test_a_verified_query_that_can_never_hold_... [accepted] (Task 12)
+        return mock.patch.object(statements, "check_verified_reads", lambda session, value: None)
     raise ValueError(f"no such patch: {name}")
 
 

@@ -240,9 +240,11 @@ PBConstraints class >> pyNames: anArray
  checkInstalled:model:touched:reader:, an added structural invariant evaluated on each touched entity of its type
  family), with, between them, the relationship keys over the touched entities converted (checkRelationshipKeys:...,
  phase 5, Task 10) and the relationship invariants of the atoms the commit adds (checkRelationshipInvariants:...,
- Task 11). The invariants of the entities written were checked by each operation, against the catalog it saw. The
- audit of the statements a transaction changes, the tightened and re-audited rules and the commit reports are the
- later tasks' (12, 13, 15): no write that passes the gate reaches them (the write gate refuses those features). It
+ Task 11). The invariants of the entities written were checked by each operation, against the catalog it saw. Its
+ answer is the reports of the warned and audited rules the touched entities violate (PBRules
+ commitReports:touched:items:reader:, phase 5, Task 12), with the statements the transaction sees (stored and its
+ own). The tightened and re-audited rules are Task 15's: no write that passes the gate reaches them (the write gate
+ refuses those features); the audit of the statements a transaction changes is Task 13's (auditStatementChanges:). It
  runs in the caller, before the commit enters its preparation and outside the space root, as rc6's
  _check_semantic_commit runs in commit() under the transaction's own lock before _end (decision P5-37)."
 PBConstraints class >> checkCommit: aTransaction
@@ -265,7 +267,7 @@ PBConstraints class >> checkCommit: aTransaction
     record isNil ifTrue: [nil] ifFalse: [entities convert: record entity: (PBMutableObject name: name) schema: schema]].
   self checkRelationshipInvariants: converted asArray model: model reader: reader.
   PBSemanticCommit checkInstalled: aTransaction model: model touched: touched asArray reader: reader.
-  ^ #().
+  ^ PBRules commitReports: model touched: touched asArray items: session _statementItems reader: reader.
 
 "_check_cardinality over the record aRecord of the cell aCellName, when it is a record of an entity type of aModel
  whose atoms are not kept in ends: every role 'one' holds a value, every role '1..*' a non-empty List or Set; '0..1'

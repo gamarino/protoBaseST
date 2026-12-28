@@ -371,7 +371,7 @@ PBTxState _initializeMarks.
 "=== PBTransaction ============================================================="
 
 Object subclass: #PBTransaction
-  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built attribution semanticVersions installs installCommit semanticTouched statements'
+  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built attribution semanticVersions installs installCommit semanticTouched statements reports'
   classVariableNames: 'SemanticScope'.
 
 "A transaction on aDatabase's current version (PBDatabase >> newTransaction)."
@@ -461,6 +461,9 @@ PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRo
   "The statements and notes the commit writes (semcommit.st, _PBStatementState; rc6 _statements_pending,
    _statements_change, _notes_pending; phase 5, Task 13)."
   statements := Atom on: _PBStatementState empty.
+  "The audits the commit writes and the reports of its commit (semcommit.st, _PBReportState; rc6 _audit_reports,
+   _commit_reports; phase 5, Task 12)."
+  reports := Atom on: _PBReportState empty.
   ^ self.
 
 "Database.run's attempt this transaction is (cluster/round.st's held retries): aCaller, the one
@@ -881,15 +884,21 @@ PBTransaction >> semanticTouched
 
 "The semantic checks of the commit (rc6 _check_semantic_commit, :3580): while the transaction is still active,
  before it leaves that state and outside the root, when its semantic operations wrote cells: PBConstraints
- checkCommit: (constraints.st). What it reads is recorded as preconditions. A refusal aborts the transaction and is
+ checkCommit: (constraints.st), whose answer, the reports of the warned and audited rules the commit violates
+ (PBRules commitReports:touched:items:reader:, phase 5, Task 12), the build writes into __commitReport and
+ __semanticWriteReports. What it reads is recorded as preconditions. A refusal aborts the transaction and is
  signalled."
 PBTransaction >> _checkSemanticCommit
   | checker |
   (semanticTouched value isEmpty and: [statements value changes not]) ifTrue: [^ self].
   self _activeState.
   checker := Smalltalk at: #PBConstraints.
-  [statements value changes ifTrue: [(Smalltalk at: #PBSemanticCommit) auditStatementChanges: self].
-   semanticTouched value isEmpty ifFalse: [checker checkCommit: self]] on: Error do: [:e |
+  [| found |
+   statements value changes ifTrue: [(Smalltalk at: #PBSemanticCommit) auditStatementChanges: self].
+   semanticTouched value isEmpty ifFalse: [
+     found := checker checkCommit: self.
+     "Under the commit's #ending claim: no staging step of any thread runs here (decision P5-32)."
+     reports swap: [:current | current withCommitReports: found]]] on: Error do: [:e |
     bookkeeping swap: [:current | current withState: #aborted].
     e pass].
 
@@ -951,6 +960,7 @@ PBTransaction >> _underStagingClaim: aBlock
 PBTransaction >> _freezeInstalls
   installs swap: [:current | current frozen].
   statements swap: [:current | current frozen].
+  reports swap: [:current | current frozen].
 
 "=== statements and notes (phase 5, Task 13; rc6 transactions.py :3960-4060) ===
 
@@ -1006,6 +1016,36 @@ PBTransaction >> _addNote: aCellName name: aName value: aValueOrNil
       state := self _stagingStatements.
       done := self _stage: (state withNote: aCellName name: aName value: aValueOrNil) over: state in: statements].
     nil].
+
+"Add the audit report aReport (a PBItemMap of rc6's fields) of aRule to the commit, which stores it under aRule in
+ __semanticReports, replacing the rule's earlier one (rc6 _add_audit_report, :3988): records the key aRule of
+ __semanticReports with the base entry's token, so a concurrent audit of the same rule conflicts the commit, or the
+ root absent while it does not exist (a first report conflicts with another first report); a root that is not a
+ Dictionary is PBCorruptionError. Runs as one semantic operation of this thread (decision P5-32); the report is about
+ the version the audit read, never recomputed."
+PBTransaction >> _addAuditReport: aRule report: aReport
+  ^ self _semanticOperation: [| table unit done |
+    table := PBSemanticSession reportTableValue: (objects getAt: PBSemanticSession reportsRoot)
+      root: PBSemanticSession reportsRoot.
+    table isNil
+      ifTrue: [
+        unit := self _rootUnit: PBSemanticSession reportsRoot.
+        self _observe: unit token: [PBTokens of: PBTxState missing]]
+      ifFalse: [
+        unit := PBUnit kind: #key root: PBSemanticSession reportsRoot key: aRule index: nil.
+        (self _readLog includes: unit) ifFalse: [self _record: unit expected: (table _unitToken: #key key: aRule)]].
+    done := false.
+    [done] whileFalse: [| state |
+      state := self _stagingReports.
+      done := self _stage: (state withAudit: aRule report: aReport) over: state in: reports].
+    nil].
+
+"The report state an audit stages over: refused once the commit froze it (_stagingState's text)."
+PBTransaction >> _stagingReports
+  | state |
+  state := reports value.
+  state isFrozen ifTrue: [self _activeState. ^ PBUserError signal: 'The transaction is committing; start a new one'].
+  ^ state.
 
 "The notes of the entity of the cell aCellName this transaction writes, an Array of name -> value (nil: removed), in
  the order written (rc6 _semantic_notes overlays them on the base's)."
@@ -1619,7 +1659,8 @@ PBTransaction >> _commitThrough: aBlock
    bookkeeping swap: [:current | st := current. current withState: #committing].
    "R23: no intention, nothing validated, nothing published; module installs and catalog changes count as
     intentions (rc6 N3)."
-   (st hasNoWrites and: [installs value isPending not and: [statements value isEmpty]]) ifFalse: [
+   (st hasNoWrites and: [installs value isPending not and: [statements value isEmpty and: [reports value hasAudits not]]])
+     ifFalse: [
      [self _submitThrough: aBlock catchUps: catchUps space: space]
        on: PBOutcomeUnknownError do: [:e | unknown := true. e pass].
      self _rebindAfterCommit].
@@ -1987,7 +2028,8 @@ PBTransaction >> _prepareWholeWrite: aName value: aValue into: aCatchUps
 PBTransaction class >> intentLogRoot
   ^ '__intentLog'.
 
-"The reserved root of a commit report (rc6 D77): protoBaseST writes none, so every commit drops it."
+"The reserved root of a commit report (rc6 D77): the reports of the commit that wrote the version, dropped by the
+ next commit without reports (PBSemanticCommit reportsInto:current:state:version:writes:)."
 PBTransaction class >> commitReportRoot
   ^ '__commitReport'.
 
@@ -2068,8 +2110,9 @@ PBTransaction >> _attributionRecord
  says (rc6 _applied_maps): each written root set as written or, a linked write, its intentions reapplied
  on the current collection (_published:root:current:log:fresh:, R34; fresh when aRoot is the base, whose
  linked writes already derive from it), a removed one removed if present; a leftover __intentLog dropped
- (R55) and so is a __commitReport, since protoBaseST writes no commit report (D77), each unless the
- transaction itself wrote it; the registry roots merged with the transaction's installs and catalog changes
+ (R55) unless the transaction itself wrote it; the report roots written (PBSemanticCommit
+ reportsInto:current:state:version:writes:: the audit reports, the commit's reports, and a __commitReport of an
+ earlier commit dropped by a commit without reports, D77); the registry roots merged with the transaction's installs and catalog changes
  (_mergedRegistryInto:current:, R37); each written cell likewise. Run on R0 by the pre-pass, in the caller, and on
  R1 under the space root. Engine code only (P-C)."
 PBTransaction >> _appliedOn: aRoot log: aLog
@@ -2082,10 +2125,9 @@ PBTransaction >> _appliedOn: aRoot log: aLog
       ifTrue: [(newObjects has: name) ifTrue: [newObjects := newObjects _engineRemoveKey: name]]
       ifFalse: [newObjects := newObjects _engineAt: name put: (self _published: value root: name
         current: currentObjects log: aLog fresh: aRoot == dbRoot)]].
-  "R55 and D77: the leftovers of other writers, unless this transaction wrote them."
-  { PBTransaction intentLogRoot. PBTransaction commitReportRoot } do: [:name |
-    ((st writes includesKey: name) not and: [currentObjects has: name]) ifTrue: [
-      newObjects := newObjects _engineRemoveKey: name]].
+  "R55: a leftover __intentLog of an older release, unless this transaction wrote it."
+  ((st writes includesKey: PBTransaction intentLogRoot) not and: [currentObjects has: PBTransaction intentLogRoot]) ifTrue: [
+    newObjects := newObjects _engineRemoveKey: PBTransaction intentLogRoot].
   "Phase 5, Task 13: this commit's statements stamped into __semanticStatements and its notes merged into
    __semanticNotes, then the semantic catalog recomposed when the in-force set changes, over the roots current here
    (rc6 _merged_semantic_catalog, :4136; _notes_table, :4052)."
@@ -2095,6 +2137,10 @@ PBTransaction >> _appliedOn: aRoot log: aLog
     ifTrue: [newObjects := self _mergedRegistryInto: newObjects current: currentObjects]
     ifFalse: [statements value changes ifTrue: [
       newObjects := self _mergedSemanticCatalogInto: newObjects current: newObjects names: nil]].
+  "Phase 5, Task 12 (D77, D99): the audit reports into __semanticReports, the commit's reports into
+   __semanticWriteReports and __commitReport, which a commit without reports drops unless it wrote it itself."
+  newObjects := PBSemanticCommit reportsInto: newObjects current: currentObjects state: reports value
+    version: aRoot version + 1 writes: st writes.
   cells := aRoot mutables.
   st mwrites keysAndValuesDo: [:name :value |
     value == PBTxState removed
