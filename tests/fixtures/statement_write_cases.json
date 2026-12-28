@@ -3718,6 +3718,191 @@
   },
   {
    "group": "task13_concepts",
+   "database": "rel",
+   "module": "acme_rel_base",
+   "source": [
+    "acme_rel_rules",
+    "acme_vip_rule"
+   ],
+   "name": "a_concept_change_is_audited_over_the_atoms_of_a_relationship",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.rel.Good",
+     "label": "g",
+     "with": [
+      [
+       "name",
+       "g"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.rel.Depot",
+     "label": "d",
+     "with": [
+      [
+       "name",
+       "d"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "relate",
+     "type": "acme.rel.Lot",
+     "with": [
+      [
+       "good",
+       {
+        "ref": "g"
+       }
+      ],
+      [
+       "depot",
+       {
+        "ref": "d"
+       }
+      ],
+      [
+       "qty",
+       3
+      ]
+     ],
+     "tx": "x"
+    },
+    {
+     "op": "commit",
+     "tx": "x"
+    },
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.rel.Lot.small",
+     "value": [
+      "<",
+      [
+       "attr",
+       "qty"
+      ],
+      [
+       "const",
+       10
+      ]
+     ],
+     "label": "small_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "small_p",
+     "label": "small",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "i",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "install",
+     "module": "acme_rel_small",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "begin",
+     "tx": "r1",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "replace",
+     "id": "small",
+     "value": [
+      "<",
+      [
+       "attr",
+       "qty"
+      ],
+      [
+       "const",
+       2
+      ]
+     ],
+     "reason": "smaller",
+     "tx": "r1"
+    },
+    {
+     "op": "commit",
+     "tx": "r1"
+    },
+    {
+     "op": "begin",
+     "tx": "r2",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "replace",
+     "id": "small",
+     "value": [
+      "<",
+      [
+       "attr",
+       "qty"
+      ],
+      [
+       "const",
+       5
+      ]
+     ],
+     "reason": "smaller",
+     "tx": "r2"
+    },
+    {
+     "op": "commit",
+     "tx": "r2"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
    "database": "db",
    "module": "acme_float_field",
    "source": [

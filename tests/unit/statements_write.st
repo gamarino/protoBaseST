@@ -1,4 +1,4 @@
-"EXPECT: ok 39"
+"EXPECT: ok 40"
 "The statement writes of phase 5, Task 13 (proto_db v2.0.0rc6 semantic/session.py propose :1058, accept :1087,
  replace :1121, retract :1145, withdraw :1202, statements :1215; semantic/statements.py check_statement :1086,
  default_accept_policy :1655, run_accept_policy :1663; transactions.py ObjectSpace(accept_policy=) :2497).
@@ -20,7 +20,7 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_entitycases'.
 
-| c scratch tree cases mine theirs caseOf space db tr s refused gate kinds ann |
+| c scratch tree cases mine theirs caseOf space db tr s refused gate kinds ann check |
 c := Check new.
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -31,52 +31,89 @@ caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
   EntityCases differences: { a } from: { b }].
+"Each case crossed with rc6's outcomes, under a label naming the rc6 tests it ports."
+check := [:aLabel :aName | c that: aLabel is: (caseOf value: aName) equals: #()].
 
 "=== the lifecycle, the policy and the kinds (crossed) ==="
 mine := EntityCases run: cases group: 'task13_statements' in: tree.
 theirs := EntityCases rc6: cases group: 'task13_statements'.
 c that: 'rc6 ran the cases of the group task13_statements' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-#(
-  #('default_policy_refuses_acceptance_by_an_agent' 'test_the_default_policy_refuses_acceptance_by_an_agent')
-  #('acceptance_without_attribution_is_refused' 'test_acceptance_without_attribution_is_refused')
-  #('a_custom_policy_runs_outside_the_root_lock' 'test_a_custom_policy_runs_outside_the_root_lock')
-  #('retraction_needs_a_reason' 'test_retraction_needs_a_reason')
-  #('withdraw_closes_only_a_proposal_and_needs_no_policy' 'test_withdraw_closes_only_a_proposal_and_needs_no_policy')
-  #('the_statements_listing_shows_the_pending_ones' 'test_the_statements_listing_shows_the_pending_ones')
-  #('a_proposal_is_checked_against_the_model' 'test_a_proposal_is_checked_against_the_model (six parameters)')
-  #('only_an_open_proposal_is_accepted_and_only_a_statement_in_force_is_retracted' 'test_only_an_open_proposal_is_accepted_and_only_a_statement_in_force_is_retracted')
-  #('a_session_over_a_snapshot_cannot_write_statements' 'test_a_session_over_a_snapshot_cannot_write_statements')
-  #('the_policy_sees_the_statement_and_the_attribution' 'test_the_policy_sees_the_statement_and_the_attribution')
-  #('a_refusing_policy_refuses_and_a_proposal_never_meets_it' 'run_accept_policy (a policy that answers anything but true refuses; propose and withdraw never meet it)')
-  #('the_acceptance_policy_refuses_to_run_with_the_space_root_held' 'test_the_acceptance_policy_refuses_to_run_with_the_space_root_held')
-  #('the_value_checks_of_the_kinds' 'test_a_value_meaning_of_an_undeclared_value_is_refused, test_a_mapping_has_a_relation_and_a_term (three parameters), the element-path, origin, label-subject, qualifiers, evidence and reason checks')
-  #('equal_maps_stored_and_pending_are_the_same_value' 'test_equal_maps_stored_and_pending_are_the_same_value')
-  #('labels_and_replacements_compose' 'pref_label, alt_label, a replacement and two retractions composed (compose_statements over the in-force set)')
-  #('one_statement_is_closed_once_in_a_transaction' '_add_statement (a statement already superseded in the transaction)'))
-  do: [:pair |
-    c that: 'rc6 ' , pair last , ': every step answers or refuses as rc6''s does'
-      is: (caseOf value: pair first) equals: #()].
+check value: 'rc6 test_the_default_policy_refuses_acceptance_by_an_agent: every step answers or refuses as rc6''s does'
+  value: 'default_policy_refuses_acceptance_by_an_agent'.
+check value: 'rc6 test_acceptance_without_attribution_is_refused: every step answers or refuses as rc6''s does'
+  value: 'acceptance_without_attribution_is_refused'.
+check value: 'rc6 test_a_custom_policy_runs_outside_the_root_lock: every step answers or refuses as rc6''s does'
+  value: 'a_custom_policy_runs_outside_the_root_lock'.
+check value: 'rc6 test_retraction_needs_a_reason: every step answers or refuses as rc6''s does'
+  value: 'retraction_needs_a_reason'.
+check value: 'rc6 test_withdraw_closes_only_a_proposal_and_needs_no_policy: every step answers or refuses as rc6''s does'
+  value: 'withdraw_closes_only_a_proposal_and_needs_no_policy'.
+check value: 'rc6 test_the_statements_listing_shows_the_pending_ones: every step answers or refuses as rc6''s does'
+  value: 'the_statements_listing_shows_the_pending_ones'.
+check value: 'rc6 test_a_proposal_is_checked_against_the_model (six parameters): every step answers or refuses as rc6''s does'
+  value: 'a_proposal_is_checked_against_the_model'.
+check value: 'rc6 test_only_an_open_proposal_is_accepted_and_only_a_statement_in_force_is_retracted: every step answers or refuses as rc6''s does'
+  value: 'only_an_open_proposal_is_accepted_and_only_a_statement_in_force_is_retracted'.
+check value: 'rc6 test_a_session_over_a_snapshot_cannot_write_statements: every step answers or refuses as rc6''s does'
+  value: 'a_session_over_a_snapshot_cannot_write_statements'.
+check value: 'rc6 test_the_policy_sees_the_statement_and_the_attribution: every step answers or refuses as rc6''s does'
+  value: 'the_policy_sees_the_statement_and_the_attribution'.
+check value: 'rc6 run_accept_policy (a policy that answers anything but true refuses; propose and withdraw never meet it): every step answers or refuses as rc6''s does'
+  value: 'a_refusing_policy_refuses_and_a_proposal_never_meets_it'.
+check value: 'rc6 test_the_acceptance_policy_refuses_to_run_with_the_space_root_held: every step answers or refuses as rc6''s does'
+  value: 'the_acceptance_policy_refuses_to_run_with_the_space_root_held'.
+check value: 'rc6 test_a_value_meaning_of_an_undeclared_value_is_refused, test_a_mapping_has_a_relation_and_a_term (three parameters), the element-path, origin, label-subject, qualifiers, evidence and reason checks: every step answers or refuses as rc6''s does'
+  value: 'the_value_checks_of_the_kinds'.
+check value: 'rc6 test_equal_maps_stored_and_pending_are_the_same_value: every step answers or refuses as rc6''s does'
+  value: 'equal_maps_stored_and_pending_are_the_same_value'.
+check value: 'rc6 pref_label, alt_label, a replacement and two retractions composed (compose_statements over the in-force set): every step answers or refuses as rc6''s does'
+  value: 'labels_and_replacements_compose'.
+check value: 'rc6 _add_statement (a statement already superseded in the transaction): every step answers or refuses as rc6''s does'
+  value: 'one_statement_is_closed_once_in_a_transaction'.
 
 mine := EntityCases run: cases group: 'task13_concepts' in: tree.
 theirs := EntityCases rc6: cases group: 'task13_concepts'.
 c that: 'rc6 ran the cases of the group task13_concepts' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-#(
-  #('a_defined_concept_is_read_on_a_version' 'test_a_defined_concept_is_read_on_a_version')
-  #('a_defined_concept_names_a_free_name_with_an_expression' 'test_a_defined_concept_names_a_free_name_with_an_expression (four parameters), test_a_defined_concept_reads_no_cell, test_a_qualified_defined_concept_is_refused_with_the_reason_and_the_alternative')
-  #('a_described_defined_concept_is_retracted_only_with_what_describes_it' 'test_a_described_defined_concept_is_retracted_only_with_what_describes_it')
-  #('retracting_a_replaced_concept_restores_the_first' 'a replaced defined concept evaluates the replacement, and retracting the replacement restores the first')
-  #('an_install_that_takes_a_defined_concepts_name_is_refused' 'test_an_install_that_takes_a_defined_concepts_name_is_refused_naming_both_and_the_ways_out, test_a_subtype_a_module_adds_cannot_take_the_name_of_its_supertypes_concept')
-  #('one_transaction_that_accepts_the_concept_then_installs_is_refused' 'test_one_transaction_that_accepts_the_concept_then_installs_the_module_is_refused')
-  #('one_transaction_that_installs_then_accepts_the_concept_is_refused' 'test_one_transaction_that_installs_the_module_then_accepts_the_concept_is_refused')
-  #('an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit' 'test_an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit')
-  #('after_the_concept_is_retracted_the_install_goes_through' 'test_after_the_concept_is_retracted_the_install_goes_through')
-  #('a_stored_qualified_defined_concept_is_retracted_but_never_accepted_or_replaced' 'test_a_stored_qualified_defined_concept_is_retracted_but_never_accepted_or_replaced (rc6 writes the stored_qualified seed)')
-  #('a_database_that_already_holds_the_clash_still_opens_and_installs' 'test_a_database_that_already_holds_the_clash_still_opens_and_installs (rc6 writes the clash with concept_names off)')
-  #('a_defined_concept_over_a_float_field_is_refused_when_proposed' 'test_a_defined_concept_over_a_float_field_is_refused_when_proposed')
-  #('the_valid_at_operator_in_a_defined_concept' 'test_the_valid_at_operator_in_a_defined_concept, its propose refusal'))
-  do: [:pair |
-    c that: 'rc6 ' , pair last , ': every step answers or refuses as rc6''s does'
-      is: (caseOf value: pair first) equals: #()].
+check value: 'rc6 test_a_defined_concept_is_read_on_a_version: every step answers or refuses as rc6''s does'
+  value: 'a_defined_concept_is_read_on_a_version'.
+check value: 'rc6 test_a_defined_concept_names_a_free_name_with_an_expression (four parameters), test_a_defined_concept_reads_no_cell, test_a_qualified_defined_concept_is_refused_with_the_reason_and_the_alternative: every step answers or refuses as rc6''s does'
+  value: 'a_defined_concept_names_a_free_name_with_an_expression'.
+check value: 'rc6 test_a_described_defined_concept_is_retracted_only_with_what_describes_it: every step answers or refuses as rc6''s does'
+  value: 'a_described_defined_concept_is_retracted_only_with_what_describes_it'.
+check value: 'rc6 a replaced defined concept evaluates the replacement, and retracting the replacement restores the first: every step answers or refuses as rc6''s does'
+  value: 'retracting_a_replaced_concept_restores_the_first'.
+check value: 'rc6 test_an_install_that_takes_a_defined_concepts_name_is_refused_naming_both_and_the_ways_out, test_a_subtype_a_module_adds_cannot_take_the_name_of_its_supertypes_concept: every step answers or refuses as rc6''s does'
+  value: 'an_install_that_takes_a_defined_concepts_name_is_refused'.
+check value: 'rc6 test_one_transaction_that_accepts_the_concept_then_installs_the_module_is_refused: every step answers or refuses as rc6''s does'
+  value: 'one_transaction_that_accepts_the_concept_then_installs_is_refused'.
+check value: 'rc6 test_one_transaction_that_installs_the_module_then_accepts_the_concept_is_refused: every step answers or refuses as rc6''s does'
+  value: 'one_transaction_that_installs_then_accepts_the_concept_is_refused'.
+check value: 'rc6 test_an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit: every step answers or refuses as rc6''s does'
+  value: 'an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit'.
+check value: 'rc6 test_after_the_concept_is_retracted_the_install_goes_through: every step answers or refuses as rc6''s does'
+  value: 'after_the_concept_is_retracted_the_install_goes_through'.
+check value: 'rc6 test_a_stored_qualified_defined_concept_is_retracted_but_never_accepted_or_replaced (rc6 writes the stored_qualified seed): every step answers or refuses as rc6''s does'
+  value: 'a_stored_qualified_defined_concept_is_retracted_but_never_accepted_or_replaced'.
+check value: 'rc6 test_a_database_that_already_holds_the_clash_still_opens_and_installs (rc6 writes the clash with concept_names off): every step answers or refuses as rc6''s does'
+  value: 'a_database_that_already_holds_the_clash_still_opens_and_installs'.
+check value: 'rc6 test_a_defined_concept_over_a_float_field_is_refused_when_proposed: every step answers or refuses as rc6''s does'
+  value: 'a_defined_concept_over_a_float_field_is_refused_when_proposed'.
+check value: 'rc6 test_the_valid_at_operator_in_a_defined_concept, its propose refusal: every step answers or refuses as rc6''s does'
+  value: 'the_valid_at_operator_in_a_defined_concept'.
+"rc6 test_a_concept_change_is_audited_over_the_atoms_of_a_relationship (statements_checklist :159, re-targeted to
+ Task 15 by decision P5-39): rc6 audits each replacement over the stored atoms of acme.rel.Lot, refusing the one an
+ atom breaks and committing the one they satisfy; protoBaseST has not ported audit_transaction, so it refuses both at
+ commit with the gate text naming Task 15. Every other step answers as rc6's."
+[| a b differing |
+ a := (mine detect: [:each | each first = 'a_concept_change_is_audited_over_the_atoms_of_a_relationship']) last.
+ b := (theirs detect: [:each | each first = 'a_concept_change_is_audited_over_the_atoms_of_a_relationship']) last.
+ differing := ((1 to: (a size min: b size)) reject: [:i | (a at: i) = (b at: i)]) asArray.
+ c that: 'a concept change re-auditing a structural rule: the two commits differ from rc6''s, and refuse with the gate text naming Task 15'
+   is: { a size = b size. differing.
+     (differing collect: [:i | ((a at: i) includesSubstring: 'NotSupportedError')
+       and: [(a at: i) includesSubstring: 'until phase 5, Task 15, ports that check']]) asArray.
+     (b at: 17) includesSubstring: 'small_only' }
+   equals: { true. #(17 20). #(true true). true }] value.
 
 "=== what protoBaseST checks alone ==="
 refused := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e return: e messageText]].

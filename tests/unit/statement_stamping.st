@@ -1,4 +1,4 @@
-"EXPECT: ok 19"
+"EXPECT: ok 15"
 "The statements a commit stores, stamped under the space root (phase 5, Task 13; Review Focus 5; proto_db v2.0.0rc6
  transactions.py _merged_semantic_catalog :4136-4185): each pending statement of a transaction becomes a Statement
  record of __semanticStatements with transaction the version the commit makes, sequence its position in the
@@ -67,7 +67,7 @@ StampClusterCases >> close
   kit shutdown.
 
 | c scratch tree cases json rc6Lines stampsOf recomposed write ann bea expected group kit space outcomes theirs mine
-  modes |
+  modes crossed |
 c := Check new.
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -177,10 +177,16 @@ kit openAll.
 "=== the conflict and note cases in the three modes, compared with rc6's ==="
 cases := '../fixtures/statement_write_cases.json'.
 modes := { 'standalone' -> EntityCases. 'group' -> StampGroupCases. 'cluster' -> StampClusterCases }.
-#('task13_concurrency' 'task13_notes') do: [:g |
-  theirs := EntityCases rc6: cases group: g.
+"A group's cases in the three modes: the differences from rc6's outcomes, each prefixed with its mode."
+crossed := [:aGroup | | all |
+  theirs := EntityCases rc6: cases group: aGroup.
+  all := OrderedCollection new.
   modes do: [:m |
-    mine := m value run: cases group: g in: tree , '/' , m key , '-' , g.
-    c that: g , ' in the ' , m key , ' mode: every step answers or refuses as rc6''s does'
-      is: (EntityCases differences: mine from: theirs) equals: #()]].
+    mine := m value run: cases group: aGroup in: tree , '/' , m key , '-' , aGroup.
+    (EntityCases differences: mine from: theirs) do: [:d | all add: m key , ': ' , d]].
+  all asArray].
+c that: 'rc6 test_semantic_statements_concurrency.py (the seven tests of group task13_concurrency), in the standalone, group and cluster modes: every step answers or refuses as rc6''s does'
+  is: (crossed value: 'task13_concurrency') equals: #().
+c that: 'rc6 test_semantic_notes.py (the cases of group task13_notes), in the standalone, group and cluster modes: every step answers or refuses as rc6''s does'
+  is: (crossed value: 'task13_notes') equals: #().
 c report displayNl.

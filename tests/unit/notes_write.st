@@ -18,7 +18,7 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_entitycases'.
 
-| c scratch tree cases mine theirs caseOf space db bob before catalog refused |
+| c scratch tree cases mine theirs caseOf space db bob before catalog refused check |
 c := Check new.
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -29,20 +29,25 @@ caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
   EntityCases differences: { a } from: { b }].
+"Each case crossed with rc6's outcomes, under a label naming the rc6 tests it ports."
+check := [:aLabel :aName | c that: aLabel is: (caseOf value: aName) equals: #()].
 mine := EntityCases run: cases group: 'task13_notes' in: tree.
 theirs := EntityCases rc6: cases group: 'task13_notes'.
 c that: 'rc6 ran the cases of the group task13_notes' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-#(
-  #('notes_are_written_read_and_removed' 'test_notes_never_touch_the_record_or_ext, test_a_note_set_to_none_is_removed, test_a_transaction_reads_its_own_notes_and_a_snapshot_reads_its_version, test_notes_live_in_their_own_root')
-  #('removing_a_note_that_does_not_exist_creates_no_root' 'test_removing_a_note_that_does_not_exist_creates_no_root')
-  #('note_names_and_values_are_checked' 'test_a_declared_name_is_written_as_the_field, test_a_note_name_is_an_identifier, test_a_note_holds_a_value_not_a_link')
-  #('notes_on_two_entities_do_not_conflict_and_on_one_do' 'test_notes_on_two_entities_do_not_conflict, test_notes_of_one_entity_written_concurrently_conflict')
-  #('two_first_notes_conflict_while_the_root_does_not_exist' 'test_two_first_notes_conflict_while_the_root_does_not_exist')
-  #('a_note_conflicts_with_the_declaration_of_its_name' 'test_a_note_conflicts_with_the_declaration_of_its_name')
-  #('a_note_through_a_snapshot_is_refused_and_a_proposal_is_not_a_catalog_change' 'a proposal records __semanticStatements alone (spec 4.5 as amended)'))
-  do: [:pair |
-    c that: 'rc6 ' , pair last , ': every step answers or refuses as rc6''s does'
-      is: (caseOf value: pair first) equals: #()].
+check value: 'rc6 test_notes_never_touch_the_record_or_ext, test_a_note_set_to_none_is_removed, test_a_transaction_reads_its_own_notes_and_a_snapshot_reads_its_version, test_notes_live_in_their_own_root: every step answers or refuses as rc6''s does'
+  value: 'notes_are_written_read_and_removed'.
+check value: 'rc6 test_removing_a_note_that_does_not_exist_creates_no_root: every step answers or refuses as rc6''s does'
+  value: 'removing_a_note_that_does_not_exist_creates_no_root'.
+check value: 'rc6 test_a_declared_name_is_written_as_the_field, test_a_note_name_is_an_identifier, test_a_note_holds_a_value_not_a_link: every step answers or refuses as rc6''s does'
+  value: 'note_names_and_values_are_checked'.
+check value: 'rc6 test_notes_on_two_entities_do_not_conflict, test_notes_of_one_entity_written_concurrently_conflict: every step answers or refuses as rc6''s does'
+  value: 'notes_on_two_entities_do_not_conflict_and_on_one_do'.
+check value: 'rc6 test_two_first_notes_conflict_while_the_root_does_not_exist: every step answers or refuses as rc6''s does'
+  value: 'two_first_notes_conflict_while_the_root_does_not_exist'.
+check value: 'rc6 test_a_note_conflicts_with_the_declaration_of_its_name: every step answers or refuses as rc6''s does'
+  value: 'a_note_conflicts_with_the_declaration_of_its_name'.
+check value: 'rc6 a proposal records __semanticStatements alone (spec 4.5 as amended): every step answers or refuses as rc6''s does'
+  value: 'a_note_through_a_snapshot_is_refused_and_a_proposal_is_not_a_catalog_change'.
 
 refused := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e return: e messageText]].
 space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').

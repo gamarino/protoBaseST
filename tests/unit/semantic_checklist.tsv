@@ -121,8 +121,8 @@ test_semantic_expression_kinds.py::test_the_float_refusal_says_what_to_write_ins
 test_semantic_expression_kinds.py::test_the_same_division_over_a_decimal_field_installs_and_evaluates	ported	tests/unit/semantic_checks_crossed.st	rc6 test_the_same_division_over_a_decimal_field_installs_and_evaluates: every step answers or refuses as rc6's does
 test_semantic_expression_kinds.py::test_a_float_field_nothing_computes_with_installs	ported	tests/unit/semantic_install.st	test_a_float_field_nothing_computes_with_installs, test_a_comparison_of_two_kinds_keeps_its_d28_meaning_and_installs (and the decimal ratio)
 test_semantic_expression_kinds.py::test_a_comparison_of_two_kinds_keeps_its_d28_meaning_and_installs	ported	tests/unit/semantic_install.st	test_a_float_field_nothing_computes_with_installs, test_a_comparison_of_two_kinds_keeps_its_d28_meaning_and_installs (and the decimal ratio)
-test_semantic_expression_kinds.py::test_a_defined_concept_over_a_float_field_is_refused_when_proposed	deferred	13	a defined concept proposed as a statement is refused, a statement write
-test_semantic_expression_kinds.py::test_a_data_module_computed_attribute_over_a_float_field_is_refused	deferred	13	a data extension written by extend is refused, a statement write
+test_semantic_expression_kinds.py::test_a_defined_concept_over_a_float_field_is_refused_when_proposed	ported	tests/unit/statements_write.st	rc6 test_a_defined_concept_over_a_float_field_is_refused_when_proposed: every step answers or refuses as rc6's does
+test_semantic_expression_kinds.py::test_a_data_module_computed_attribute_over_a_float_field_is_refused	deferred	15	re-targeted to Task 15 (decision P5-39): a data extension needs mark_data_extension and the value-type audit of audit_transaction; the gate refuses #proposeExtension and every (operation, data_extension) key until then
 test_semantic_expression_kinds.py::test_an_expression_over_a_field_a_migration_retyped_is_judged_by_the_kind_in_force	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_expression_kinds.py::test_the_same_expression_over_the_float_field_is_still_refused	ported	tests/unit/semantic_install.st	test_the_same_expression_over_the_float_field_is_still_refused
 test_semantic_static_kinds.py::test_the_agent_refuses_a_date_compared_with_a_text_whatever_is_stored	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
@@ -231,7 +231,7 @@ test_semantic_valid_time.py::test_a_query_over_a_type_with_a_period_and_no_date_
 test_semantic_valid_time.py::test_valid_at_of_the_wrong_kind_or_shape_is_refused	ported	tests/unit/semantic_query_checks.st	every query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_valid_time.py::test_a_period_of_datetimes	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_valid_time.py::test_the_valid_at_operator_in_a_where	ported	tests/unit/semantic_query_aggregate.st	every aggregate and grouped query answers as rc6's (compare_semantic.py --strict)
-test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept	deferred	13	its query of the defined concept is compared in semantic_query_shape.st; the missing assertion is the final propose refusal, a statement write
+test_semantic_valid_time.py::test_the_valid_at_operator_in_a_defined_concept	ported	tests/unit/statements_write.st	rc6 test_the_valid_at_operator_in_a_defined_concept, its propose refusal: every step answers or refuses as rc6's does
 test_semantic_valid_time.py::test_an_agent_gives_valid_at_as_iso_text	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_valid_time.py::test_the_mcp_query_description_names_valid_at	deferred	phase-6	the MCP server's query tool description is phase 6
 test_semantic_valid_time.py::test_the_valid_at_operator_in_a_rule_reads_the_record_own_period	ported	tests/unit/semantic_install.st	test_the_valid_at_operator_in_a_rule_reads_the_record_own_period
@@ -457,7 +457,7 @@ test_semantic_uml.py::test_an_enforced_enumeration_is_not_tightened_again	deferr
 test_semantic_uml.py::test_a_concurrent_violating_value_conflicts_the_enumeration_promotion	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_violating_value_written_in_the_promoting_transaction_is_refused_at_commit	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_write_that_read_the_catalog_before_the_enumeration_promotion_conflicts	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_a_data_module_cannot_add_the_additions	deferred	13	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_data_module_cannot_add_the_additions	deferred	15	re-targeted to Task 15 (decision P5-39): a data extension needs mark_data_extension and the value-type audit of audit_transaction; the gate refuses #proposeExtension and every (operation, data_extension) key until then
 test_semantic_uml.py::test_the_baseline_describe_shows_none_of_the_additions	deferred	phase-6	the agent experiment's baseline describe is phase 6
 test_semantic_uml.py::test_a_relationship_key_refuses_a_second_line_for_one_product	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
 test_semantic_uml.py::test_a_lifecycle_refuses_an_undeclared_transition	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
@@ -494,7 +494,7 @@ test_semantic_uml.py::test_a_malformed_lifecycle_is_refused	ported	tests/unit/ca
 test_semantic_uml.py::test_a_lifecycle_needs_declared_values	ported	tests/unit/catalog_declarations.st	rc6 test_a_lifecycle_needs_declared_values
 test_semantic_uml.py::test_a_lifecycle_lists_its_states_in_the_order_of_the_values	ported	tests/unit/declarations.st	a lifecycle is stored in the order of the values
 test_semantic_uml.py::test_an_install_adding_a_lifecycle_over_stored_states_is_accepted_and_enforced	deferred	16	a UML addition enforced on a write, install, promotion or tighten, a write
-test_semantic_uml.py::test_a_data_module_cannot_declare_a_lifecycle	deferred	13	a UML addition enforced on a write, install, promotion or tighten, a write
+test_semantic_uml.py::test_a_data_module_cannot_declare_a_lifecycle	deferred	15	re-targeted to Task 15 (decision P5-39): a data extension needs mark_data_extension and the value-type audit of audit_transaction; the gate refuses #proposeExtension and every (operation, data_extension) key until then
 test_semantic_uml.py::test_the_baseline_describe_shows_no_lifecycle_and_no_relationship_key	deferred	phase-6	the agent experiment's baseline describe is phase 6
 test_semantic_uml.py::test_a_record_that_carries_an_enforced_key_or_a_lifecycle_is_version_8	ported	tests/conformance/rc6_record_writers.st	rc6 test_a_record_that_carries_an_enforced_key_or_a_lifecycle_is_version_8
 test_semantic_uml.py::test_a_described_key_keeps_its_feature	ported	tests/conformance/rc6_record_writers.st	rc6 test_a_described_key_keeps_its_feature
@@ -511,9 +511,9 @@ test_semantic_value_types.py::test_a_described_field_widens_an_int_too_and_store
 test_semantic_value_types.py::test_a_huge_int_into_a_float_field_is_a_value_type_refusal	ported	tests/unit/semantic_checks_crossed.st	rc6 test_a_huge_int_into_a_float_field_is_a_value_type_refusal: every step answers or refuses as rc6's does
 test_semantic_value_types.py::test_a_promotion_accepts_an_int_stored_in_a_decimal_field	deferred	15	declared value types enforced or widened on a write, install or promotion
 test_semantic_value_types.py::test_a_stored_value_no_write_would_accept_is_refused_naming_the_rewrite	deferred	15	declared value types enforced or widened on a write, install or promotion
-test_semantic_value_types.py::test_a_field_a_data_extension_declares_is_enforced	deferred	13	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_a_field_a_data_extension_declares_is_enforced	deferred	15	re-targeted to Task 15 (decision P5-39): a data extension needs mark_data_extension and the value-type audit of audit_transaction; the gate refuses #proposeExtension and every (operation, data_extension) key until then
 test_semantic_value_types.py::test_an_older_data_extension_reads_described_until_promoted	ported	tests/unit/statements_read.st	rc6 test_an_older_data_extension_reads_described_until_promoted
-test_semantic_value_types.py::test_accepting_a_data_extension_over_stored_violators_is_refused	deferred	13	declared value types enforced or widened on a write, install or promotion
+test_semantic_value_types.py::test_accepting_a_data_extension_over_stored_violators_is_refused	deferred	15	re-targeted to Task 15 (decision P5-39): a data extension needs mark_data_extension and the value-type audit of audit_transaction; the gate refuses #proposeExtension and every (operation, data_extension) key until then
 test_semantic_value_types.py::test_describe_states_per_field_whether_its_value_type_is_enforced	ported	tests/unit/catalog_model.st	rc6 test_describe_states_per_field_whether_its_value_type_is_enforced
 test_semantic_value_types.py::test_an_old_catalog_refuses_nothing_until_a_promotion_audits_it	deferred	15	declared value types enforced or widened on a write, install or promotion
 test_semantic_value_types.py::test_a_promotion_checks_the_transactions_own_writes_at_commit	deferred	15	declared value types enforced or widened on a write, install or promotion

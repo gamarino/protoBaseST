@@ -1133,6 +1133,20 @@ AcmeRelLotPositive class >> descriptors
   ^ { PBInvariant expression: 'qty > 0'
         with: { 'name' -> 'positive_lot'. 'meaning' -> 'A lot holds a positive quantity' } }.
 
+"=== acme_rel_small (acme_vip_rule.py; phase 5, Task 13) ===================================================="
+
+PBModule subclass: #AcmeRelSmallFixture.
+AcmeRelSmallFixture class >> moduleName ^ 'acme_rel_small'.
+AcmeRelSmallFixture class >> depends ^ #('acme_rel_base').
+AcmeRelSmallFixture class >> extensions ^ { AcmeRelLotSmall }.
+
+"acme_vip_rule.py class LotSmallRule(Extension): the structural invariant small (a defined concept a statement
+ states) on the relationship acme.rel.Lot, enforced on its atoms."
+PBExtension subclass: #AcmeRelLotSmall.
+AcmeRelLotSmall class >> extends ^ 'acme.rel.Lot'.
+AcmeRelLotSmall class >> descriptors
+  ^ { PBInvariant expression: 'small' with: { 'name' -> 'small_only'. 'meaning' -> 'A lot is small' } }.
+
 "=== acme_rel_restate, acme_rel_bounded (acme_rel_rules.py); acme_typed, acme_typed_weight (acme_typed.py);
  acme_credit_cap (acme_credit_cap.py); acme_informative (acme_constraints.py) (phase 5, Task 11) ==="
 
