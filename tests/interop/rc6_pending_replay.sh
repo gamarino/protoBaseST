@@ -8,20 +8,23 @@
 # records (the calls describe, query, list_entities, notes and catalog that rc6's session answered over a transaction
 # after staging writes and before the commit, and over a second transaction that reads none of them), and answers each
 # over a protoBaseST transaction in the given mode (_rc6_pending.sh: tests/unit/_pendingreplay.st and
-# compare_semantic.py --strict --map-ids). The number of probe records and of those that are pending_writes (their
+# compare_semantic.py --strict --map-ids), and the same run is crossed step by step with rc6's case interpreter
+# (every step's outcome, the writes included; _pendingreplay.st). The number of probe records and of those that are pending_writes (their
 # answer differs from the same call on the version the transaction started from) are pinned below: a scenario set
 # that loses a call, or whose calls stop reading staged writes, fails; so is the recording's SHA-256. The full corpus replay answers the same records
-# in the standalone mode (rc6_semantic_replay.sh, the corpus group pending). The runner runs this script as
-# rc6_pending_replay_standalone.sh, _group.sh and _cluster.sh (each about a minute and a half on DEV12); it is in
-# TOOLING itself. Exits 0 when every record compares equal and the pins hold, 1 otherwise, 2 on a usage error; 77
+# in the standalone mode (rc6_semantic_replay.sh, the corpus group pending): that is the suite's one standalone run
+# of the cases (Task 17 fix round 1), so the runner runs this script as rc6_pending_replay_group.sh and
+# _cluster.sh only (each about a minute and a half on DEV12 at low load). rc6_pending_replay_standalone.sh, and this
+# script, are in TOOLING: the standalone wrapper is a developer's quick check (a 4 s recording, no corpus) of what
+# the full replay checks. Exits 0 when every record compares equal and the pins hold, 1 otherwise, 2 on a usage error; 77
 # without the rc6 venv.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-PINNED_PROBES=117
-PINNED_PENDING=69
+PINNED_PROBES=132
+PINNED_PENDING=73
 # The seeded recording is byte-identical from run to run (py_rc6_semantic_writes.py, "Seeding"): its SHA-256 is pinned.
-PINNED_SHA256=f5ad25e25f834ad6c501c217dbd7939f267cd6c66c907e4c57bc38384d95b4b7
+PINNED_SHA256=b9f8a0ef38fcb354776e4dd8fb3c2224d8d28d078736edfb264f81a5bae6600a
 [[ $# -eq 2 && "$1" == --mode && "$2" =~ ^(standalone|group|cluster)$ ]] \
     || { echo "usage: rc6_pending_replay.sh --mode standalone|group|cluster"; exit 2; }
 MODE="$2"

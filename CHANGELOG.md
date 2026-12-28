@@ -10,7 +10,7 @@ towards 0.7.0. Entries are per task, newest first.
 - **Notes of a record of a retired type raised `doesNotUnderstand: copyAfterLast:`** (phase 5, Task 17; decision
   P5-44). `PBEntityReader >> notes:` names the type a cell's record holds when the semantic catalog no longer lists
   it, and took its last dotted segment with a selector protoST's String lacks. It now refuses with
-  `PBNotFoundError`, as rc6 does: "notes('<cell>'): the cell '<cell>' holds no entity of the semantic catalog
+  `PBValidationError`, as rc6 raises `ProtoValidationError` (`_invalid`, entities.py): "notes('<cell>'): the cell '<cell>' holds no entity of the semantic catalog
   (Bin)".
 - **A value returned through `ensure:` could be freed by a collection** (phase 5, Task 10; decision P5-34). protoST
   0.19.0's `ensure:` does not keep its receiver block's value reachable while the cleanup runs, so a collection

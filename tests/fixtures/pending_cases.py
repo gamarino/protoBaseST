@@ -2,7 +2,8 @@
 whose sessions over transactions ask ``describe``, ``query``, ``list_entities``, ``notes`` and ``catalog`` after
 staging writes and before the commit, over every write family phase 5 enables: entity writes, a module installed in
 the transaction, accepted statements (a definition, a data type, a data extension), notes, migrations (a rename and
-a retirement), a promotion, and writes that reach the ER/UML additions of D84.
+a retirement), a promotion (with a query whose caveats it changes), and writes that reach the ER/UML additions of D84 (bounds,
+enforced tags, reclassification and an abstract tighten).
 
 Each case commits what it starts from, then stages writes in a transaction that it never commits, and asks the five
 calls through a ``probe`` step before and after the staging (so that each call is answered both at the version the
@@ -198,12 +199,17 @@ case("a_retirement_is_read_before_the_commit", [
     source=["kit:acme_sales", "acme_qty"])
 
 # === promotion (Task 15) =========================================================================================
+# A query that reads list_price carries the caveat of positive_price while the rule is not structural (rc6
+# query_caveats skips a structural rule): the promotion changes the query's answer before the commit.
+# (a selected attribute is no rule read: the sum reads list_price, the select does not)
+PRICE = named(PRODUCT, "widget", ["name", "list_price"])
+PRICES = {"from": ["extent", PRODUCT], "aggregate": ["sum", ["attr", "list_price"]]}
 case("a_promotion_is_read_before_the_commit", [{"op": "install", "module": "acme_rules"}, commit(), begin()] + acme() + [
     begin(ANN),
-    describe(PRODUCT), describe(CUSTOMER),
+    describe(PRODUCT), describe(CUSTOMER), query(PRICE), query(PRICES), list_entities("product"),
     {"op": "promote", "subject": "acme.catalog.Product.positive_price", "reason": "clean"},
-    describe(PRODUCT), catalog(),
-    describe(PRODUCT, tx="other")],
+    describe(PRODUCT), catalog(), query(PRICE), query(PRICES), list_entities("product"),
+    describe(PRODUCT, tx="other"), query(PRICES, tx="other")],
     source=["kit:acme_sales", "acme_rules"])
 
 # === the ER/UML additions of D84 (Task 16) =======================================================================
@@ -220,10 +226,14 @@ case("er_uml_writes_are_read_before_the_commit", [
     query({"from": ["via", "t", "members"], "aggregate": ["count"]}),
     {"op": "reclassify", "target": "v", "type": "acme.uml.Car"},
     query(count("acme.uml.Car")), query(count(VEHICLE)),
+    # a type tighten of D84 (abstract), possible once the reclassification left Vehicle no direct instance
+    describe(VEHICLE), list_entities("vehicle"),
+    {"op": "promote", "subject": VEHICLE, "reason": "audited", "to": {"abstract": True}},
+    describe(VEHICLE), describe("acme.uml.Car"), list_entities("vehicle"), catalog(), query(count(VEHICLE)),
     create(TICKET, "tk", priority="high", tag="red"),
     query({"from": ["extent", TICKET], "where": ["==", ["attr", "tag"], ["const", "red"]], "aggregate": ["count"]}),
     notes("tk"), list_entities("uml"),
-    describe(TEAM, tx="other"), query(count("acme.uml.Car"), tx="other")],
+    describe(TEAM, tx="other"), describe(VEHICLE, tx="other"), query(count("acme.uml.Car"), tx="other")],
     module="acme_uml", source="acme_uml", database="uml")
 
 

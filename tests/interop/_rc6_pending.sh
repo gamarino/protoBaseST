@@ -8,7 +8,8 @@
 # tests/fixtures/pending_cases.json); <mode> is standalone, group or cluster. tests/unit/_pendingreplay.st runs each
 # case the records name in that mode and answers each probe over the transaction protoBaseST staged, and
 # compare_semantic.py --strict --map-ids compares the outcomes with rc6's, in record order (a query's explain and terms
-# by presence; ids mapped, as the two sides draw them independently: P5-3, P5-22). Prints
+# by presence; ids mapped, as the two sides draw them independently: P5-3, P5-22); the same run of the cases is
+# crossed step by step with rc6's case interpreter (_pendingreplay.st prints 'DIFF ...' and fails). Prints
 # 'replayed over transactions (<mode>): N of N (pending_writes M)' and returns 0 when every outcome is equal, 1
 # otherwise (the differences printed, each named '<space>:<line> <call> <probe>').
 rc6_pending_replay() {

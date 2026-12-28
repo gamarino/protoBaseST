@@ -18,16 +18,18 @@
 # - --full: every kind over every space, and the counts are checked (below). It is the default when no filter is
 #   given; it takes --part, never --kind, --space or --keys.
 # - --kind k,...: only these call kinds, among the recorder's (CALLS of py_rc6_semantic_record.py, the one list:
-#   describe, describe_qualified, list_entities, catalog, version, verified_queries, lineage, query); 'none' selects
+#   describe, describe_qualified, list_entities, catalog, version, verified_queries, lineage, query, notes); 'none' selects
 #   no kind. Default: every kind.
 # - --space glob: only the spaces whose corpus path matches the glob (Python fnmatch); a glob that matches no
 #   space with records fails. Default: every space.
 # - --part i/n: only part i of n of the (glob-selected) spaces, so that the whole replay runs as n tests that each
 #   fit the runner's 600 s per test (rc6_semantic_replay_part<i>.sh, decision P3-18). The parts are a partition by
-#   construction: the spaces are taken by descending number of records in the corpus (every kind, so a part does
-#   not move with the kinds selected; ties by path) and each goes to the part with the fewest records so far (ties to
-#   the lowest part). The corpus is pinned (counts.json), so the parts are the same at every run. A part that is
-#   given no space fails.
+#   construction: the spaces are taken by descending weight (ties by path) and each goes to the part with the least
+#   weight so far (ties to the lowest part). A space weighs its number of records in the corpus (every kind, so a
+#   part does not move with the kinds selected), plus CASE_REBUILD (28) when it holds probe records, the cost of
+#   rebuilding its case over a protoBaseST transaction measured in records replayed at a ref (Task 17 fix round 1:
+#   by records alone the pending spaces could stack in one part). The corpus is pinned (counts.json), so the parts
+#   are the same at every run. A part that is given no space fails.
 # - --keys k1,k2: handed to compare_semantic.py: only these keys of each answer are compared, strictly (a layer task
 #   that owns only part of an answer, such as Task 10's 'migrations' key of describe). Printed as a NOTE line.
 # - --driver FILE: the Smalltalk half that answers the records, in place of _st_rc6_semantic_replay.st, with the same
@@ -213,6 +215,10 @@ PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I - "$TMP/corpus" "$TMP/replay" "$KINDS" "$
         || fail "the records could not be selected"
 import collections, fnmatch, json, os, sys
 
+#: The cost of rebuilding one case of tests/fixtures/pending_cases.json over a protoBaseST transaction, in records
+#: replayed at a ref (the parts' unit of weight; see --part below).
+CASE_REBUILD = 28
+
 corpus, replay, kinds_arg, glob, glob_given, supported, calls, not_done, part, pinned_counts, full = sys.argv[1:]
 full = full == "1"
 with open(pinned_counts, encoding="utf-8") as f:
@@ -237,9 +243,13 @@ if not files:
     sys.exit("the corpus holds no answers.jsonl")
 spaces = {os.path.relpath(os.path.dirname(f), corpus): f for f in files}
 recorded = {}                           # space -> Counter(kind): every record of the corpus, whatever is selected
+rebuilt = set()                         # the spaces with probe records: each is one case of pending_cases.json
 for space, path in spaces.items():
     with open(path, encoding="utf-8") as f:
-        recorded[space] = collections.Counter(json.loads(line)["call"] for line in f if line.strip())
+        rows = [json.loads(line) for line in f if line.strip()]
+    recorded[space] = collections.Counter(row["call"] for row in rows)
+    if any("probe" in row for row in rows):
+        rebuilt.add(space)
 if full:
     # The full replay's counts: the corpus's spaces, kinds and records are counts.json's, over every space.
     pinned_calls = pinned_json["calls"]
@@ -274,19 +284,25 @@ if glob_given == "1" and not chosen:
     sys.exit(f"--space {glob!r} matches no space with records")
 if part:
     index, parts = (int(x) for x in part.split("/"))
-    weight = {space: sum(recorded[space].values()) for space in chosen}
+    # A space weighs what replaying it costs, in records replayed at a ref: its records, plus, for a space of probe
+    # records, the rebuild of its case over a protoBaseST transaction (P5-44), CASE_REBUILD records (measured on
+    # DEV12 at low load: about 7 s a case, against about 0.25 s a record replayed at a ref; fix round 1 of Task 17).
+    # By record count alone the pending spaces, cheap in records and dear in rebuilds, could stack in one part.
+    weight = {space: sum(recorded[space].values()) + (CASE_REBUILD if space in rebuilt else 0) for space in chosen}
     loads, owner = [0] * parts, {}
     for space in sorted(chosen, key=lambda s: (-weight[s], s)):
         target = min(range(parts), key=lambda p: (loads[p], p))
         loads[target] += weight[space]
         owner[space] = target + 1
-    # Every space falls in exactly one part, and the parts' loads add up to every record (finding L96).
+    # Every space falls in exactly one part, and the parts' loads add up to every space's weight (finding L96).
     if sorted(owner) != sorted(chosen) or sum(loads) != sum(weight.values()):
         sys.exit(f"--part {part}: the parts do not partition the {len(chosen)} spaces")
     chosen = [s for s in chosen if owner[s] == index]
     if not chosen:
         sys.exit(f"--part {part}: no space falls in this part")
-    print(f"part {part}: {len(chosen)} space(s), {loads[index - 1]} records of {sum(loads)}")
+    print(f"part {part}: {len(chosen)} space(s), weight {loads[index - 1]} of {sum(loads)}"
+          f" ({sum(sum(recorded[s].values()) for s in chosen)} records,"
+          f" {sum(1 for s in chosen if s in rebuilt)} case rebuilds of {CASE_REBUILD} each)")
 
 counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, transactions, q4, pending}
 probes_out = open(os.path.join(replay, "probes.jsonl"), "w", encoding="utf-8")   # the records of probe steps

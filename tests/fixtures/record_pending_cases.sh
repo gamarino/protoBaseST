@@ -10,7 +10,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 PINNED_CASES=10
-PINNED_SHA256=9d0078e682216b7b57f70d016c25017a6c3f55d2208f94eb757c0746c86ba190
+PINNED_SHA256=42312be836b6a0277ff3d58d08126a8c7cf531b64869108cb0ee9bb2a22d896f
 fail() { echo "FAIL: $*"; exit 1; }
 command -v python3 >/dev/null 2>&1 || fail "python3 not found"
 mkdir -p "$REPO/tests/interop/out" || fail "cannot create tests/interop/out"

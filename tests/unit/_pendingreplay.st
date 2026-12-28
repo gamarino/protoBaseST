@@ -9,7 +9,11 @@
  (_entitycases.st) in MODE, 'standalone' (EntityCases over a file space), 'group' (MigrationGroupCases of
  _task15modes.st: a filler commit first in every round) or 'cluster' (MigrationClusterCases: node n0 of a three-node
  cluster on the held node clock), in a new directory under DIRECTORY, and the probe at <step> is the answer: the
- call asked of the semantic session of the step's transaction, with the writes protoBaseST staged in it.
+ call asked of the semantic session of the step's transaction, with the writes protoBaseST staged in it. The same
+ run is crossed step by step with rc6's case interpreter (tests/interop/py_rc6_entity_writes.py through
+ EntityCases rc6:group:only:): every step's outcome, the writes and the probes, as the case tests compare them
+ (Task 17 fix round 1: this is the one run of the cases in each mode, so it carries both comparisons); a difference
+ is printed 'DIFF ...' and fails.
 
  REQUESTS holds one JSON object per line, {probe: '<case>#<step>'}, in the corpus's order. OUT gets one line per
  request, in that order: {answer, members} or {refusal: {class, text}, members: null}, as PBSemanticJson writes them
@@ -20,7 +24,7 @@ Import from: 'protobase'.
 Import from: '_entitycases'.
 Import from: '_task15modes'.
 
-| json args runners mode runnerClass cases requests wanted answers out |
+| json args runners mode runnerClass cases requests wanted answers out mine theirs differences |
 json := (Import from: 'json') JSON.
 args := Smalltalk arguments.
 args size = 5 ifFalse: [
@@ -40,16 +44,19 @@ wanted := OrderedCollection new.
 requests do: [:probe | | name |
   name := probe copyFrom: 1 to: (probe indexOf: $#) - 1.
   (wanted includes: name) ifFalse: [wanted add: name]].
-"Each case run once: its probes' outcomes by '<case>#<step>'."
+"Each case run once, in the order of CASES: its probes' outcomes by '<case>#<step>', and every step's outcome."
+wanted do: [:name | (cases anySatisfy: [:each | (each at: 'name') = name])
+  ifFalse: [PBUnexpectedError signal: '_pendingreplay.st: no case ' , name printString , ' in ' , (args at: 2)]].
 answers := Dictionary new.
-wanted do: [:name | | case runner indices outcomes |
-  case := cases detect: [:each | (each at: 'name') = name]
-    ifNone: [PBUnexpectedError signal: '_pendingreplay.st: no case ' , name printString , ' in ' , (args at: 2)].
+mine := OrderedCollection new.
+(cases select: [:each | wanted includes: (each at: 'name')]) do: [:case | | name runner indices outcomes steps |
+  name := case at: 'name'.
   runner := ((runnerClass new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
     _setDirectory: (args at: 5) , '/' , mode , '-' , name
     database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base']).
-  [runner run: (case at: 'steps').
+  [steps := runner run: (case at: 'steps').
    outcomes := runner probes] ensure: [runner close].
+  mine add: { name. steps collect: [:outcome | EntityCases canonical: outcome] }.
   indices := OrderedCollection new.
   (case at: 'steps') doWithIndex: [:step :i | (step at: 'op') = 'probe' ifTrue: [indices add: i - 1]].
   indices size = outcomes size ifFalse: [
@@ -63,4 +70,13 @@ requests do: [:probe |
     on: out.
   out nextPutAll: (String with: Character lf)].
 (args at: 4) asFileReference contents: out contents.
+"Every step of each case, the writes included, crossed with rc6's case interpreter (py_rc6_entity_writes.py) as
+ the case tests cross them (EntityCases differences:from:, labelled cells and statement ids mapped)."
+theirs := EntityCases rc6: (args at: 2) group: 'task17_pending' only: wanted asArray.
+differences := EntityCases differences: mine asArray from: theirs.
+differences do: [:each | ('DIFF ' , each) displayNl].
+differences isEmpty ifFalse: [
+  PBUnexpectedError signal: '_pendingreplay.st: ' , differences size printString
+    , ' steps of the cases answered differently from rc6''s case interpreter'].
+('st pending replay: ' , mine size printString , ' cases, every step as rc6''s') displayNl.
 'st pending replay ok' displayNl.

@@ -1472,6 +1472,53 @@
      "type": "acme.sales.Customer"
     },
     {
+     "op": "probe",
+     "call": "query",
+     "query": {
+      "from": [
+       "extent",
+       "acme.catalog.Product"
+      ],
+      "where": [
+       "==",
+       [
+        "attr",
+        "name"
+       ],
+       [
+        "const",
+        "widget"
+       ]
+      ],
+      "select": [
+       "name",
+       "list_price"
+      ]
+     }
+    },
+    {
+     "op": "probe",
+     "call": "query",
+     "query": {
+      "from": [
+       "extent",
+       "acme.catalog.Product"
+      ],
+      "aggregate": [
+       "sum",
+       [
+        "attr",
+        "list_price"
+       ]
+      ]
+     }
+    },
+    {
+     "op": "probe",
+     "call": "list_entities",
+     "filter": "product"
+    },
+    {
      "op": "promote",
      "subject": "acme.catalog.Product.positive_price",
      "reason": "clean"
@@ -1487,8 +1534,73 @@
     },
     {
      "op": "probe",
+     "call": "query",
+     "query": {
+      "from": [
+       "extent",
+       "acme.catalog.Product"
+      ],
+      "where": [
+       "==",
+       [
+        "attr",
+        "name"
+       ],
+       [
+        "const",
+        "widget"
+       ]
+      ],
+      "select": [
+       "name",
+       "list_price"
+      ]
+     }
+    },
+    {
+     "op": "probe",
+     "call": "query",
+     "query": {
+      "from": [
+       "extent",
+       "acme.catalog.Product"
+      ],
+      "aggregate": [
+       "sum",
+       [
+        "attr",
+        "list_price"
+       ]
+      ]
+     }
+    },
+    {
+     "op": "probe",
+     "call": "list_entities",
+     "filter": "product"
+    },
+    {
+     "op": "probe",
      "call": "describe",
      "type": "acme.catalog.Product",
+     "tx": "other"
+    },
+    {
+     "op": "probe",
+     "call": "query",
+     "query": {
+      "from": [
+       "extent",
+       "acme.catalog.Product"
+      ],
+      "aggregate": [
+       "sum",
+       [
+        "attr",
+        "list_price"
+       ]
+      ]
+     },
      "tx": "other"
     }
    ]
@@ -1686,6 +1798,56 @@
      }
     },
     {
+     "op": "probe",
+     "call": "describe",
+     "type": "acme.uml.Vehicle"
+    },
+    {
+     "op": "probe",
+     "call": "list_entities",
+     "filter": "vehicle"
+    },
+    {
+     "op": "promote",
+     "subject": "acme.uml.Vehicle",
+     "reason": "audited",
+     "to": {
+      "abstract": true
+     }
+    },
+    {
+     "op": "probe",
+     "call": "describe",
+     "type": "acme.uml.Vehicle"
+    },
+    {
+     "op": "probe",
+     "call": "describe",
+     "type": "acme.uml.Car"
+    },
+    {
+     "op": "probe",
+     "call": "list_entities",
+     "filter": "vehicle"
+    },
+    {
+     "op": "probe",
+     "call": "catalog"
+    },
+    {
+     "op": "probe",
+     "call": "query",
+     "query": {
+      "from": [
+       "extent",
+       "acme.uml.Vehicle"
+      ],
+      "aggregate": [
+       "count"
+      ]
+     }
+    },
+    {
      "op": "create",
      "type": "acme.uml.Ticket",
      "with": [
@@ -1738,6 +1900,12 @@
      "op": "probe",
      "call": "describe",
      "type": "acme.uml.Team",
+     "tx": "other"
+    },
+    {
+     "op": "probe",
+     "call": "describe",
+     "type": "acme.uml.Vehicle",
      "tx": "other"
     },
     {
