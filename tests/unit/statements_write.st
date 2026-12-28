@@ -1,4 +1,4 @@
-"EXPECT: ok 40"
+"EXPECT: ok 41"
 "The statement writes of phase 5, Task 13 (proto_db v2.0.0rc6 semantic/session.py propose :1058, accept :1087,
  replace :1121, retract :1145, withdraw :1202, statements :1215; semantic/statements.py check_statement :1086,
  default_accept_policy :1655, run_accept_policy :1663; transactions.py ObjectSpace(accept_policy=) :2497).
@@ -11,7 +11,17 @@
  and the attribution, and runs outside the space root), the value and subject checks of every kind this task ports,
  the listing with the pending statements, and the defined concepts (read on a version, refused on a taken name, an
  expression that reads a cell or a root, qualifiers, and a retraction while something describes it; an install that
- takes a concept's name, in the same transaction, before, and racing the acceptance at commit).
+ takes a concept's name, in the same transaction, before, and racing the acceptance at commit; an install that adds a
+ structural rule and an acceptance in one transaction, which commits). This file is the standalone mode; the group
+ and cluster modes are statements_write_group_{a,b}.st and statements_write_cluster_{a,b}.st (_task13modes.st):
+
+   group               standalone  group  cluster
+   task13_statements   all         all    all
+   task13_concepts     all         all    all but the two seeded cases (they start from a standalone space rc6
+                                          writes, which a cluster does not take as its storage)
+
+ A space protoBaseST writes with these operations is read back by rc6 in statement_writes_to_py.st, and P5-32 over
+ propose, accept and note is statement_writes_p532.st.
 
  Then what protoBaseST checks alone: a statement of a kind this task leaves refused (rule_level, rule_exception and
  verified_query are Task 12's, migration Task 15's, data_type Task 14's, data_extension Task 15's) is refused with the
@@ -22,6 +32,11 @@ Import from: '_entitycases'.
 
 | c scratch tree cases mine theirs caseOf space db tr s refused gate kinds ann check |
 c := Check new.
+"The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
+ as a skip (semantic_write_gate.st)."
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 41 checks not run' displayNl.
+  Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
 scratch asFileReference ensureCreateDirectory.
@@ -100,6 +115,8 @@ check value: 'rc6 test_a_defined_concept_over_a_float_field_is_refused_when_prop
   value: 'a_defined_concept_over_a_float_field_is_refused_when_proposed'.
 check value: 'rc6 test_the_valid_at_operator_in_a_defined_concept, its propose refusal: every step answers or refuses as rc6''s does'
   value: 'the_valid_at_operator_in_a_defined_concept'.
+check value: 'rc6 an install that adds a structural rule and an acceptance in one transaction commit (fix round 1: the install''s rule is audit_install''s): every step answers or refuses as rc6''s does'
+  value: 'an_install_with_a_structural_rule_and_an_acceptance_in_one_transaction_commit'.
 "rc6 test_a_concept_change_is_audited_over_the_atoms_of_a_relationship (statements_checklist :159, re-targeted to
  Task 15 by decision P5-39): rc6 audits each replacement over the stored atoms of acme.rel.Lot, refusing the one an
  atom breaks and committing the one they satisfy; protoBaseST has not ported audit_transaction, so it refuses both at

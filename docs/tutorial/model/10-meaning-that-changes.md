@@ -48,7 +48,7 @@ deals := db run: [:tr | | s ann pat |
     ann := s create: 'erp.User' with: { 'login' -> 'ann'. 'name' -> 'Ann Lee' }.
     pat := s create: 'erp.Person' with: { 'name' -> 'Pat Doe'. 'company' -> 'Globex' }.
     #(1 2 3) collect: [:n |
-        s create: 'erp.Opportunity' with: { 'number' -> n. 'title' -> 'Deal ' , n printString. 'amount' -> (Decimal fromString: (#('1000' '2000' '3000') at: n)). 'owner' -> ann. 'contact' -> pat }]]
+        s create: 'erp.Opportunity' with: { 'number' -> n. 'title' -> ('Deal ' , n printString). 'amount' -> (Decimal fromString: (#('1000' '2000' '3000') at: n)). 'owner' -> ann. 'contact' -> pat }]]
     attributedTo: (PBAttribution fields: { 'agent' -> 'loader'. 'activity' -> 'crm-import' }).
 ```
 
@@ -165,6 +165,9 @@ lesson check: 'the first meaning is back' is: (view describe: 'erp.Person') mean
 lesson check: 'and every record is kept' is: ((view statementsAbout: 'erp.Person') collect: [:each | each at: 'status']) asArray equals: #('proposed' 'accepted' 'retracted').
 ```
 
+The retraction is a third record: it names the acceptance it ends and its reason, and the definition that held
+before is in force again.
+
 ## Ask the model
 
 The question: **"What does this word mean now, what did it mean before, who changed it and why?"** The
@@ -206,7 +209,7 @@ The solutions are in
 [`examples/model/10_meaning_that_changes_exercises.st`](../../../examples/model/10_meaning_that_changes_exercises.st).
 
 1. Propose a definition and withdraw it. What does a reader of the model see?
-2. Put a note on deal 1 under a name no module declares.
+2. Put an entity note on deal 1 under a name no module declares.
 
 **Solutions.**
 
@@ -228,7 +231,7 @@ db run: [:tr | tr semanticSession note: (deals at: 1) named: 'region' value: 'EM
 lesson check: 'exercise 2, the note' is: ((db newTransaction model entityAt: (deals at: 1) cell) notes at: 'region') equals: 'EMEA'.
 ```
 
-1. Nothing changed; both records remain, the second closing the first. 2. A note is read through `notes`;
+1. Nothing changed; both records remain, the second closing the first. 2. An entity note is read through `notes`;
 it is not a fact of the kind, so no program that reads facts is affected.
 
 ## What this does not do

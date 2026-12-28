@@ -1,4 +1,4 @@
-"EXPECT: ok 14"
+"EXPECT: ok 15"
 "The note writes of phase 5, Task 13 (proto_db v2.0.0rc6 semantic/session.py note :399, notes :415;
  semantic/notes.py check_name, checked_value; transactions.py _notes_unit :4008, _semantic_notes :4021, _add_note
  :4038, _notes_table :4052).
@@ -11,15 +11,21 @@
  catalog roots whole), the refusals of a declared name, of a name that is not an identifier, of a link to an entity
  and of a cell that does not exist, and the conflicts: two entities' notes commit side by side, one entity's notes
  conflict on its key, two first notes conflict on the absent root, and a note conflicts with the install that
- declares its name (whose retry is refused). Then, protoBaseST alone: a note through a snapshot is refused with rc6's
- read-only text, a note write leaves the entity's record and the catalog as they were, and the stored root is a
- Dictionary of Dictionaries."
+ declares its name (whose retry is refused); a note through a snapshot refused with rc6's read-only text; the
+ entity's record and the catalog unchanged by a note; a version's own note:value: and notes. Then, protoBaseST
+ alone: the stored catalog root is the same atom after a note, the stored root is a Dictionary of Dictionaries, a
+ version reads its notes through the reader, and a note inside a semantic operation of the same thread is written."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_entitycases'.
 
 | c scratch tree cases mine theirs caseOf space db bob before catalog refused check |
 c := Check new.
+"The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
+ as a skip (semantic_write_gate.st)."
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 15 checks not run' displayNl.
+  Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
 scratch asFileReference ensureCreateDirectory.
@@ -34,7 +40,7 @@ check := [:aLabel :aName | c that: aLabel is: (caseOf value: aName) equals: #()]
 mine := EntityCases run: cases group: 'task13_notes' in: tree.
 theirs := EntityCases rc6: cases group: 'task13_notes'.
 c that: 'rc6 ran the cases of the group task13_notes' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-check value: 'rc6 test_notes_never_touch_the_record_or_ext, test_a_note_set_to_none_is_removed, test_a_transaction_reads_its_own_notes_and_a_snapshot_reads_its_version, test_notes_live_in_their_own_root: every step answers or refuses as rc6''s does'
+check value: 'rc6 test_a_note_set_to_none_is_removed, test_a_transaction_reads_its_own_notes_and_a_snapshot_reads_its_version, test_notes_live_in_their_own_root: every step answers or refuses as rc6''s does'
   value: 'notes_are_written_read_and_removed'.
 check value: 'rc6 test_removing_a_note_that_does_not_exist_creates_no_root: every step answers or refuses as rc6''s does'
   value: 'removing_a_note_that_does_not_exist_creates_no_root'.
@@ -47,7 +53,13 @@ check value: 'rc6 test_two_first_notes_conflict_while_the_root_does_not_exist: e
 check value: 'rc6 test_a_note_conflicts_with_the_declaration_of_its_name: every step answers or refuses as rc6''s does'
   value: 'a_note_conflicts_with_the_declaration_of_its_name'.
 check value: 'rc6 a proposal records __semanticStatements alone (spec 4.5 as amended): every step answers or refuses as rc6''s does'
-  value: 'a_note_through_a_snapshot_is_refused_and_a_proposal_is_not_a_catalog_change'.
+  value: 'a_proposal_records_only_the_statements_root'.
+check value: 'rc6 test_a_note_through_a_snapshot_is_refused: every step answers or refuses as rc6''s does'
+  value: 'a_note_through_a_snapshot_is_refused'.
+check value: 'rc6 test_notes_never_touch_the_record_or_ext, test_notes_never_touch_the_catalog: every step answers or refuses as rc6''s does'
+  value: 'notes_never_touch_the_record_or_the_catalog'.
+check value: 'rc6 test_version_note_is_a_method_and_an_attribute_named_note_reads_by_item, its method half: every step answers or refuses as rc6''s does'
+  value: 'a_version_writes_and_reads_its_notes'.
 
 refused := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e return: e messageText]].
 space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
@@ -60,11 +72,7 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
  before := db run: [:t | t getMutable: bob name].
  catalog := db run: [:t | t _reservedRoot: '__semanticCatalog'].
  db run: [:t | t semanticSession note: bob named: 'nickname' value: 'Bobby'].
- "rc6 test_a_note_through_a_snapshot_is_refused"
- c that: 'a note through a snapshot''s session is refused with rc6''s read-only text'
-   is: (refused value: [(db snapshotAt: db newTransaction snapshotRef) semanticSession note: bob named: 'x' value: 1])
-   equals: 'A semantic session over Snapshot(''db'', version=3) is read-only; write in a transaction (Database.new_transaction)'.
- "rc6 test_notes_never_touch_the_catalog, test_notes_never_touch_the_record_or_ext"
+ "Beyond the crossed case notes_never_touch_the_record_or_the_catalog: the stored catalog root itself is the same atom."
  c that: 'a note leaves the entity''s record and the catalog record as they were (the same atoms)'
    is: (db run: [:t | { (t getMutable: bob name) pointer = before pointer.
      (t _reservedRoot: '__semanticCatalog') pointer = catalog pointer }])
@@ -82,13 +90,6 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
  c that: 'a note inside a semantic operation of the same thread is written by it (rc6 note runs under semantic_operation)'
    is: (db run: [:t | t _semanticOperation: [t semanticSession note: bob named: 'inner' value: 2].
      ((PBEntityReader on: t semanticSession) notes: bob) at: 'inner'])
-   equals: 2.
- "rc6 test_version_note_is_a_method_and_an_attribute_named_note_reads_by_item, its method half: note and notes
-  are methods of a version (the item 'note' reading the record is compared with rc6 in entity_read_fields.st)."
- c that: 'a version writes a note of its entity with note:value: and reads it back with notes'
-   is: (db run: [:t | | v | v := (PBEntityReader on: t semanticSession) versionAt: bob name.
-     v note: 'tier' value: 'gold'.
-     v notes at: 'tier'])
-   equals: 'gold']
+   equals: 2]
   ensure: [space close].
 c report displayNl.

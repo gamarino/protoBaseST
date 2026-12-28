@@ -305,10 +305,16 @@ explicit.
   refused:* rc6 waits for an operation of another thread, and protoBaseST refuses the write (P5-32). *Data extensions
   are Task 15's:* `extend` and the `data_extension` kind stay refused with the gate text naming Task 15. Accepting an
   extension needs `mark_data_extension` and the value-type audit of `audit_transaction`, which Task 15 ports.
-  *A statement change that re-audits a structural rule is refused:* rc6 audits it over the stored data, and refuses
-  it only when a stored entity breaks the rule. protoBaseST refuses every such commit with the gate text naming
-  Task 15 (`tests/unit/statements_write.st`, the case
-  `a_concept_change_is_audited_over_the_atoms_of_a_relationship`).
+  *A statement change that makes a structural rule stricter is refused:* the commit compares two compositions.
+  The first has the transaction's installs and the stored statements, without its statement changes. The second is
+  the final composition. A commit is refused when a structural rule (an enforced invariant) is in the second and
+  not in the first, or reads a different shape there (`PBMigrations rulesReaudited:after:`). rc6 audits such a rule
+  over the stored data and refuses only when a stored entity breaks it. protoBaseST refuses every such commit, even
+  over a type with no stored entity, with the gate text naming Task 15. A rule that an install in the same
+  transaction adds is not listed: audit_install checks it (Task 8), so an install and an unrelated acceptance in one
+  transaction commit, as in rc6 (`tests/unit/statements_write.st`, the cases
+  `a_concept_change_is_audited_over_the_atoms_of_a_relationship` and
+  `an_install_with_a_structural_rule_and_an_acceptance_in_one_transaction_commit`).
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its

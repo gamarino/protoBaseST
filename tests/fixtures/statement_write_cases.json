@@ -3266,7 +3266,7 @@
    "database": "db",
    "module": "acme_sales",
    "source": "kit:acme_sales",
-   "name": "a_note_through_a_snapshot_is_refused_and_a_proposal_is_not_a_catalog_change",
+   "name": "a_proposal_records_only_the_statements_root",
    "steps": [
     {
      "op": "create",
@@ -3352,6 +3352,299 @@
     {
      "op": "reserved-root",
      "name": "__semanticStatements"
+    }
+   ]
+  },
+  {
+   "group": "task13_notes",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_note_through_a_snapshot_is_refused",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "snapshot-note",
+     "target": "bob",
+     "name": "x",
+     "value": 1,
+     "tx": "s"
+    }
+   ]
+  },
+  {
+   "group": "task13_notes",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "notes_never_touch_the_record_or_the_catalog",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "mark-record",
+     "target": "bob",
+     "label": "rec",
+     "tx": "r0"
+    },
+    {
+     "op": "mark-catalog",
+     "label": "cat",
+     "tx": "r0"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "favourite_colour",
+     "value": "blue",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "same-record",
+     "target": "bob",
+     "label": "rec",
+     "tx": "r1"
+    },
+    {
+     "op": "same-catalog",
+     "label": "cat",
+     "contains": "favourite_colour",
+     "tx": "r1"
+    }
+   ]
+  },
+  {
+   "group": "task13_notes",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_version_writes_and_reads_its_notes",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "version-note",
+     "target": "bob",
+     "name": "tier",
+     "value": "gold",
+     "tx": "a"
+    },
+    {
+     "op": "version-notes",
+     "target": "bob",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "version-notes",
+     "target": "bob",
+     "tx": "b"
+    },
+    {
+     "op": "version-note",
+     "target": "bob",
+     "name": "tier",
+     "value": null,
+     "tx": "b"
+    },
+    {
+     "op": "version-notes",
+     "target": "bob",
+     "tx": "b"
     }
    ]
   },
@@ -3898,6 +4191,66 @@
     {
      "op": "commit",
      "tx": "r2"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "rel",
+   "module": "acme_rel_base",
+   "source": [
+    "acme_rel_rules"
+   ],
+   "name": "an_install_with_a_structural_rule_and_an_acceptance_in_one_transaction_commit",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.rel.Good",
+     "value": {
+      "en": "A thing a depot stores"
+     },
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "install",
+     "module": "acme_rel_positive",
+     "tx": "b"
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "label": "acc",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.rel.Good",
+     "key": "meaning",
+     "tx": "r"
     }
    ]
   },

@@ -51,10 +51,11 @@
       left empty is removed; nil when the root is absent and stays empty (removing notes that do not exist creates
       no root).
   PBSemanticCommit auditStatementChanges: aTransaction
-      At commit, outside the root, when the transaction changes the in-force set: the structural rules its final
-      composition makes stricter over the stored data (PBMigrations rulesReaudited:after:, rc6 rules_reaudited) are
+      At commit, outside the root, when the transaction changes the in-force set: the structural rules its statement
+      changes make stricter over the stored data (PBMigrations rulesReaudited:after:, rc6 rules_reaudited, from the
+      composition with the transaction's installs but without its statement changes to its final composition) are
       refused with the write gate's text naming Task 15, which ports rc6's audit_transaction; none, the common case,
-      passes (decision P5-39).
+      passes (decision P5-39). The rules an install adds are audit_install's (Task 8), never listed here.
   PBSemanticCommit checkInstalled: aTransaction model: aModel touched: anArray reader: aReader
       rc6 check_installed (F1): at commit, the entities the commit writes against what the transaction's installs
       add, an added invariant evaluated through aReader (PBMigrations checkInstalled:model:touched:reader:), called
@@ -364,7 +365,10 @@ PBSemanticCommit class >> auditStatementChanges: aTransaction
   PBPurity checkNotHoldingRoot: 'the audit of a transaction''s statement changes'.
   session := aTransaction semanticSession.
   final := session _verified.
-  stored := (aTransaction database snapshotAt: aTransaction snapshotRef) semanticSession _verified.
+  "The baseline is the composition with this transaction's installs and without its statement changes: only the
+   rules the statement changes make stricter are listed; those an install adds are audit_install's (Task 8)."
+  stored := (PBSemanticStore installedModelOf: session snapshot)
+    ifNil: [(aTransaction database snapshotAt: aTransaction snapshotRef) semanticSession _verified].
   found := PBMigrations rulesReaudited: stored after: final.
   found isEmpty ifTrue: [^ self].
   ^ PBNotSupportedError signal: (PBNotSupportedError

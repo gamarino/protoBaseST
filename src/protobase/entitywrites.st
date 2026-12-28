@@ -1301,7 +1301,8 @@ PBEntityWriter class >> checkedNoteValue: aValue
   | value out stack |
   aValue isNil ifTrue: [^ nil].
   value := (aValue isClassObject not and: [aValue isKindOf: PBEntityVersion]) ifTrue: [aValue entity] ifFalse: [aValue].
-  out := PBCodec canonical: value.
+  "A map (a Dictionary, a PBItemMap, the S5-W Array of Associations) is stored frozen, in its key order (rc6 canonical)."
+  out := PBStatements canonical: value.
   stack := OrderedCollection with: out.
   [stack isEmpty] whileFalse: [| item |
     item := stack removeLast.

@@ -26,7 +26,7 @@ Import from: '_acmefixtures'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/erp_model'.
 
-Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls'.
+Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls marks'.
 
 EntityCases class >> json
   ^ (Import from: 'json') JSON.
@@ -141,6 +141,7 @@ EntityCases >> _seed: aCasesPath case: aName directory: aPath database: aDatabas
  its space in another mode calls it too)."
 EntityCases >> _setSteps
   txs := Dictionary new.
+  marks := Dictionary new.
   oids := OrderedCollection new.
   labels := OrderedCollection new.
   versions := Dictionary new.
@@ -261,6 +262,28 @@ EntityCases >> statementStep: op step: aStep tr: tr session: s
   op = 'notes' ifTrue: [| out |
     out := Dictionary new.
     ((PBEntityReader on: s) notes: (self entity: (aStep at: 'target'))) keysAndValuesDo: [:k :v |
+      out at: k put: (self noteForm: v)].
+    ^ out].
+  "Fix round 1 (review, IMPORTANT 3): the record and catalog marks, a note through a snapshot, a version's note."
+  op = 'mark-record' ifTrue: [
+    marks at: (aStep at: 'label') put: (tr getMutable: (self entity: (aStep at: 'target')) name) pointer. ^ nil].
+  op = 'same-record' ifTrue: [
+    ^ (tr getMutable: (self entity: (aStep at: 'target')) name) pointer = (marks at: (aStep at: 'label'))].
+  op = 'mark-catalog' ifTrue: [marks at: (aStep at: 'label') put: (self class canonical: (self deep: s catalog)). ^ nil].
+  op = 'same-catalog' ifTrue: [| after |
+    after := self class canonical: (self deep: s catalog).
+    ^ { after = (marks at: (aStep at: 'label')). after includesSubstring: (aStep at: 'contains') }].
+  op = 'snapshot-note' ifTrue: [
+    (db snapshotAt: tr snapshotRef) semanticSession note: (self entity: (aStep at: 'target')) named: (aStep at: 'name')
+      value: (self value: (aStep at: 'value')).
+    ^ nil].
+  op = 'version-note' ifTrue: [
+    ((PBEntityReader on: s) versionAt: (self entity: (aStep at: 'target')) name)
+      note: (aStep at: 'name') value: (self value: (aStep at: 'value')).
+    ^ nil].
+  op = 'version-notes' ifTrue: [| out |
+    out := Dictionary new.
+    ((PBEntityReader on: s) versionAt: (self entity: (aStep at: 'target')) name) notes keysAndValuesDo: [:k :v |
       out at: k put: (self noteForm: v)].
     ^ out].
   op = 'policy-calls' ifTrue: [^ self deep: calls asArray].

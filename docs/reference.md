@@ -2487,14 +2487,14 @@ version is the read-only `PBUserError`, a transaction's passes the gate.
 writes an open proposal and answers its id (`stmt#<32 hex digits>`). `accept:reason:` writes an accepted statement
 that supersedes an open proposal, with its content. `replace:with:reason:` writes an accepted statement of a new
 value that supersedes one in force. `retract:reason:` closes one in force, and `withdraw:reason:` closes an open
-proposal. Each is checked as rc6's `check_statement` checks it (`PBStatements class >> checkWrite:model:`, over the
+proposal. Each is checked as rc6's check_statement checks it (`PBStatements class >> checkWrite:model:`, over the
 model the transaction's session composes), with rc6's texts. Accept, replace and retract change the in-force set:
 they run the space's acceptance policy (`PBObjectSpace >> acceptPolicy`) with the item and the transaction's
 attribution. The policy must answer `true`; anything else is `PBValidationError` "the acceptance policy refuses this
 statement". A retraction of a defined concept that a statement in force or a rule still reads is refused (rc6
 `_check_undescribed`). The transaction's session lists its own pending statements after the stored ones
 (`statementsAbout:kind:status:`) and composes them into the catalog it reads. At commit, under the root, each
-statement is stamped with the new version (`transaction`), its position in the transaction (`sequence`) and the
+statement is stamped with the new version (the field transaction), its position in the transaction (the field sequence) and the
 transaction's attribution (`PBSemanticCommit class >> stampStatements:version:attribution:`). The statements are
 stored in `__semanticStatements`. `__semanticCatalog` is recomposed when the in-force set changes: code modules,
 then layer 2, then statements, in the one entry point `mergeCatalogUnderRoot:with:names:changes:`. A commit whose
@@ -2507,7 +2507,7 @@ note:value:`) sets a note of an entity (`nil` removes it), checked by rc6's `che
 | Message | Meaning |
 |---|---|
 | `PBObjectSpace >> acceptPolicy: aBlock` | Set the space's acceptance policy: a block of two arguments (the statement item, the attribution map or nil), set once, before the space's first transaction (rc6 passes it to `ObjectSpace(accept_policy=)`). Another value is `PBValidationError` "accept_policy must be a callable (statement, attribution) -> bool, not ..."; a second policy, or one after a transaction began, is refused. |
-| `PBObjectSpace >> acceptPolicy` | The policy in force: `PBStatements defaultAcceptPolicy` when none was set, which refuses a statement with no attribution or with `on_behalf_of`. |
+| `PBObjectSpace >> acceptPolicy` | The policy in force: `PBStatements defaultAcceptPolicy` when none was set, which refuses a statement with no attribution or with an on_behalf_of field. |
 | `PBStatements class >> runAcceptPolicy: aBlock statement: anItem attribution: aMapOrNil` | Run the policy outside every lock: with the space root held it is `PBUnexpectedError` (`PBPurity checkNotHoldingRoot:`) before the block runs. |
 | `PBSemanticCommit class >> stampStatements: anArray version: anInteger attribution: aMapOrNil` | Engine only, under the root: the pending items as statements stamped with the version, their position and the attribution. |
 

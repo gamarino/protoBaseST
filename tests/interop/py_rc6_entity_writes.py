@@ -120,6 +120,7 @@ class Case:
         self.labels: dict = {}          # label -> cell name
         self.versions: dict = {}        # label -> a version relate answered (an atom without identity has no cell)
         self.oids: dict = {}            # label -> the oid of a version an oid step read (Task 11)
+        self.marks: dict = {}           # label -> a record pointer or a catalog a mark step kept (Task 13)
 
     def tx(self, name: str):
         tr = self.txs.get(name)
@@ -301,6 +302,28 @@ class Case:
             return None
         if op == "notes":
             return {name: self.note_form(v) for name, v in sorted(s.notes(self.entity(step["target"])).items())}
+        # Fix round 1 (review, IMPORTANT 3): rc6 test_notes_never_touch_the_record_or_ext, _the_catalog,
+        # test_a_note_through_a_snapshot_is_refused and test_version_note_is_a_method_..., step by step
+        if op == "mark-record":             # the atom pointer of the entity's record, kept under "label"
+            self.marks[step["label"]] = s.get(self.entity(step["target"])).record.atom_pointer
+            return None
+        if op == "same-record":
+            return s.get(self.entity(step["target"])).record.atom_pointer == self.marks[step["label"]]
+        if op == "mark-catalog":            # the session's catalog, kept under "label"
+            self.marks[step["label"]] = s.catalog()
+            return None
+        if op == "same-catalog":            # [equal to the kept one, whether its repr names "contains"]
+            after = s.catalog()
+            return [after == self.marks[step["label"]], step["contains"] in repr(after)]
+        if op == "snapshot-note":
+            semantic(self.db.snapshot_at(tr.snapshot_ref)).note(self.entity(step["target"]), step["name"],
+                                                                self.value(step["value"]))
+            return None
+        if op == "version-note":            # Version.note, a method of the version
+            s.get(self.entity(step["target"])).note(step["name"], self.value(step["value"]))
+            return None
+        if op == "version-notes":
+            return {name: self.note_form(v) for name, v in sorted(s.get(self.entity(step["target"])).notes().items())}
         if op == "policy-calls":
             return self.deep(self.calls)
         if op == "policy-under-root":       # the default policy run with the space root held

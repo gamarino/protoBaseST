@@ -34,7 +34,11 @@ towards 0.7.0. Entries are per task, newest first.
   note:value:` write notes into `__semanticNotes`, and the transaction's session reads its own pending notes. The
   rule kinds and `verified_query` stay refused (Task 12), as do `data_type` (Task 14), `migration` and the data
   extensions (Task 15). A statement change that alters what a structural rule evaluates is refused with Task 15's
-  gate text.
+  gate text; the comparison is with the composition holding the transaction's installs, so a rule an install adds
+  is the install's audit, and an install and an acceptance commit in one transaction as in rc6 (Task 13 fix round
+  1). A note's map value is stored frozen in its key order, as a statement's is. rc6 verifies and reads back a space
+  protoBaseST wrote with every statement field, stamp and note, and the cases run in the standalone, group and
+  cluster modes.
 - **Intents run, and enforced invariants are checked** (phase 5, Task 11; decisions P5-37, P5-38).
   `invoke:on:with:` of a transaction's session, `PBBoundIntent >> invoke:` and a keyword message to a version run an
   intent as one semantic operation, as rc6's `Operations.invoke` does: the intent's `requires` is checked on the

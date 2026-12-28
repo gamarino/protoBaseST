@@ -21,6 +21,7 @@ Import from: '_check'.
 Import from: '_entitycases'.
 Import from: '_group_mode'.
 Import from: '_cluster_commit'.
+Import from: '_task13modes'.
 
 "The round of the group case: #locked until n commits are queued together (group_commit_standalone.st's gate)."
 PBPublisher subclass: #StampPublisher instanceVariableNames: 'gate'.
@@ -42,33 +43,16 @@ Object subclass: #StampCommitter.
 StampCommitter >> commit: aTransaction
   ^ [aTransaction commit. 'ok'] on: Error do: [:e | { e class name. e messageText }].
 
-"The cases in the group and cluster modes (entity_writes_concurrency.st's, with the case's acceptance policy)."
-GroupModeSpace subclass: #StampGroupSpace.
-EntityCases subclass: #StampGroupCases.
-StampGroupCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
-  space := StampGroupSpace storage: (PBFileStorage path: aPath).
-  self _applyPolicy.
-  space newDatabase: 'filler'.
-  db := space newDatabase: aDatabaseName.
-  db run: [:t | t installModule: aModuleName].
-  ^ self _setSteps.
-EntityCases subclass: #StampClusterCases instanceVariableNames: 'kit'.
-StampClusterCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
-  aPath asFileReference ensureCreateDirectory.
-  kit := CommitKit ids: #('n0' 'n1' 'n2') dir: aPath asFileReference
-    options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
-  kit openAll.
-  space := kit space: 'n0'.
-  self _applyPolicy.
-  db := space newDatabase: aDatabaseName.
-  db run: [:t | t installModule: aModuleName].
-  ^ self _setSteps.
-StampClusterCases >> close
-  kit shutdown.
+"The group and cluster mode runners are _task13modes.st's."
 
 | c scratch tree cases json rc6Lines stampsOf recomposed write ann bea expected group kit space outcomes theirs mine
   modes crossed |
 c := Check new.
+"Every check here crosses rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line
+ 'SKIP: ...' as a skip (the repository's convention, semantic_write_gate.st)."
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 15 checks not run' displayNl.
+  Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
 scratch asFileReference ensureCreateDirectory.
@@ -123,9 +107,7 @@ space := StampSpace storage: (PBFileStorage path: group).
      collect: [:v | { v at: 'transaction'. v at: 'sequence'. v at: 'status' }]) asArray])
    equals: #(#(#(2 0 'proposed') #(3 0 'accepted') #(3 1 'proposed')) #(#(2 0 'proposed') #(3 0 'accepted') #(3 1 'proposed')))]
   ensure: [space close].
-(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77
-  ifTrue: [4 timesRepeat: [c that: 'rc6 venv present (skipped: exit 77)' is: true equals: true]]
-  ifFalse: [| read |
+[| read |
     read := stampsOf value: group.
     c that: 'group mode: rc6 reads both databases' is: (read collect: [:d | d at: 'database' ifAbsent: [d]]) asArray
       equals: #('d1' 'd2').
@@ -139,7 +121,7 @@ space := StampSpace storage: (PBFileStorage path: group).
       equals: { { true. Dictionary new at: 'agent' put: 'ann'; yourself }.
         { true. Dictionary new at: 'activity' put: 'review'; at: 'agent' put: 'bea'; yourself } }.
     c that: 'group mode: rc6 recomposes every version''s catalog from its modules and statements to the stored bytes'
-      is: (recomposed value: group) first equals: 0].
+      is: (recomposed value: group) first equals: 0] value.
 
 "=== the cluster mode: n0 of a three-node in-process cluster ==="
 (tree , '/cluster') asFileReference ensureCreateDirectory.
@@ -161,9 +143,7 @@ kit openAll.
  "The persister writes space.root behind the commits: sync: so rc6 reads the last root (_st_cluster_space.st)."
  space sync: 60000]
   ensure: [kit shutdown].
-(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77
-  ifTrue: [3 timesRepeat: [c that: 'rc6 venv present (skipped: exit 77)' is: true equals: true]]
-  ifFalse: [| read |
+[| read |
     read := stampsOf value: tree , '/cluster'.
     c that: 'cluster mode: rc6 reads both databases' is: (read collect: [:d | d at: 'database' ifAbsent: [d]]) asArray
       equals: #('d1' 'd2').
@@ -172,7 +152,7 @@ kit openAll.
       equals: { expected value: 'd1' value: (Dictionary new at: 'agent' put: 'ann'; yourself).
         expected value: 'd2' value: (Dictionary new at: 'activity' put: 'review'; at: 'agent' put: 'bea'; yourself) }.
     c that: 'cluster mode: rc6 recomposes every version''s catalog from its modules and statements to the stored bytes'
-      is: (recomposed value: tree , '/cluster') first equals: 0].
+      is: (recomposed value: tree , '/cluster') first equals: 0] value.
 
 "=== the conflict and note cases in the three modes, compared with rc6's ==="
 cases := '../fixtures/statement_write_cases.json'.
