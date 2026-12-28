@@ -25,11 +25,13 @@
 # - --part i/n: only part i of n of the (glob-selected) spaces, so that the whole replay runs as n tests that each
 #   fit the runner's 600 s per test (rc6_semantic_replay_part<i>.sh, decision P3-18). The parts are a partition by
 #   construction: the spaces are taken by descending weight (ties by path) and each goes to the part with the least
-#   weight so far (ties to the lowest part). A space weighs its number of records in the corpus (every kind, so a
-#   part does not move with the kinds selected), plus CASE_REBUILD (28) when it holds probe records, the cost of
-#   rebuilding its case over a protoBaseST transaction measured in records replayed at a ref (Task 17 fix round 1:
-#   by records alone the pending spaces could stack in one part). The corpus is pinned (counts.json), so the parts
-#   are the same at every run. A part that is given no space fails.
+#   weight so far (ties to the lowest part). A space weighs its estimated replay cost (every kind, so a part does
+#   not move with the kinds selected): RECORD_COST for each record replayed at a ref, and for a space of probe
+#   records the rebuild of its case, STEP_COST a step and CATALOG_STEP_COST an accept, install or promote step, read
+#   from tests/fixtures/pending_cases.json (Task 17 fix rounds 1 and 2: by records alone the pending spaces could
+#   stack in one part; the constants and their calibration are at the top of the selection). The corpus and the
+#   cases are pinned (counts.json, record_pending_cases.sh), so the parts are the same at every run. A part that is
+#   given no space fails.
 # - --keys k1,k2: handed to compare_semantic.py: only these keys of each answer are compared, strictly (a layer task
 #   that owns only part of an answer, such as Task 10's 'migrations' key of describe). Printed as a NOTE line.
 # - --driver FILE: the Smalltalk half that answers the records, in place of _st_rc6_semantic_replay.st, with the same
@@ -211,15 +213,22 @@ fi
 mkdir -p "$TMP/replay"
 PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I - "$TMP/corpus" "$TMP/replay" "$KINDS" "$SPACE_GLOB" "$SPACE_GIVEN" \
         "$SUPPORTED" "$CALLS" "$REPO/docs/not-done.md" "$PART" \
-        "$REPO/tests/conformance/vectors-semantic-answers/counts.json" "$FULL" <<'PY' \
+        "$REPO/tests/conformance/vectors-semantic-answers/counts.json" "$FULL" "$REPO/tests/fixtures/pending_cases.json" <<'PY' \
         || fail "the records could not be selected"
 import collections, fnmatch, json, os, sys
 
-#: The cost of rebuilding one case of tests/fixtures/pending_cases.json over a protoBaseST transaction, in records
-#: replayed at a ref (the parts' unit of weight; see --part below).
-CASE_REBUILD = 28
+#: The parts' cost model (see --part below), in units of 10 ms on DEV12, calibrated in Task 17's fix round 2
+#: (scratch/task-17/fr2/fit.txt): a record replayed at a ref costs about 0.24 s (round 0's cached parts: about 500
+#: records in 124 to 174 s, and the pending spaces' 162 records in about 38 s); rebuilding a case of
+#: tests/fixtures/pending_cases.json costs about 0.10 s a step, and 3.6 s more for each accept, install and promote
+#: step, which recomposes the catalog (a least-squares fit of the ten cases' rebuild times measured by
+#: tests/unit/_pendingreplay.st, the faster of two runs at load 6 to 8: largest error 3.4 s of 2 to 21 s).
+RECORD_COST = 24
+STEP_COST = 10
+CATALOG_STEP_COST = 360
+CATALOG_STEPS = ("accept", "install", "promote")
 
-corpus, replay, kinds_arg, glob, glob_given, supported, calls, not_done, part, pinned_counts, full = sys.argv[1:]
+corpus, replay, kinds_arg, glob, glob_given, supported, calls, not_done, part, pinned_counts, full, pending_cases = sys.argv[1:]
 full = full == "1"
 with open(pinned_counts, encoding="utf-8") as f:
     pinned_json = json.load(f)
@@ -243,13 +252,18 @@ if not files:
     sys.exit("the corpus holds no answers.jsonl")
 spaces = {os.path.relpath(os.path.dirname(f), corpus): f for f in files}
 recorded = {}                           # space -> Counter(kind): every record of the corpus, whatever is selected
-rebuilt = set()                         # the spaces with probe records: each is one case of pending_cases.json
+rebuilt = {}                            # space -> the case its probe records name (one case of pending_cases.json)
+plain = {}                              # space -> its records that are not probes (replayed at a ref)
 for space, path in spaces.items():
     with open(path, encoding="utf-8") as f:
         rows = [json.loads(line) for line in f if line.strip()]
     recorded[space] = collections.Counter(row["call"] for row in rows)
-    if any("probe" in row for row in rows):
-        rebuilt.add(space)
+    plain[space] = sum(1 for row in rows if "probe" not in row)
+    named = {row["probe"].rsplit("#", 1)[0] for row in rows if "probe" in row}
+    if len(named) > 1:
+        sys.exit(f"{space}: probe records of {len(named)} cases ({sorted(named)}); a space holds one case")
+    if named:
+        rebuilt[space] = named.pop()
 if full:
     # The full replay's counts: the corpus's spaces, kinds and records are counts.json's, over every space.
     pinned_calls = pinned_json["calls"]
@@ -284,11 +298,22 @@ if glob_given == "1" and not chosen:
     sys.exit(f"--space {glob!r} matches no space with records")
 if part:
     index, parts = (int(x) for x in part.split("/"))
-    # A space weighs what replaying it costs, in records replayed at a ref: its records, plus, for a space of probe
-    # records, the rebuild of its case over a protoBaseST transaction (P5-44), CASE_REBUILD records (measured on
-    # DEV12 at low load: about 7 s a case, against about 0.25 s a record replayed at a ref; fix round 1 of Task 17).
-    # By record count alone the pending spaces, cheap in records and dear in rebuilds, could stack in one part.
-    weight = {space: sum(recorded[space].values()) + (CASE_REBUILD if space in rebuilt else 0) for space in chosen}
+    # A space weighs what replaying it costs (the constants above): RECORD_COST for each record replayed at a ref,
+    # and, for a space of probe records, the rebuild of its case over a protoBaseST transaction (P5-44): STEP_COST
+    # a step of the case, CATALOG_STEP_COST for each accept, install and promote, read from pending_cases.json. A
+    # probe record is no record replayed at a ref: its cost is its probe step's (Task 17 fix round 2).
+    steps_of = {}
+    if any(space in rebuilt for space in chosen):
+        with open(pending_cases, encoding="utf-8") as f:
+            steps_of = {case["name"]: [step["op"] for step in case["steps"]] for case in json.load(f)["cases"]}
+    def rebuild(space):
+        if space not in rebuilt:
+            return 0
+        if rebuilt[space] not in steps_of:
+            sys.exit(f"{space}: its probes name the case {rebuilt[space]!r}, which pending_cases.json does not hold")
+        ops = steps_of[rebuilt[space]]
+        return sum(CATALOG_STEP_COST if op in CATALOG_STEPS else STEP_COST for op in ops)
+    weight = {space: RECORD_COST * plain[space] + rebuild(space) for space in chosen}
     loads, owner = [0] * parts, {}
     for space in sorted(chosen, key=lambda s: (-weight[s], s)):
         target = min(range(parts), key=lambda p: (loads[p], p))
@@ -300,9 +325,9 @@ if part:
     chosen = [s for s in chosen if owner[s] == index]
     if not chosen:
         sys.exit(f"--part {part}: no space falls in this part")
-    print(f"part {part}: {len(chosen)} space(s), weight {loads[index - 1]} of {sum(loads)}"
-          f" ({sum(sum(recorded[s].values()) for s in chosen)} records,"
-          f" {sum(1 for s in chosen if s in rebuilt)} case rebuilds of {CASE_REBUILD} each)")
+    print(f"part {part}: {len(chosen)} space(s), weight {loads[index - 1]} of {sum(loads)} (10 ms units;"
+          f" {sum(plain[s] for s in chosen)} records at a ref, cases rebuilt:"
+          f" {', '.join(sorted(rebuilt[s] for s in chosen if s in rebuilt)) or 'none'})")
 
 counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, transactions, q4, pending}
 probes_out = open(os.path.join(replay, "probes.jsonl"), "w", encoding="utf-8")   # the records of probe steps

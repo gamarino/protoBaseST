@@ -36,7 +36,7 @@ towards 0.7.0. Entries are per task, newest first.
   73 `pending_writes` (was 0) and 0 held out. `rc6_semantic_replay.sh` answers each of these calls over a
   protoBaseST transaction that staged the same writes, crossing the same run of each case step by step with rc6's,
   and `rc6_pending_replay.sh` does the same in the group and cluster modes (132 calls, 73 of them over uncommitted
-  writes, equal to rc6's). The parts of the full replay weigh a space by its case rebuild as well as its records. The not-done list of
+  writes, equal to rc6's). The parts of the full replay weigh a space by its estimated cost: its records replayed at a ref, and the steps of the case it rebuilds, accepts, installs and promotes weighing most. The not-done list of
   calls over uncommitted writes is empty.
 - **The ER/UML additions enforced on writes** (phase 5, Task 16; D84, decision P5-43). A semantic write now checks,
   with rc6's classes and texts, the features its type and ancestors declare: no entity is created, related or

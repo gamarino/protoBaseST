@@ -49,14 +49,18 @@ wanted do: [:name | (cases anySatisfy: [:each | (each at: 'name') = name])
   ifFalse: [PBUnexpectedError signal: '_pendingreplay.st: no case ' , name printString , ' in ' , (args at: 2)]].
 answers := Dictionary new.
 mine := OrderedCollection new.
-(cases select: [:each | wanted includes: (each at: 'name')]) do: [:case | | name runner indices outcomes steps |
+(cases select: [:each | wanted includes: (each at: 'name')]) do: [:case | | name runner indices outcomes steps started |
   name := case at: 'name'.
+  started := Time millisecondClockValue.
   runner := ((runnerClass new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
     _setDirectory: (args at: 5) , '/' , mode , '-' , name
     database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base']).
   [steps := runner run: (case at: 'steps').
    outcomes := runner probes] ensure: [runner close].
   mine add: { name. steps collect: [:outcome | EntityCases canonical: outcome] }.
+  "The rebuild's duration, for the calibration of the replay parts' weights (rc6_semantic_replay.sh, CASE_*)."
+  ('case ' , name , ': ' , (case at: 'steps') size printString , ' steps rebuilt in '
+    , (Time millisecondClockValue - started) printString , ' ms') displayNl.
   indices := OrderedCollection new.
   (case at: 'steps') doWithIndex: [:step :i | (step at: 'op') = 'probe' ifTrue: [indices add: i - 1]].
   indices size = outcomes size ifFalse: [
