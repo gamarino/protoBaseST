@@ -36,8 +36,7 @@ EntityGroupCases >> _setDirectory: aPath database: aDatabaseName module: aModule
 EntityCases subclass: #EntityClusterCases instanceVariableNames: 'kit'.
 EntityClusterCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
   aPath asFileReference ensureCreateDirectory.
-  kit := CommitKit ids: #('n0' 'n1' 'n2') dir: aPath asFileReference
-    options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+  kit := CommitKit ids: #('n0' 'n1' 'n2') dir: aPath asFileReference options: CommitKit heldClockOptions.
   kit openAll.
   space := kit space: 'n0'.
   db := space newDatabase: aDatabaseName.
