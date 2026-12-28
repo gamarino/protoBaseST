@@ -319,7 +319,8 @@ explicit.
   (decision P5-40), with rc6's checks, texts and records; rc6 reads back and verifies every space they write
   (`tests/unit/rules_reports_to_py.st`). They differ from rc6 in two places. *Another thread's audit or rule
   statement is refused:* rc6's `audit` and statement writes wait for an operation of another thread on the same
-  transaction; protoBaseST refuses them (P5-32). None of rc6's rule and audit rows run two threads on one
+  transaction; protoBaseST refuses them (P5-32), and records nothing of them (`tests/unit/rules_reports_p532.st`,
+  ordered by futures). None of rc6's rule and audit rows run two threads on one
   transaction: their concurrent rows (an audit against a new entity, two audits of one rule or of two rules, an
   exception against a data write, two violating writes) use two transactions and are crossed as rc6's
   (`tests/unit/rules_reports.st`, and in group and cluster mode `rules_reports_group_*.st`,

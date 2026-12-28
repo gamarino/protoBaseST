@@ -4,7 +4,9 @@ The plan's Task 11 Step 3 runs the task's tests in the three modes. The cases of
 (tests/fixtures/entity_write_cases.json: task11, task11_commit, task11_relations, task11_rules, task11_rows,
 task11_fr1) run here through the same interpreter as in the standalone mode (_entitycases.st), over a space in the
 group mode (a filler commit first in every round, _group_mode.st) or over node n0 of a three-node in-process cluster
-(CommitKit of _cluster_commit.st, every transaction through n0), and every step's outcome is compared with rc6's.
+(CommitKit of _cluster_commit.st, every transaction through n0, on the held node clock of CommitKit
+heldClockOptions since Task 12 fix round 1, so no outcome depends on the machine's load), and every step's outcome is
+compared with rc6's.
 A case that starts from a database an earlier writer left ('earlier': rc6 writes it in a standalone file space)
 runs in the group mode over that space opened as a group-mode space; the cluster mode does not take a standalone
 space's files as its own storage (a standalone space joins a cluster by the cluster's own import, outside this
@@ -52,7 +54,7 @@ EntityCases subclass: #Task11ClusterCases instanceVariableNames: 'kit'.
 Task11ClusterCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
   aPath asFileReference ensureCreateDirectory.
   kit := CommitKit ids: #('n0' 'n1' 'n2') dir: aPath asFileReference
-    options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+    options: CommitKit heldClockOptions.
   kit openAll.
   space := kit space: 'n0'.
   db := space newDatabase: aDatabaseName.

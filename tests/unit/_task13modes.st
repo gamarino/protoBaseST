@@ -4,7 +4,8 @@ The cases of tests/fixtures/statement_write_cases.json run through the same inte
 (_entitycases.st), with the case's acceptance policy, over a space in the group mode (a filler commit first in
 every round, _group_mode.st, so the round reapplies each commit and recomposes the catalog under the root over a
 root another commit changed) or over node n0 of a three-node in-process cluster (CommitKit of _cluster_commit.st,
-every transaction through n0); every step's outcome is compared with rc6's.
+every transaction through n0, on the held node clock of CommitKit heldClockOptions, so no outcome depends on the
+machine's load); every step's outcome is compared with rc6's.
 A case that starts from a space rc6 writes ('earlier' or 'seed_steps': a stored qualified concept, a stored clash
 that only rc6's development build wrote) runs in the group mode over that space opened as a group-mode space. The
 cluster mode does not take a standalone space's files as its own storage (a standalone space joins a cluster by the
@@ -38,7 +39,7 @@ EntityCases subclass: #StampClusterCases instanceVariableNames: 'kit'.
 StampClusterCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
   aPath asFileReference ensureCreateDirectory.
   kit := CommitKit ids: #('n0' 'n1' 'n2') dir: aPath asFileReference
-    options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+    options: CommitKit heldClockOptions.
   kit openAll.
   space := kit space: 'n0'.
   self _applyPolicy.

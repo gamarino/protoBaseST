@@ -27,8 +27,8 @@
                     accepted; written when it depends on the data; a parameter not judged).
    task12_values    the format version of a record with and without UNKNOWN; UNKNOWN and NO_VALUE where a field
                     opts in; a refusal never quotes a personal or secret value.
- This file is the standalone mode; the group and cluster modes are rules_reports_group.st and
- rules_reports_cluster.st (_task12modes.st). A space protoBaseST writes with these operations is read back by rc6 in
+ This file is the standalone mode; the group and cluster modes are rules_reports_group_a.st,
+ rules_reports_group_b.st, rules_reports_cluster_a.st and rules_reports_cluster_b.st (_task12modes.st). A space protoBaseST writes with these operations is read back by rc6 in
  rules_reports_to_py.st.
 
  Then: rc6's check_statement over a model whose operational rule reads another entity (_far_model) refuses a checked

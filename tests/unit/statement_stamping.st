@@ -126,7 +126,7 @@ space := StampSpace storage: (PBFileStorage path: group).
 "=== the cluster mode: n0 of a three-node in-process cluster ==="
 (tree , '/cluster') asFileReference ensureCreateDirectory.
 kit := CommitKit ids: #('n0' 'n1' 'n2') dir: (tree , '/cluster') asFileReference
-  options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+  options: CommitKit heldClockOptions.
 kit openAll.
 [| made futures |
  space := kit space: 'n0'.

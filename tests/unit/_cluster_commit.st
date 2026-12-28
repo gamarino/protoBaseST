@@ -357,6 +357,23 @@ Object subclass: #CommitKit instanceVariableNames: 'ids dir network nodes spaces
 CommitKit class >> ids: anArray dir: aDirectory options: aDictionary
   ^ self basicNew setIds: anArray dir: aDirectory options: aDictionary.
 
+"The options of a kit whose verdicts must not depend on the machine's load (phase 5, Task 12 fix round 1): the
+ entity-case suites of the cluster mode (_task11modes.st, _task13modes.st, statement_stamping.st) compare each
+ step's outcome with rc6's, and a commit that the real clock lets run short of its permission (R121: less than
+ sendReserve left, a truthful retryable PBConflictError) changes that outcome under load. Every node reads the
+ #clock seam (PBClusterConfig, coordinator.st _PBNodeCells >> now), here a block answering one instant taken when
+ the options are made: the node clock does not advance, so a permission always has its whole belief left and
+ R121, still checked at every send, never refuses; no lease, promise or attempt deadline passes, and timers still
+ fire in real time (Future after:) and are judged on the held clock. startupGrace is 0, which a cluster's first
+ start accepts (L17; every kit here starts fresh): a grace measured on a held clock would never end. The lease
+ durations are the suites' (3000/2000/300 ms). tests/unit/cluster_held_clock.st shows a lease far shorter than
+ any build committing on this clock."
+CommitKit class >> heldClockOptions
+  | held |
+  held := Time microsecondClockValue.
+  ^ Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300;
+    at: #startupGrace put: 0; at: #clock put: [held]; yourself.
+
 CommitKit >> setIds: anArray dir: aDirectory options: aDictionary
   ids := anArray.
   dir := aDirectory.
