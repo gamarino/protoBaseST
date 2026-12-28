@@ -189,6 +189,8 @@ class Case:
                 return MutableObject(spec["cell"])
             if "raw" in spec:
                 return spec["raw"]
+            if "name_of" in spec:           # that labelled cell's name, a text (Task 15)
+                return self.labels[spec["name_of"]]
             if "decimal" in spec:
                 return Decimal(spec["decimal"])
             if "date" in spec:
@@ -402,23 +404,64 @@ class Case:
         if op == "extend":
             options = {key: step[key] for key in ("entity", "module") if key in step}
             return self.statement(step, s.extend(step["type"], elements=step["elements"], **options))
-        if op == "backfill":                # migrations.backfill(db, id, attribution=, batch=)
+        if op == "backfill":                # migrations.backfill(db, id, attribution=, batch=, on_batch=, _before_commit=)
             options = {"batch": step["batch"]} if "batch" in step else {}
-            return self.deep(migrations.backfill(self.db, self.sid(step["id"]), attribution=step.get("attribution"),
-                                                 **options))
+            seen = []
+            if "interrupt_after" in step:   # stopped after that many batches: {"interrupted": batches}
+                def on_batch(converted):
+                    seen.append(converted)
+                    if len(seen) >= step["interrupt_after"]:
+                        raise _Interrupted()
+                options["on_batch"] = on_batch
+            if "concurrent_update" in step:     # before the first batch commits, another transaction updates
+                done, spec = [], step["concurrent_update"]
+
+                def before_commit():
+                    if not done:
+                        done.append(True)
+                        self.db.run(lambda other: semantic(other).update(
+                            self.entity(spec["target"]), **{n: self.value(v) for n, v in spec["with"]}))
+                options["_before_commit"] = before_commit
+            try:
+                return self.deep(migrations.backfill(self.db, self.sid(step["id"]),
+                                                     attribution=step.get("attribution"), **options))
+            except _Interrupted:
+                return {"interrupted": len(seen)}
+        if op == "stored-count":            # how many of the targets' records store the attribute (Task 15)
+            return sum(1 for label in step["targets"] if step["attr"] in tr.get_mutable(self.labels[label])._own)
+        if op == "migration-state":         # the state of the migration in force the chain of id leads to
+            return migrations.in_force_migration(semantic(self.db.new_transaction())._statement_items()[0],
+                                                 self.sid(step["id"]))["value"]["state"]
+        if op == "mark-version":            # the current version's history entry, kept under "label"
+            self.marks[step["label"]] = self.db.history()[0]
+            return None
+        if op in ("read-at", "stored-at"):  # at the marked version: a read through its session, or its raw record
+            snapshot = self.db.snapshot_at(self.marks[step["mark"]])
+            if op == "stored-at":
+                own = snapshot.get_mutable(self.labels[step["target"]])._own
+                return self.form(own[step["attr"]]) if step["attr"] in own else {"absent": True}
+            version = semantic(snapshot).get(self.entity(step["target"]))
+            return self.form(semantic(snapshot)._operations().attribute(version, step["attr"]))
         if op == "backfill-batch":          # migrations.backfill_batch(tr, id, batch=, after=): [converted, state, cursor]
             options = {"batch": step["batch"]} if "batch" in step else {}
             if "after" in step:
                 options["after"] = self.labels[step["after"]]
             converted, state, cursor = migrations.backfill_batch(tr, self.sid(step["id"]), **options)
-            return [converted, state, None if cursor is None else self.text(cursor)]
+            cursor = None if cursor is None else self.text(cursor)
+            if cursor is not None and cursor[1:-1] in step.get("alike", ()):     # which is last is the uuids' order
+                cursor = "<" + "|".join(step["alike"]) + ">"
+            return [converted, state, cursor]
         if op == "dry-run":                 # migrations.dry_run(db, id, as_of=history()[at], sample=)
             options = {"sample": step["sample"]} if "sample" in step else {}
-            if "at" in step:
-                options["as_of"] = self.db.history()[step["at"]]
+            if "mark" in step:
+                options["as_of"] = self.marks[step["mark"]]
             report = migrations.dry_run(self.db, self.sid(step["id"]), **options)
-            return self.deep({key: (self._shown_form(value) if key == "sample" else value)
-                              for key, value in report.items()})
+            out = self.deep({key: (self._shown_form(value) if key == "sample" else value)
+                             for key, value in report.items()})
+            if step.get("sort"):            # the failures and the sample in a fixed order (theirs is the uuids')
+                for key in ("failures", "sample"):
+                    out[key] = sorted(out[key], key=lambda entry: json.dumps(entry, sort_keys=True))
+            return out
         return NotImplemented
 
     def _shown_form(self, sample):
@@ -458,7 +501,7 @@ class Case:
         if op == "label-statement":         # the id of the one statement listed with these fields, labelled
             found = [v for v in s.statements(subject=step.get("subject"), kind=step.get("kind"),
                                              status=step.get("status"))]
-            self.labels[step["label"]] = found[0]["id"]
+            self.labels[step["label"]] = found[-1 if step.get("last") else 0]["id"]    # "last": the latest (Task 15)
             return len(found)
         if op == "statements":
             return self.deep(s.statements(subject=step.get("subject"), kind=step.get("kind"),
@@ -599,6 +642,8 @@ class Case:
             value = own[step["attr"]]
             if hasattr(value, "__len__") and type(value).__module__.startswith("proto_db."):
                 return {"collection": len(value)}       # a stored end's collection: its size (Task 11)
+            if step.get("named") and isinstance(value, str):
+                return self.text(value)                 # a stored cell name, written '<label>' (Task 15)
             return self.form(value)
         if op == "read":
             version = s.get(self.entity(step["target"]))
@@ -695,6 +740,25 @@ class Case:
             entity = s.catalog()["entities"][step["type"]]
             element = next(e for e in entity.get("attributes", []) + entity.get("roles", []) if e["name"] == step["name"])
             return element.get(step["key"])
+        if op in ("module-record", "field-record"):
+            # [the marker the stored catalog record holds (null: none), its features] (rc6
+            # test_an_install_of_this_revision_marks_its_module_and_no_field; Task 15)
+            from proto_db.catalog.atoms import SEMANTIC_CATALOG_ROOT
+            stored = tr.get_root_object(SEMANTIC_CATALOG_ROOT)
+            if op == "module-record":
+                record, marker = stored.modules.get_at(step["module"]), "value_types_enforced"
+            else:
+                entity = stored.entities.get_at(step["type"])
+                record = next(a for a in entity.attributes if type(a).__name__ == "Attribute" and a.name == step["name"])
+                marker = "value_type_enforced"
+            return [getattr(record, marker, None), sorted(record._record_features())]
+        if op == "entity-retired":          # [the catalog's retired flag of the type, whether list_entities lists it]
+            return [s.catalog()["entities"][step["type"]].get("retired", False),
+                    step["type"] in [e["type_name"] for e in s.list_entities()]]
+        if op == "constraint":              # [its effective level, whether it states a level] (Task 15)
+            from proto_db.semantic import rules
+            found = next(c for c in s.catalog()["entities"][step["type"]]["constraints"] if c["name"] == step["name"])
+            return [rules.effective_level(found), "level" in found]
         if op == "engine-with":
             # An engine write (rc6's tests write a record's undeclared state so): tr.set_mutable(cell,
             # tr.get_mutable(cell).with_(...)), a {"list": [labels]} value a new List of those handles.
@@ -742,6 +806,10 @@ class Case:
         return outcomes
 
 
+class _Interrupted(Exception):
+    """What a backfill step's on_batch raises to stop it (rc6 test_semantic_backfill.py Interrupted)."""
+
+
 def _indexes_used(explain) -> set:
     """The names of the indexes a plan in ``explain`` reads (rc6 tests/unit/test_semantic_relations.py _indexes_used)."""
     found, stack = set(), [explain]
@@ -774,6 +842,12 @@ def _patched(name: str):
         return mock.patch.object(Operations, "_required_missing", lambda self, *args, **kwargs: [])
     if name == "verified_reads":        # rc6 test_a_verified_query_that_can_never_hold_... [accepted] (Task 12)
         return mock.patch.object(statements, "check_verified_reads", lambda session, value: None)
+    if name == "value_type":            # rc6 written_by_an_earlier_writer: a value stored as given (Task 15)
+        from proto_db.semantic import entities
+        return mock.patch.object(entities, "check_value_type", lambda model, type_name, element, value, *args: value)
+    if name == "data_extension_unmarked":   # rc6 accepted_by_an_earlier_writer: no value_types_enforced (Task 15)
+        from proto_db.semantic import session
+        return mock.patch.object(session._statements, "mark_data_extension", lambda value: value)
     raise ValueError(f"no such patch: {name}")
 
 

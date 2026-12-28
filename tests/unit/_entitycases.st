@@ -252,22 +252,67 @@ EntityCases >> migrationStep: op step: aStep tr: tr session: s
       elements: (self plain: (aStep at: 'elements'))
       entity: (self plain: (aStep at: 'entity' ifAbsent: [nil]))
       module: (aStep at: 'module' ifAbsent: [nil]))].
-  op = 'backfill' ifTrue: [
-    ^ self deep: ((aStep includesKey: 'batch')
-      ifTrue: [db backfill: (self sid: (aStep at: 'id')) attributedTo: (self attributionOf: (aStep at: 'attribution' ifAbsent: [nil]))
-        batch: (aStep at: 'batch')]
-      ifFalse: [db backfill: (self sid: (aStep at: 'id')) attributedTo: (self attributionOf: (aStep at: 'attribution' ifAbsent: [nil]))])].
+  op = 'backfill' ifTrue: [| seen onBatch before stopped answer |
+    "PBMigrations backfill:id:attributedTo:batch:onBatch:beforeCommit: with the step's hooks: interrupt_after stops it
+     after that many batches ({interrupted: batches}); concurrent_update updates the target in another transaction
+     before the first batch commits."
+    seen := 0.
+    stopped := false.
+    onBatch := (aStep includesKey: 'interrupt_after') ifTrue: [[:converted |
+      seen := seen + 1.
+      seen >= (aStep at: 'interrupt_after') ifTrue: [stopped := true. Error new signal: 'interrupted']]] ifFalse: [nil].
+    before := (aStep includesKey: 'concurrent_update') ifTrue: [| done spec |
+      done := false.
+      spec := aStep at: 'concurrent_update'.
+      [done ifFalse: [
+        done := true.
+        db run: [:other | other semanticSession update: (self entity: (spec at: 'target')) with: (self pairs: (spec at: 'with'))]]]]
+      ifFalse: [nil].
+    answer := [PBMigrations backfill: db id: (self sid: (aStep at: 'id'))
+        attributedTo: (self attributionOf: (aStep at: 'attribution' ifAbsent: [nil])) batch: (aStep at: 'batch' ifAbsent: [100])
+        onBatch: onBatch beforeCommit: before]
+      on: Error do: [:e | (stopped and: [(e isKindOf: PBDBError) not]) ifTrue: [e return: #interrupted] ifFalse: [e pass]].
+    answer == #interrupted ifTrue: [^ Dictionary new at: 'interrupted' put: seen; yourself].
+    ^ self deep: answer].
+  op = 'stored-count' ifTrue: [
+    "how many of the targets' records store the attribute (Task 15)"
+    ^ ((aStep at: 'targets') select: [:label |
+      ((tr getMutable: (self cellOf: label)) _stateAt: (aStep at: 'attr') ifAbsent: [PBMissing default])
+        ~~ PBMissing default]) size].
+  op = 'migration-state' ifTrue: [
+    ^ ((PBMigrations inForceMigration: self _currentSession _storedStatementItems id: (self sid: (aStep at: 'id'))
+      proposed: false) at: 'value') at: 'state'].
+  op = 'mark-version' ifTrue: [marks at: (aStep at: 'label') put: db history first. ^ nil].
+  (op = 'read-at' or: [op = 'stored-at']) ifTrue: [| snap |
+    snap := db snapshotAt: (marks at: (aStep at: 'mark')).
+    op = 'stored-at' ifTrue: [| stored |
+      stored := (snap getMutable: (self cellOf: (aStep at: 'target'))) _stateAt: (aStep at: 'attr')
+        ifAbsent: [PBMissing default].
+      ^ stored == PBMissing default
+        ifTrue: [Dictionary new at: 'absent' put: true; yourself] ifFalse: [self form: stored]].
+    ^ [:reader | self form: (reader attribute: (aStep at: 'attr') of: (reader versionAt: (self cellOf: (aStep at: 'target'))))]
+      value: (PBEntityReader on: snap semanticSession)].
   op = 'backfill-batch' ifTrue: [| result |
     result := PBMigrations backfillBatch: tr id: (self sid: (aStep at: 'id')) batch: (aStep at: 'batch' ifAbsent: [100])
       after: ((aStep includesKey: 'after') ifTrue: [self cellOf: (aStep at: 'after')] ifFalse: [nil]).
-    ^ { result first. result at: 2. (result at: 3) isNil ifTrue: [nil] ifFalse: [self text: (result at: 3)] }].
+    ^ { result first. result at: 2. (result at: 3) isNil ifTrue: [nil] ifFalse: [| cursor alike |
+      "which cell is last is the uuids' order: a label of 'alike' is written as all of them"
+      cursor := self text: (result at: 3).
+      alike := aStep at: 'alike' ifAbsent: [#()].
+      (alike includes: (cursor copyFrom: 2 to: cursor size - 1))
+        ifTrue: ['<' , ('|' join: alike asArray) , '>'] ifFalse: [cursor]] }].
   op = 'dry-run' ifTrue: [| report out |
     report := db dryRun: (self sid: (aStep at: 'id'))
-      asOf: ((aStep includesKey: 'at') ifTrue: [db history at: (aStep at: 'at') + 1] ifFalse: [nil])
+      asOf: ((aStep includesKey: 'mark') ifTrue: [marks at: (aStep at: 'mark')] ifFalse: [nil])
       sample: (aStep at: 'sample' ifAbsent: [20]).
     out := Dictionary new.
     report keysAndValuesDo: [:k :v |
       out at: k put: (k = 'sample' ifTrue: [self _shownForm: v] ifFalse: [self deep: v])].
+    (aStep at: 'sort' ifAbsent: [false]) == true ifTrue: [
+      "the failures and the sample in a fixed order (theirs is the uuids')"
+      #('failures' 'sample') do: [:key |
+        out at: key put: ((out at: key) asArray
+          asSortedCollection: [:x :y | (self class canonical: x) <= (self class canonical: y)]) asArray]].
     ^ out].
   ^ #none.
 
@@ -382,7 +427,9 @@ EntityCases >> statementStep: op step: aStep tr: tr session: s
   op = 'label-statement' ifTrue: [| found |
     found := (s statementsAbout: (aStep at: 'subject' ifAbsent: [nil]) kind: (aStep at: 'kind' ifAbsent: [nil])
       status: (aStep at: 'status' ifAbsent: [nil])) asArray.
-    labels add: (aStep at: 'label') -> (found first at: 'id').
+    "with last: true the latest one (Task 15)"
+    labels add: (aStep at: 'label') -> (((aStep at: 'last' ifAbsent: [false]) == true
+      ifTrue: [found last] ifFalse: [found first]) at: 'id').
     ^ found size].
   op = 'statements' ifTrue: [
     ^ self deep: (s statementsAbout: (aStep at: 'subject' ifAbsent: [nil]) kind: (aStep at: 'kind' ifAbsent: [nil])
@@ -537,6 +584,8 @@ EntityCases >> value: aSpec
   (aSpec includesKey: 'ref') ifTrue: [^ PBMutableObject name: (self cellOf: (aSpec at: 'ref'))].
   (aSpec includesKey: 'cell') ifTrue: [^ PBMutableObject name: (aSpec at: 'cell')].
   (aSpec includesKey: 'raw') ifTrue: [^ aSpec at: 'raw'].
+  "{name_of: label}: that labelled cell's name, a text (Task 15)."
+  (aSpec includesKey: 'name_of') ifTrue: [^ self cellOf: (aSpec at: 'name_of')].
   (aSpec includesKey: 'float') ifTrue: [^ (aSpec at: 'float') asNumber asFloat].
   ^ PBSemanticJson fromJson: aSpec kind: 'record'.
 
@@ -697,6 +746,9 @@ EntityCases >> step: aStep
     "A stored end's collection: its size (Task 11)."
     (stored isClassObject not and: [stored isKindOf: PBIndexedCollection])
       ifTrue: [^ Dictionary new at: 'collection' put: stored size; yourself].
+    "A stored cell name, written '<label>' (Task 15)."
+    ((aStep at: 'named' ifAbsent: [false]) == true and: [stored isString and: [stored isSymbol not]])
+      ifTrue: [^ self text: stored].
     ^ self form: stored].
   op = 'read' ifTrue: [| reader answer |
     reader := PBEntityReader on: s.
@@ -797,6 +849,25 @@ EntityCases >> step: aStep
     element := ((entity at: 'attributes' ifAbsent: [#()]) asArray , (entity at: 'roles' ifAbsent: [#()]) asArray)
       detect: [:e | (e at: 'name') = (aStep at: 'name')].
     ^ element at: (aStep at: 'key') ifAbsent: [nil]].
+  (op = 'module-record' or: [op = 'field-record']) ifTrue: [| stored record marker |
+    "[the marker the stored catalog record holds (nil: none), its features] (Task 15)"
+    stored := tr getRootObject: PBCatalogItems catalogRoot.
+    op = 'module-record'
+      ifTrue: [record := (stored at: 'modules') at: (aStep at: 'module'). marker := 'value_types_enforced']
+      ifFalse: [
+        record := (((stored at: 'entities') at: (aStep at: 'type')) at: 'attributes') asArray detect: [:a |
+          (a isKindOf: PBCatalogAttribute) and: [(a at: 'name') = (aStep at: 'name')]].
+        marker := 'value_type_enforced'].
+    ^ { (record hasField: marker) ifTrue: [record at: marker] ifFalse: [nil]. PBFormat featuresOf: record }].
+  op = 'entity-retired' ifTrue: [
+    "[the catalog's retired flag of the type, whether listEntities lists it] (Task 15)"
+    ^ { ((s catalog at: 'entities') at: (aStep at: 'type')) at: 'retired' ifAbsent: [false].
+        (s listEntities asArray collect: [:e | e at: 'type_name']) includes: (aStep at: 'type') }].
+  op = 'constraint' ifTrue: [| found |
+    "[its effective level, whether it states a level] (Task 15)"
+    found := ((((s catalog at: 'entities') at: (aStep at: 'type')) at: 'constraints') asArray)
+      detect: [:c | (c at: 'name') = (aStep at: 'name')].
+    ^ { PBComposition effectiveLevel: found. found includesKey: 'level' }].
   op = 'engine-with' ifTrue: [| cell record changes state |
     "An engine write (rc6's tests write a record's undeclared state so): the record in the cell with the changes, its
      fields in their order and the new ones after them (rc6 with_); a {list: labels} value a new list of handles."

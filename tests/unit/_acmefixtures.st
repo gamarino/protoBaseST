@@ -61,6 +61,11 @@ The modules the spaces of the checks set list (plan Task 15):
 
   AcmeRulesFixture     acme_rules (acme_rules.py; depends on acme_sales): a warned rule on acme.sales.Customer and
                        an audited one on acme.catalog.Product
+  AcmeQtyReuseFixture, AcmeQtyLeafFixture, AcmeQtyBaseFixture
+                       acme_qty_reuse, acme_qty_leaf and acme_qty_base (acme_qty.py; phase 5, Task 15): label
+                       restated on acme.inv.Item, a subtype acme.kind.Leaf declaring note, note on acme.kind.Base
+  AcmeVipRuleFixture   acme_vip_rule (acme_vip_rule.py; phase 5, Task 15): the structural not vip on
+                       acme.sales.Customer
   DcBaseFixture, DcWonFixture, DcUnitFixture
                        dc_base, dc_won and dc_unit (acme_defchange.py): dc.Rep's computed pipeline, redefined by
                        dc_won, and dc.Deal's amount, given a unit by dc_unit
@@ -152,6 +157,41 @@ PBExtension subclass: #AcmeQtySub.
 AcmeQtySub class >> typeName ^ 'acme.kind.Sub'.
 AcmeQtySub class >> supertypes ^ #('acme.kind.Base').
 AcmeQtySub class >> descriptors ^ { PBFieldDescriptor named: 'note' type: 'str' }.
+
+"=== acme_qty_reuse, acme_qty_leaf, acme_qty_base (acme_qty.py; phase 5, Task 15) ================================"
+
+PBModule subclass: #AcmeQtyReuseFixture.
+AcmeQtyReuseFixture class >> moduleName ^ 'acme_qty_reuse'.
+AcmeQtyReuseFixture class >> depends ^ #('acme_qty').
+AcmeQtyReuseFixture class >> extensions ^ { AcmeQtyItemReuse }.
+
+"acme_qty.py class ItemReuse(Extension): label restated on acme.inv.Item."
+PBExtension subclass: #AcmeQtyItemReuse.
+AcmeQtyItemReuse class >> extends ^ 'acme.inv.Item'.
+AcmeQtyItemReuse class >> descriptors
+  ^ { PBFieldDescriptor named: 'label' type: 'str' with: { 'meaning' -> 'The name printed on the item''s tag' } }.
+
+PBModule subclass: #AcmeQtyLeafFixture.
+AcmeQtyLeafFixture class >> moduleName ^ 'acme_qty_leaf'.
+AcmeQtyLeafFixture class >> depends ^ #('acme_qty').
+AcmeQtyLeafFixture class >> extensions ^ { AcmeQtyLeaf }.
+
+"acme_qty.py class Leaf(Sub): a new subtype of acme.kind.Sub that declares note."
+PBExtension subclass: #AcmeQtyLeaf.
+AcmeQtyLeaf class >> typeName ^ 'acme.kind.Leaf'.
+AcmeQtyLeaf class >> supertypes ^ #('acme.kind.Sub').
+AcmeQtyLeaf class >> descriptors ^ { PBFieldDescriptor named: 'note' type: 'str' with: { 'meaning' -> 'A note on a leaf' } }.
+
+PBModule subclass: #AcmeQtyBaseFixture.
+AcmeQtyBaseFixture class >> moduleName ^ 'acme_qty_base'.
+AcmeQtyBaseFixture class >> depends ^ #('acme_qty').
+AcmeQtyBaseFixture class >> extensions ^ { AcmeQtyBaseNote }.
+
+"acme_qty.py class BaseNote(Extension): note on the supertype acme.kind.Base."
+PBExtension subclass: #AcmeQtyBaseNote.
+AcmeQtyBaseNote class >> extends ^ 'acme.kind.Base'.
+AcmeQtyBaseNote class >> descriptors
+  ^ { PBFieldDescriptor named: 'note' type: 'str' with: { 'meaning' -> 'A note on any kind' } }.
 
 "=== acme_migrate (acme_migrate.py) =============================================================="
 
@@ -1146,6 +1186,20 @@ PBExtension subclass: #AcmeRelLotSmall.
 AcmeRelLotSmall class >> extends ^ 'acme.rel.Lot'.
 AcmeRelLotSmall class >> descriptors
   ^ { PBInvariant expression: 'small' with: { 'name' -> 'small_only'. 'meaning' -> 'A lot is small' } }.
+
+"=== acme_vip_rule (acme_vip_rule.py; phase 5, Task 15) =========================================================="
+
+PBModule subclass: #AcmeVipRuleFixture.
+AcmeVipRuleFixture class >> moduleName ^ 'acme_vip_rule'.
+AcmeVipRuleFixture class >> depends ^ #('acme_sales').
+AcmeVipRuleFixture class >> extensions ^ { AcmeVipRuleCustomer }.
+
+"acme_vip_rule.py class CustomerVipRule(Extension): the structural invariant not vip (vip is a defined concept a
+ statement states) on acme.sales.Customer."
+PBExtension subclass: #AcmeVipRuleCustomer.
+AcmeVipRuleCustomer class >> extends ^ 'acme.sales.Customer'.
+AcmeVipRuleCustomer class >> descriptors
+  ^ { PBInvariant expression: 'not vip' with: { 'name' -> 'installed_no_vip'. 'meaning' -> 'No customer is a VIP' } }.
 
 "=== acme_rel_restate, acme_rel_bounded (acme_rel_rules.py); acme_typed, acme_typed_weight (acme_typed.py);
  acme_credit_cap (acme_credit_cap.py); acme_informative (acme_constraints.py) (phase 5, Task 11) ==="

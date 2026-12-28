@@ -492,8 +492,9 @@ PBMigrations class >> _asAtoms: aMigration end: aCollection record: aRecord read
         names := OrderedCollection new.
         values := OrderedCollection new.
         entity isNil ifFalse: [names add: holder. values add: entity].
-        parts do: [:part |
-          | tree i |
+        parts do: [:each2 |
+          | part tree i |
+          part := each2 asArray.
           tree := part last.
           i := names indexOf: part first.
           i = 0 ifTrue: [names add: part first. values add: nil. i := names size].
