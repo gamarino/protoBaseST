@@ -2476,7 +2476,7 @@ in `__semanticNotes` with the base entry's token, or the root `__semanticNotes` 
 `_notes_unit`). Every read of a session over a transaction that is no longer active is `PBUserError` (the
 transaction's text). The transaction's own pending statements, installs and notes are read by these calls from the
 tasks that write them (7 and 13). What `describe:`, `query:`, `listEntities:`, `notes:` (through `PBEntityReader`)
-and `catalog` answer over a transaction that staged writes, before its commit, is rc6's answer: 69 such calls of the
+and `catalog` answer over a transaction that staged writes, before its commit, is rc6's answer: 73 such calls of the
 rc6 corpus are compared whole in the standalone, group and cluster modes (phase 5, Task 17; decision P5-44), and a
 second transaction open at the same time reads none of those writes.
 

@@ -26,10 +26,10 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-DESCRIBES=1819
-COMPARED=1801
+DESCRIBES=1823
+COMPARED=1803
 HELD_OUT_Q4=0
-PENDING_WRITES=18
+PENDING_WRITES=20
 HELD_OUT_KINDS="q4"
 SESSION_KEYS="notes,conflicts,migrations,key_level,reports,write_reports,not_computed"
 # shellcheck source=env_rc6.sh

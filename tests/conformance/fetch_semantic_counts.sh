@@ -16,10 +16,11 @@
 # the difference; to replace the pins, move counts.json aside by hand and update the pins below. Nothing vendored is
 # removed.
 #
-# Pinned: 2561 calls, 89 refusals, 69 pending_writes (0 held out; 48 after writes), 0 held out (q4; 62 until gate
+# Pinned: 2576 calls, 89 refusals, 73 pending_writes (0 held out; 55 after writes), 0 held out (q4; 62 until gate
 # answer Q4, decision P3-30, gave library_model and erp_priced Smalltalk test fixtures). Until Task 17 the corpus held
-# no call over uncommitted writes (2279 calls, 82 refusals, 0 pending_writes); its pending group added 282 calls in 10
-# spaces, and the notes kind 3 calls of rc6's tutorial chapters 12 and 13a.
+# no call over uncommitted writes (2279 calls, 82 refusals, 0 pending_writes); its pending group added 294 calls in 10
+# spaces (279 before Task 17's fix round 1 added the promotion's query probes and an abstract tighten), and the
+# notes kind 3 calls of rc6's tutorial chapters 12 and 13a.
 # Exit 77 without the rc6 venv. Not a test: the runner never runs it (TOOLING in tests/run_tests.sh).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,7 +28,7 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"
 fail() { echo "fetch_semantic_counts: $*" >&2; exit 1; }
-PINNED="2561 89 69 0"
+PINNED="2576 89 73 0"
 
 DEST="$HERE/vectors-semantic-answers"
 TMP="$(mktemp -d)"

@@ -81,9 +81,9 @@ design (spec section 2) or a cut made while building, with its reason.
   phase 6's. Of the corpus's
   229 queries, every one is replayed and compared whole
   (`rc6_semantic_replay.sh --kind query`). The full corpus replay (Task 16, P3-26) compares every recorded call of
-  every kind over the 73 spaces: 2561 of 2561 replayed and equal (gate answer Q4, Task 17, P3-30: the 62
+  every kind over the 73 spaces: 2576 of 2576 replayed and equal (gate answer Q4, Task 17, P3-30: the 62
   records over the databases that list `library_model` or `erp_priced` are replayed through Smalltalk test
-  fixtures; phase 5, Task 17, P5-44: the 117 calls of the pending group, 69 of them over uncommitted writes, are
+  fixtures; phase 5, Task 17, P5-44: the 132 calls of the pending group, 73 of them over uncommitted writes, are
   replayed over protoBaseST transactions), and both held-out lists are empty ([gate Q4](#held-out-for-gate-q4), [calls over uncommitted writes](#calls-over-uncommitted-writes-held-out)).
 - No writes to `RepeatedKeysDictionary`.
 - No IANA time zones: no wall-clock conversion; a fixed pinned list of zone keys.
@@ -408,8 +408,8 @@ the writes the transaction has staged and not committed; the rc6 corpus records 
 true when its answer differs from the answer at the version its `ref` names
 (`tests/interop/py_rc6_semantic_record.py`). Every such call is a probe of the corpus's pending group (the cases of
 `tests/fixtures/pending_cases.json`), and `tests/interop/rc6_semantic_replay.sh` replays each over a protoBaseST
-transaction that staged the same writes (`tests/interop/rc6_pending_replay.sh` in the standalone, group and cluster
-modes): 69 calls of `describe`, `query`, `list_entities`, `notes` and `catalog`, compared whole. The harness reads
+transaction that staged the same writes, in the standalone mode (`tests/interop/rc6_pending_replay.sh` in the group
+and cluster modes): 73 calls of `describe`, `query`, `list_entities`, `notes` and `catalog`, compared whole. The harness reads
 the list below, as it reads the Q4 list: it fails when its total differs from `pending_writes_held_out` in
 `tests/conformance/vectors-semantic-answers/counts.json` (the calls over uncommitted writes that no probe names), or
 when the records it holds out differ from the rows (plan phase 3, Task 16; decision P3-26).

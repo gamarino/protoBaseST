@@ -1,5 +1,5 @@
 {
- "after_writes": 48,
+ "after_writes": 55,
  "calls": {
   "kit/erp/space": {
    "catalog": 10,
@@ -81,15 +81,16 @@
   "pending/task17_scenario/mem-6": {
    "catalog": 2,
    "describe": 19,
-   "list_entities": 1,
+   "list_entities": 3,
+   "query": 5,
    "version": 1
   },
   "pending/task17_scenario/mem-7": {
-   "catalog": 2,
-   "describe": 28,
-   "list_entities": 2,
+   "catalog": 3,
+   "describe": 32,
+   "list_entities": 4,
    "notes": 1,
-   "query": 6,
+   "query": 7,
    "version": 1
   },
   "pending/task17_scenario/mem-8": {
@@ -454,22 +455,22 @@
  },
  "held_out_q4": 0,
  "kinds": {
-  "catalog": 205,
-  "describe": 1819,
+  "catalog": 206,
+  "describe": 1823,
   "describe_qualified": 7,
   "lineage": 1,
-  "list_entities": 112,
+  "list_entities": 116,
   "notes": 18,
-  "query": 258,
+  "query": 264,
   "verified_queries": 19,
   "version": 122
  },
- "pending_writes": 69,
+ "pending_writes": 73,
  "pending_writes_held_out": 0,
  "refusals": 89,
  "step6": {
   "describe": 5,
   "queries": 3
  },
- "total": 2561
+ "total": 2576
 }
