@@ -22,6 +22,7 @@ from decimal import Decimal
 from proto_db import FileStorage, ObjectSpace
 from proto_db.errors import ProtoConstraintError, ProtoDBError
 from proto_db.semantic import semantic
+from proto_db.semantic.diagnostics import diagnose
 from proto_db.storage.memory import MemoryStorage
 
 from py_rc6_entity_writes import _load_rc6_module
@@ -272,9 +273,10 @@ def raw_access_to_a_cell_the_session_touched_is_allowed(_):
 
 
 def member_iteration_never_sees_a_failing_operation(_):
-    """test_semantic_intents.py::test_member_iteration_waits_for_an_operation_in_progress: another thread's iteration
-    of the members never sees the writes of an operation that then fails, and the operation leaves nothing. rc6's
-    iteration waits for the operation (its lock); protoBaseST refuses it (P5-32): what both assert is compared."""
+    """test_semantic_intents.py::test_member_iteration_waits_for_an_operation_in_progress: an iteration of the members
+    begun before another thread's operation reads the rest of them entirely after it (the dates it saw: never the
+    write of the operation, which then fails), and the operation leaves nothing. rc6's member reads wait for the
+    operation (its lock); protoBaseST's are refused while it runs and read again after it (P5-32)."""
     from proto_db.semantic import entities as entities_module
     space = _space()
     db = _db(space)
@@ -313,8 +315,7 @@ def member_iteration_never_sees_a_failing_operation(_):
     thread_a.join(60)
     thread_b.join(60)
     entities_module.Operations._propagate = original
-    out = {"never_sees_the_failed_write": all(d == "2026-06-01" for d in seen),
-           "after": [str(v.date) for v in s.get(customer).orders]}
+    out = {"seen": seen, "after": [str(v.date) for v in s.get(customer).orders]}
     tr.abort()
     space.close()
     return out
@@ -415,6 +416,23 @@ def _load(db):
         s.create("acme.sales.RushOrder", number=5, date=date(2026, 6, 9), company=company, customer=bob, priority=1)
         return {"company": company, "bob": bob, "widget": widget}
     return db.run(build)
+
+
+def diagnose_records_no_reads_in_a_transaction(_):
+    """test_semantic_diagnostics.py::test_diagnose_records_no_reads_in_a_transaction (Task 11 fix round 1): a diagnosis
+    over a transaction's session runs its probe (the finding mixed_units) and records no precondition."""
+    space = _space(None, "acme_rush")
+    db = _db(space, "acme_rush")
+    cells = _load(db)
+    tr = db.new_transaction()
+    before = len(tr._read_log._preconditions)
+    found = diagnose(semantic(tr), {"from": ["via", ["cell", cells["widget"].name], "order_lines"],
+                                    "aggregate": ["sum", ["attr", "amount"]],
+                                    "group_by": [["attr", "order", "company"]]})
+    out = {"codes": [d["code"] for d in found], "before": before, "after": len(tr._read_log._preconditions)}
+    tr.abort()
+    space.close()
+    return out
 
 
 THREADS, ORDERS = 4, 24

@@ -1,4 +1,4 @@
-"EXPECT: ok 13"
+"EXPECT: ok 14"
 "The rows of Task 11's deferred-rows round whose observation is no step of the entity-write case language, each
  crossed with rc6 as a probe (phase 5, Task 11; the coordinator's ruling: no row stays deferred 11). A probe runs the
  body of one rc6 test over rc6's own modules (tests/interop/py_rc6_task11_probes.py, through
@@ -36,10 +36,30 @@ ProbeRegistryWatch >> registry
     held swap: [:old | old , { claimed }]].
   ^ super registry.
 
+"A transaction that records the claim held on it at each cell read (getMutable:, which every session read of a
+ cell makes): whether the claim holds an undo log (an operation's claim, its slot 3) and, if so, the cells in it."
+PBTransaction subclass: #ProbeClaimWatch instanceVariableNames: 'seenClaims'.
+ProbeClaimWatch >> watch
+  seenClaims := Atom on: #().
+ProbeClaimWatch >> seenClaims
+  ^ seenClaims value.
+ProbeClaimWatch class >> namesIn: aNameMap
+  | out |
+  out := OrderedCollection new.
+  aNameMap keysAndValuesDo: [:name :undo | out add: name].
+  ^ out asArray.
+ProbeClaimWatch >> getMutable: aName
+  | claim |
+  seenClaims isNil ifFalse: [
+    claim := self _bookkeepingClaim.
+    seenClaims swap: [:old | old , { ((claim isKindOf: Array) and: [(claim at: 1) == #operation])
+      ifTrue: [{ #undo. self class namesIn: (claim at: 3) }] ifFalse: [{ #none }] }]].
+  ^ super getMutable: aName.
+
 | c scratch tree rc6 compare refusal fresh world order line hex count extent sp db tr s company customer product
   first other record version answer snap outcome writer calls made bob orders spare names inside failed seen after
   creators starts futures errors counted consistent previous price workdir path threads created everything members
-  t reopened watch get |
+  t reopened watch get members inside release during found |
 c := Check new.
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -191,21 +211,26 @@ outcome := compare value: 'constraint_error_is_not_retried_by_run' value: answer
 c that: 'rc6 test_constraint_error_is_not_retried_by_run: the conflict is retried, the invariant''s refusal never'
   is: outcome first equals: outcome last.
 
-"=== test_semantic_constraints.py::test_a_session_read_allocates_no_undo_log: the undo log is a slot of an
- operation's claim; a session read's claim ({ #reads. tokens }) has none ==="
+"=== test_semantic_constraints.py::test_a_session_read_allocates_no_undo_log: the claim held at every cell read of
+ the session's reads (a get, a navigation, a query) is observed; an undo log is the slot of an operation's claim.
+ A read holds none; a write's operation holds one, which records the cell it wrote (Task 11 fix round 1: before,
+ the claim of an empty read block was observed) ==="
 sp := fresh value: 'undo' value: #('acme_sales').
 db run: [:tx | world value: tx semanticSession value: '100'].
-tr := db newTransaction.
-s := tr semanticSession.
-made := OrderedCollection new.
-s _reading: [| claim | claim := tr _bookkeepingClaim. made add: ((claim at: 1) == #operation)].
+watch := ProbeClaimWatch _on: db.
+s := watch semanticSession.
+watch watch.
 (get value: s value: customer) committed.
+(get value: s value: company) customers asArray.
 s query: (Dictionary new at: 'from' put: { 'via'. { 'cell'. company entity name }. 'customers' }; yourself).
-answer := Dictionary new at: 'reads_make_an_undo_log' put: (made includes: true); yourself.
-tr _semanticOperation: [| claim | claim := tr _bookkeepingClaim.
+made := watch seenClaims.
+answer := Dictionary new
+  at: 'reads_make_an_undo_log' put: (made isEmpty or: [made anySatisfy: [:each | each first == #undo]]);
+  yourself.
+watch _semanticOperation: [
   s update: customer with: { 'credit_limit' -> (Decimal fromString: '200') }.
-  answer at: 'a_write_makes_one' put: ((claim at: 1) == #operation and: [(claim at: 3) isKindOf: _PBNameMap])].
-tr abort.
+  answer at: 'a_write_makes_one' put: ((ProbeClaimWatch namesIn: (watch _bookkeepingClaim at: 3)) includes: customer entity name)].
+watch abort.
 sp close.
 outcome := compare value: 'a_session_read_allocates_no_undo_log' value: answer.
 c that: 'rc6 test_a_session_read_allocates_no_undo_log: a read''s claim holds no undo log, an operation''s does'
@@ -255,34 +280,44 @@ outcome := compare value: 'raw_access_to_a_cell_the_session_touched_is_allowed' 
 c that: 'rc6 test_raw_access_to_a_cell_the_session_touched_is_allowed: every raw access to the cells the session touched answers as rc6''s'
   is: outcome first equals: outcome last.
 
-"=== test_semantic_intents.py::test_member_iteration_waits_for_an_operation_in_progress: rc6 makes the other
- thread's iteration wait for the operation; protoBaseST refuses it (P5-32). Both: it never sees the writes of the
- operation, which then fails and leaves nothing ==="
+"=== test_semantic_intents.py::test_member_iteration_waits_for_an_operation_in_progress: an iteration of the
+ members begun before another thread's operation (its first member read) goes on while the operation holds the
+ transaction after its writes, then fails. rc6's member reads wait for the operation; protoBaseST's are refused
+ while it runs (P5-32), and the iteration reads them again after it. Both: the dates it saw are the committed ones,
+ never the operation's write, and the operation leaves nothing (Task 11 fix round 1: the iteration crosses the
+ operation; before, a fresh read on another thread was compared, which the refusal alone satisfied) ==="
 sp := fresh value: 'members' value: #('acme_sales').
 db run: [:tx | world value: tx semanticSession value: '1000'].
 orders := db run: [:tx | (1 to: 3) collect: [:n | order value: tx semanticSession value: n value: (CalendarDate year: 2026 month: 6 day: 1)]].
 tr := db newTransaction.
 s := tr semanticSession.
-first := (get value: s value: customer) orders asArray first.
-seen := nil.
-failed := [tr _semanticOperation: [
+members := (get value: s value: customer) orders.
+first := members first.
+inside := Future new.
+release := Future new.
+failed := ProbeCompetitor new asActor answer: [
+  tr _semanticOperation: [
     s update: (orders detect: [:o | o entity ~= first entity]) with: { 'date' -> (CalendarDate year: 2030 month: 1 day: 1) }.
-    seen := (ProbeCompetitor new asActor answer: [((get value: s value: customer) orders asArray collect: [:v | v date printString]) asArray])
-      waitWithin: 60000.
-    Error signal: 'the operation fails after its writes']] on: Error do: [:e | e return: e messageText].
+    inside resolve: true.
+    release waitWithin: 60000.
+    Error signal: 'the operation fails after its writes']].
+inside waitWithin: 60000.
+seen := OrderedCollection new.
+during := refusal value: [members do: [:v | v entity = first entity ifFalse: [seen add: v date printString]]].
+release resolve: true.
+failed := failed waitWithin: 60000.
+"The iteration goes on after the operation: the member reads it was refused are made again."
+during notNil ifTrue: [members do: [:v | v entity = first entity ifFalse: [seen add: v date printString]]].
 after := ((get value: s value: customer) orders asArray collect: [:v | v date printString]) asArray.
-answer := Dictionary new
-  at: 'never_sees_the_failed_write' put: ((seen isKindOf: Array) and: [(seen size = 2 and: [seen first = 'PBUserError'])
-    or: [seen allSatisfy: [:d | d = '2026-06-01']]]);
-  at: 'after' put: after; yourself.
+answer := Dictionary new at: 'seen' put: seen asArray; at: 'after' put: after; yourself.
 tr abort.
 sp close.
 outcome := compare value: 'member_iteration_never_sees_a_failing_operation' value: answer.
 c that: 'rc6 test_member_iteration_waits_for_an_operation_in_progress (refused, P5-32): the iteration never sees the failing operation''s writes, which leave nothing'
   is: outcome first equals: outcome last.
-c that: 'and protoBaseST refuses the other thread''s member read while the operation runs, rather than waiting for it (P5-32)'
-  is: { failed. seen first. (seen last includesSubstring: 'P5-32') }
-  equals: { 'the operation fails after its writes'. 'PBUserError'. true }.
+c that: 'and protoBaseST refuses the iteration''s member read while the other thread''s operation runs, rather than waiting for it (P5-32)'
+  is: { failed last. during isNil ifTrue: [nil] ifFalse: [during first]. during notNil and: [during last includesSubstring: 'P5-32'] }
+  equals: { 'the operation fails after its writes'. 'ProtoUserError'. true }.
 
 "=== test_semantic_intents.py::test_the_first_registry_build_of_a_transaction_holds_no_transaction_lock: protoBaseST
  has no transaction lock; its counterpart is a claim of this thread on the transaction (an operation's or a read's) ==="
@@ -297,6 +332,42 @@ answer := Dictionary new at: 'built' put: watch held value notEmpty;
 sp close.
 outcome := compare value: 'first_registry_build_holds_no_transaction_lock' value: answer.
 c that: 'rc6 test_the_first_registry_build_of_a_transaction_holds_no_transaction_lock: the registry is built before the first operation claims the transaction'
+  is: outcome first equals: outcome last.
+
+"=== test_semantic_diagnostics.py::test_diagnose_records_no_reads_in_a_transaction (Task 11 fix round 1; rc6
+ test_agent_operations.py _load's data, with the rush order): a diagnosis over a transaction's session runs its probe
+ over a snapshot of the version the transaction read (rc6 _unrecorded), so it records no precondition ==="
+sp := fresh value: 'diagnose' value: #('acme_sales' 'acme_rush').
+product := db run: [:tx | | ss bob ann widget gadget |
+  ss := tx semanticSession.
+  company := ss create: 'acme.core.Company' with: { 'name' -> 'ACME' }.
+  bob := ss create: 'acme.sales.Customer' with: { 'name' -> 'Bob'. 'credit_limit' -> (Decimal fromString: '1000'). 'company' -> company }.
+  ann := ss create: 'acme.sales.Customer' with: { 'name' -> 'Ann'. 'credit_limit' -> (Decimal fromString: '100'). 'company' -> company }.
+  widget := ss create: 'acme.catalog.Product' with: { 'name' -> 'widget'. 'list_price' -> (Decimal fromString: '10'). 'company' -> company }.
+  gadget := ss create: 'acme.catalog.Product' with: { 'name' -> 'gadget'. 'list_price' -> (Decimal fromString: '25'). 'company' -> company }.
+  { { 1. bob. CalendarDate year: 2026 month: 6 day: 3. { { widget. '2'. '10' }. { gadget. '1'. '25' } } }.
+    { 2. ann. CalendarDate year: 2026 month: 6 day: 20. { { widget. '5'. '9' } } }.
+    { 3. bob. CalendarDate year: 2026 month: 7 day: 1. { { widget. '7'. '10' } } }.
+    { 4. ann. CalendarDate year: 2026 month: 5 day: 31. { { gadget. '1'. '25' } } } } do: [:plan | | o |
+      o := ss create: 'acme.sales.Order' with: { 'number' -> (plan at: 1). 'date' -> (plan at: 3). 'company' -> company.
+        'customer' -> (plan at: 2) }.
+      (plan at: 4) do: [:l | ss relate: 'acme.sales.OrderLine' with: { 'order' -> o. 'product' -> (l at: 1).
+        'quantity' -> (Decimal fromString: (l at: 2)). 'price' -> (Decimal fromString: (l at: 3)) }]].
+  ss create: 'acme.sales.RushOrder' with: { 'number' -> 5. 'date' -> (CalendarDate year: 2026 month: 6 day: 9).
+    'company' -> company. 'customer' -> bob. 'priority' -> 1 }.
+  widget].
+tr := db newTransaction.
+answer := Dictionary new at: 'before' put: tr _readLog preconditions size; yourself.
+found := tr semanticSession diagnose: (Dictionary new
+  at: 'from' put: { 'via'. { 'cell'. product entity name }. 'order_lines' };
+  at: 'aggregate' put: #('sum' #('attr' 'amount'));
+  at: 'group_by' put: #(#('attr' 'order' 'company')); yourself).
+answer at: 'codes' put: (found collect: [:d | d at: 'code']) asArray;
+  at: 'after' put: tr _readLog preconditions size.
+tr abort.
+sp close.
+outcome := compare value: 'diagnose_records_no_reads_in_a_transaction' value: answer.
+c that: 'rc6 test_diagnose_records_no_reads_in_a_transaction: the probe runs (mixed_units) and no read is recorded'
   is: outcome first equals: outcome last.
 
 "=== test_semantic_extent_concurrency.py::test_every_committed_count_is_the_count_of_its_own_version_under_any_schedule

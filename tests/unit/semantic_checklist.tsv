@@ -150,7 +150,7 @@ test_semantic_diagnostics.py::test_a_clean_checked_query_answers_as_before	porte
 test_semantic_diagnostics.py::test_check_query_answers_ok_or_the_diagnostics	deferred	phase-6	missing: its 1 raw-mode call (the agent beyond the step-6 subset); its 2 catalog-mode agent calls are compared in agent_replay.st
 test_semantic_diagnostics.py::test_a_personal_attribute_is_no_oracle_for_the_diagnostics	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_check_query_refuses_what_query_refuses	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
-test_semantic_diagnostics.py::test_diagnose_records_no_reads_in_a_transaction	deferred	12	the diagnostics of a query over a transaction (its read log left unchanged by diagnose): Task 12 ports test_semantic_diagnostics.py's write rows (plan, Task 12 Step 1)
+test_semantic_diagnostics.py::test_diagnose_records_no_reads_in_a_transaction	ported	tests/unit/semantic_rows_probed.st	rc6 test_diagnose_records_no_reads_in_a_transaction: the probe runs (mixed_units) and no read is recorded
 test_semantic_diagnostics.py::test_the_session_query_refuses_an_undeclared_step	ported	tests/unit/semantic_query_diagnostics.st	every diagnostics query and diagnose call answers as rc6's, refusals, diagnostics and caveats included (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_the_agent_query_refuses_an_undeclared_step	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_check_query_refuses_an_undeclared_step	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)

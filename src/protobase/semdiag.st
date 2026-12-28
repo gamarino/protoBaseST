@@ -641,6 +641,24 @@ PBSemanticDiagnosis >> _setSession: aSession tree: aTree
 PBSemanticDiagnosis >> base
   ^ state at: #base.
 
+"rc6 _Diagnosis.probe_session (diagnostics.py:122): the session the probing queries run on, opened on first need.
+ For diagnose it is a session over a read-only snapshot of the version the session reads (rc6 _unrecorded), the
+ session itself when it is a snapshot's, so a diagnosis over a transaction records no read; unitFindings: probes in
+ place (probeInPlace), its reads entering the read set as the query's do (Task 11 fix round 1)."
+PBSemanticDiagnosis >> probeSession
+  | tr probe |
+  (state includesKey: #probe) ifTrue: [^ state at: #probe].
+  tr := session transaction.
+  probe := tr isNil
+    ifTrue: [session]
+    ifFalse: [(tr database snapshotAt: tr snapshotRef) semanticSession].
+  state at: #probe put: probe.
+  ^ probe.
+
+"Run the probing queries through the session itself (rc6 probe_in_place=True)."
+PBSemanticDiagnosis >> probeInPlace
+  state at: #probe put: session.
+
 PBSemanticDiagnosis >> found
   ^ (state at: #found) asArray.
 
@@ -903,7 +921,7 @@ PBSemanticDiagnosis >> _distinctPerGroup: aGroupBy term: aTerm
   probe := PBItemMap new.
   #('from' 'of_type' 'where') do: [:key | (tree includesKey: key) ifTrue: [probe at: key put: (tree at: key)]].
   probe at: 'aggregate' put: #('count'); at: 'group_by' put: aGroupBy , { aTerm }.
-  rows := [(session query: probe) at: 'rows'] on: PBDBError do: [:e | e return: nil].
+  rows := [(self probeSession query: probe) at: 'rows'] on: PBDBError do: [:e | e return: nil].
   rows isNil ifTrue: [^ nil].
   values := Dictionary new.
   rows do: [:row |
@@ -1023,6 +1041,7 @@ PBSemanticDiagnosis class >> unitFindings: aTree session: aSession
   aggregate := PBSchema _plainNode: (aTree at: 'aggregate' ifAbsent: [nil]).
   (aggregate isNil or: [aggregate isEmpty or: [(self unitAggregates includes: aggregate first) not]]) ifTrue: [^ #()].
   diagnosis := self session: aSession tree: aTree.
+  diagnosis probeInPlace.
   diagnosis base isNil ifTrue: [^ #()].
   owners := diagnosis walkTree.
   diagnosis _clearFound.

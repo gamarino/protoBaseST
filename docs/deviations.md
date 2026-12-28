@@ -279,7 +279,24 @@ explicit.
   rows that wait are refusals here (P5-32, tests/unit/semantic_rows_probed.st): another thread's member iteration
   during an operation is refused where rc6's waits for the operation (both never see the writes of an operation
   that then fails); and an operation's undo log is an empty map of its claim from its start, where rc6 makes it at
-  the operation's first write (a session read makes none on either side).
+  the operation's first write (a session read makes none on either side). Two rows are crossed in part
+  (tests/unit/semantic_rows_probed.st). *The retry bound of the extent schedule:* rc6's
+  `test_every_committed_count_is_the_count_of_its_own_version_under_any_schedule` runs its 8 creators and 8 counters
+  through `run` with its default 10 retries; the probe's protoBaseST half gives them 1000. Measured over six
+  schedules on each side (Task 11 fix round 1, retries 1000, attempts counted per actor): rc6 needs at most 6
+  attempts, its bodies taking about 10 ms; protoBaseST needs up to 12, its bodies taking about 50 ms. Every conflict
+  is a real one, with another commit winning that round: each schedule publishes all its 16 commits (19 versions on
+  both sides), so there is no livelock. The difference is in duration. protoBaseST's attempts run in parallel and
+  last longer than the first retries' backoff (0.5 to 4 ms, the same `(1, 200)` ms schedule as rc6), so retried
+  attempts start again almost together and overlap the next winning commit. rc6's threads take turns under the
+  interpreter lock. Ten retries are a budget sized for rc6's timing. The property the row checks is the count each
+  commit stored, and the retry budget does not change it. *The written bytes:* `test_the_session_writes_the_plain_workloads_bytes`
+  is ported in its session half (a raw write of a cell an operation wrote is allowed, and no `__intentLog` is
+  written). Its other half compares the SHA-256 of the bytes rc6's own writer stores for its plain workloads with a
+  literal that commit b99285b recorded. That literal is an oracle of rc6's own encoder over its own allocation of
+  pages and offsets. protoBaseST writes the same format through another writer, whose byte layout no rule fixes,
+  so it has no counterpart. The format's compatibility is checked by rc6 reading the spaces protoBaseST writes
+  (tests/interop/st_intent_writes_to_py.sh, st_semantic_to_py.sh).
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its
