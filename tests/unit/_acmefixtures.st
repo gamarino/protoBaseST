@@ -81,7 +81,19 @@ The modules the spaces of the agent set list (plan Task 18):
   AcmeCaveatsFixture   acme_caveats (semantic_modules/acme_caveats.py; depends on acme_sales):
                        acme.sales.OrderLine.amount redefined with a caveat
   AcmeRelFixture       acme_rel (semantic_modules/acme_rel_rules.py): acme.rel.Item, acme.rel.Place and the
-                       relationship acme.rel.Stock with the structural invariant positive_qty (agent_fail_closed.st)"
+                       relationship acme.rel.Stock with the structural invariant positive_qty (agent_fail_closed.st)
+
+The modules the cases of group task11_rows list (phase 5, Task 11; tests/unit/semantic_checks_crossed.st):
+
+  AcmeRelRestateFixture, AcmeRelBoundedFixture
+                       acme_rel_restate and acme_rel_bounded (acme_rel_rules.py): positive_qty restated over
+                       acme.rel.Stock, and acme.rel.Crate with the relationship Packed and its bounded inverse end
+  AcmeTypedFixture, AcmeTypedWeightFixture
+                       acme_typed and acme_typed_weight (acme_typed.py): value types enforced on Order.number,
+                       Customer.note, Product.weight (decimal) and Product.ratio (float)
+  AcmeCreditCapFixture acme_credit_cap (acme_credit_cap.py): the enforced invariant credit_limit <= 500
+  AcmeInformativeFixture
+                       acme_informative (acme_constraints.py): the invariant credit_margin, not enforced"
 
 Import from: 'protobase'.
 

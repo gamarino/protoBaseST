@@ -302,7 +302,10 @@ c that: 'rc6 test_the_first_registry_build_of_a_transaction_holds_no_transaction
 "=== test_semantic_extent_concurrency.py::test_every_committed_count_is_the_count_of_its_own_version_under_any_schedule
  (2 and 8 creators): writers create orders while counters store the extent's count as the widget's price, every one
  through run:, on actors started together; in every version a counter's commit produced, the stored count is the
- number of orders of that version ==="
+ number of orders of that version. The attempts
+ are bounded at 1000, not run:'s 10: the 16 actors run in parallel (no interpreter lock serialises them, as rc6's
+ threads are), so ten conflicts on the one widget cell in a row happen; the property compared is the count each
+ commit stored, which no retry budget changes ==="
 answer := Dictionary new.
 #(2 8) do: [:n | | widget record_count start |
   sp := fresh value: 'schedule-' , n printString value: #('acme_sales' 'acme_rush').
@@ -319,8 +322,10 @@ answer := Dictionary new.
     ss update: widget with: { 'list_price' -> (Decimal fromString: k printString) }. k].
   start := Future new.
   futures := ((1 to: n) collect: [:i | ProbeCompetitor new asActor answer: [start waitWithin: 60000.
-      db run: [:tx | tx semanticSession create: 'acme.sales.Order' with: { 'number' -> (100 + i). 'company' -> company. 'customer' -> customer }]. nil]]) ,
-    ((1 to: n) collect: [:i | ProbeCompetitor new asActor answer: [start waitWithin: 60000. db run: record_count. nil]]).
+      db run: [:tx | tx semanticSession create: 'acme.sales.Order' with: { 'number' -> (100 + i). 'company' -> company. 'customer' -> customer }]
+        retries: 1000 backoff: #(1 200). nil]]) ,
+    ((1 to: n) collect: [:i | ProbeCompetitor new asActor answer: [start waitWithin: 60000.
+      db run: record_count retries: 1000 backoff: #(1 200). nil]]).
   start resolve: true.
   errors := (futures collect: [:f | f waitWithin: 240000]) reject: [:each | each isNil].
   counted := 0. consistent := true. previous := nil.

@@ -43,7 +43,12 @@ towards 0.7.0. Entries are per task, newest first.
   `tests/unit/intents_run.st` and `tests/unit/semantic_commit_checks.st` run against rc6 step by step over its own
   modules (the kit's `acme_sales`, `acme_rush`, `acme_express`, `acme_uml`, `acme_rel_rules`, the tutorial's
   `erp_model`), and `tests/interop/st_intent_writes_to_py.sh` crosses the task scenario
-  `task11_intents_and_invariants`.
+  `task11_intents_and_invariants`. Every row the four checklists held at Task 11 is ported: the cases of group
+  `task11_rows` (`tests/unit/semantic_checks_crossed.st`; a case may start from a database an earlier writer left,
+  which rc6 writes, `py_rc6_entity_writes.py seed`) and rc6 probes (`tests/unit/semantic_rows_probed.st`,
+  `tests/interop/py_rc6_task11_probes.py`); the two `test_semantic_diagnostics.py` rows move to Task 12. A write
+  resolves the transaction's registry before its operation claims the transaction, as rc6's `_atomic` does.
+  `PBMigrations >> _refuseUnported:` is removed: no install audit part is refused under its feature any more.
 
 - **Relationship writes pass the write gate** (phase 5, Task 10; decision P5-33). `relate:with:`, `unrelate:with:`
   and `supersede:at:with:` of a transaction's session no longer answer the gate's `PBNotSupportedError` naming Task

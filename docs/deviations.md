@@ -275,7 +275,11 @@ explicit.
   `aContext with: changes on: aRecord`), *a catalog change inside an operation* (rc6 runs `set_catalog_object`
   inside a semantic operation without undoing it with the operation; protoBaseST refuses it there, as both refuse
   `install_module`), and *the root* (rc6 refuses an install audit that evaluates an invariant with the space root
-  held at the audit; protoBaseST refuses the install at its call, its compilation being user code too).
+  held at the audit; protoBaseST refuses the install at its call, its compilation being user code too). Two rc6
+  rows that wait are refusals here (P5-32, tests/unit/semantic_rows_probed.st): another thread's member iteration
+  during an operation is refused where rc6's waits for the operation (both never see the writes of an operation
+  that then fails); and an operation's undo log is an empty map of its claim from its start, where rc6 makes it at
+  the operation's first write (a session read makes none on either side).
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its
