@@ -181,7 +181,7 @@ test_semantic_diagnostics.py::test_a_query_without_a_unit_aggregate_runs_no_prob
 test_semantic_diagnostics.py::test_the_agent_plain_query_carries_them_as_check_query_gives_them	ported	tests/unit/agent_replay.st	every agent call answers as rc6's (compare_semantic.py --strict)
 test_semantic_diagnostics.py::test_the_baseline_and_raw_answers_are_unchanged	deferred	phase-6	the agent experiment's baseline and raw arms are phase 6
 test_semantic_diagnostics.py::test_the_unit_findings_judge_the_transaction_s_own_writes_as_its_rows_do	deferred	16	the unit findings over the transaction's own pending writes read pending writes
-test_semantic_diagnostics.py::test_a_pending_fix_to_one_currency_carries_no_unit_error	deferred	12	the diagnostics of a query over a transaction's pending writes (no unit error once fixed): Task 12 ports test_semantic_diagnostics.py's write rows (plan, Task 12 Step 1)
+test_semantic_diagnostics.py::test_a_pending_fix_to_one_currency_carries_no_unit_error	deferred	16	its writes are updates of erp.Payment, which the gate refuses under the feature {#abstract} (rc6 _check_instantiable), Task 16's
 test_semantic_diagnostics.py::test_checked_mode_and_the_baseline_probe_the_units_once	deferred	phase-6	the experiment's checked mode and baseline arm probing units are phase 6
 test_semantic_unknown.py::test_absent_still_reads_none_without_the_opt_in	ported	tests/unit/model_view.st	rc6 test_absent_still_reads_none_without_the_opt_in
 test_semantic_unknown.py::test_unknown_and_no_value_read_as_themselves	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)

@@ -924,15 +924,16 @@ PBTransaction >> _stage: aNext over: aState
  session read of this thread keeps its claim. While it holds, every call of another thread is refused (decision
  P5-32). Outside an operation of this thread only."
 PBTransaction >> _underStagingClaim: aBlock
-  | token previous |
+  | token previous answer |
   token := { self. #staging }.
   bookkeeping swap: [:st | previous := (self _checkWrite: st) claim. st withClaim: { #staging. token. previous }].
-  ^ [aBlock value] ensure: [
+  [answer := aBlock value] ensure: [
     bookkeeping swap: [:st | | claim |
       claim := st claim.
       ((claim isKindOf: Array) and: [(claim at: 1) == #staging and: [(claim at: 2) == token]])
         ifTrue: [st withClaim: previous]
         ifFalse: [st]]].
+  ^ answer.
 
 "The commit's start (_commitThrough:, after the #preparing swap): the install state is frozen, so every later read
  of it by the commit (the intention test, the pre-pass, the build, the written atoms, the adoption) reads one value,
