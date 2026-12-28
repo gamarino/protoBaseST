@@ -15,9 +15,10 @@
  - a message whose arity the definition does not take (label:, read_data_file, currency:) is doesNotUnderstand:,
    and respondsTo: answers false (rc6 raises TypeError calling label(3));
  - a name nothing defines stays doesNotUnderstand: (S3-A; rc6 reads None, a recorded departure);
- - the plain view of the same stored record (aSnapshot view:) answers as it did before P3-46: nil for label and
-   currency, a miss for resolve:, a linearization of the record alone (the output of the same program at 4614983,
-   the head before Task 20; the missing implicit parent is a documented deviation, docs/deviations.md).
+ - the plain view of the same stored record (aSnapshot view:) answers as rc6 does since phase 5, Task 14 (G4,
+   decision P5-16): the record takes its type's implicit parent, so label (whose method's inherited lookup takes the
+   same parent), currency and resolve: answer as the version does; before Task 14 it answered nil, nil and a miss,
+   a documented deviation, now retired.
 
  SKIP without the rc6 interop venv."
 
@@ -95,9 +96,9 @@ c that: 'a misspelt name: rc6 None, here doesNotUnderstand: and respondsTo: fals
     deal respondsTo: #labl }
   equals: { nil. 'dnu'. false }.
 
-"The plain view of the stored record is unchanged by P3-46 (the answer of the same program at 4614983)."
+"The plain view of the stored record takes its type's implicit parent since phase 5, Task 14 (G4, P5-16)."
 plain := snap view: (snap getMutable: deal cell).
-c that: 'a plain view takes no implicit parent, as before P3-46'
-  is: { plain label. plain currency. (plain resolve: 'label') isMiss. plain linearization size }
-  equals: { nil. nil. true. 1 }.
+c that: 'a plain view takes its type''s implicit parent (G4): label, currency and resolve: answer as rc6''s'
+  is: { plain label. plain currency. (plain resolve: 'label') module }
+  equals: { answer value: 'now.label'. answer value: 'now.currency'. answer value: 'now.label_module' }.
 c report displayNl.

@@ -1,10 +1,9 @@
 "EXPECT: ok 2"
 "Task 14's data-type and reclassification cases (tests/fixtures/data_type_cases.json, groups task14_types and
  task14_reclassify) in the cluster mode, each step compared with rc6's (phase 5, Task 14; the standalone mode is
- data_types_write.st). See _task14modes.st. Not run here: the groups task14_code_str and task14_code_int (the code
- agreement), whose code must be held back from the space's module directory until the type is accepted, which a
- cluster node's space, opened by the kit over the image's directory, does not take; they run in the standalone and
- group modes."
+ data_types_write.st). See _task14modes.st. The groups task14_code_str and task14_code_int (the code agreement)
+ run in the cluster mode in data_types_write_cluster_code_str.st and data_types_write_cluster_code_int.st, each in a
+ process of its own, which has not loaded the code the case holds back."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_task14modes'.

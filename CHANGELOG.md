@@ -36,7 +36,13 @@ towards 0.7.0. Entries are per task, newest first.
   type cannot hold, and a link into the entity whose target the new type does not satisfy are refused, and a link
   that races the reclassification conflicts it. The rules of a type a transaction declares are audited at its
   commit, as rc6's. A plain object view now gives an entity record its type's implicit parents from the verified
-  catalog, closing the not-done entry on records read outside a semantic session. rc6 reads a space protoBaseST
+  catalog it reads, as rc6's record classes give them: a transaction's view reads the catalog its session composes,
+  so the records of a data type accepted in the same transaction read their code supertype's defaults, and a
+  space's view reads the current catalogs of its bound databases; this closes the not-done entry on records read
+  outside a semantic session. A transaction verifies the catalog its pending installs and statements compose once
+  per pending state, not at every read: an accept followed by creates in one transaction took minutes, and takes
+  about two seconds. A write over an element a data extension adds to a data type is refused until Task 15, as every
+  data extension is. rc6 reads a space protoBaseST
   wrote with data types, also in a fresh process with no code for them (`tests/interop/st_data_type_to_py.sh`).
   Migrations, data extensions and the D84 features (abstract, complete, disjoint) stay refused by the write gate,
   for Tasks 15 and 16.

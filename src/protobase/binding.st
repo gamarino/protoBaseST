@@ -493,12 +493,16 @@ PBSpaceRegistries >> fallback
   newest isNil ifTrue: [^ nil].
   ^ self registryOf: newest value database: newest key.
 
-"The name of the database whose binding the fallback registry is (fallback), or nil when none is bound; the same
- refusals as fallback."
-PBSpaceRegistries >> fallbackDatabaseName
-  | newest |
+"The names of the databases bound to the fallback's module set (fallback): the one whose binding the fallback
+ registry is first, then the others in code-point order; empty when none is bound. The same refusals as fallback."
+PBSpaceRegistries >> fallbackDatabaseNames
+  | newest others |
   newest := self _fallbackBinding.
-  ^ newest isNil ifTrue: [nil] ifFalse: [newest key].
+  newest isNil ifTrue: [^ #()].
+  others := OrderedCollection new.
+  table value bound keysAndValuesDo: [:name :binding |
+    (binding names isEmpty or: [name = newest key]) ifFalse: [others add: name]].
+  ^ { newest key } , (PBRegistry _sortByCodePoint: others asArray).
 
 "The database name -> binding the fallback reads: the most recent binding of the one module set; nil when none."
 PBSpaceRegistries >> _fallbackBinding

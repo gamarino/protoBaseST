@@ -8,10 +8,13 @@ through n0, on the held node clock of CommitKit heldClockOptions, so no outcome 
 every step's outcome is compared with rc6's.
 The code-agreement cases (groups task14_code_str and task14_code_int) hold the code of acme_service back from the
 space's module directory until the type is accepted, then open the space again over the image's directory
-(EntityCases >> _source:, import-code): the group mode does it as the standalone mode does; a cluster node's space
-is opened by the kit over the image's directory, where acme_service is already loaded once any case of the process
-loaded it, so those cases run in the standalone and group modes only, and the cluster file names them. Never run as
-a test on its own (the runner skips files starting with '_')."
+(EntityCases >> _source:, import-code): the group mode does it as the standalone mode does, with a directory that
+leaves the held module out. A cluster node's space is opened by the kit over the image's directory, which is read at
+each lookup (PBModuleDirectory image): a process that has not loaded _acmeservice.st holds the code back by itself,
+so each code group runs in the cluster mode in a process of its own (data_types_write_cluster_code_str.st,
+data_types_write_cluster_code_int.st), and its import-code step keeps node n0's space, whose directory finds the
+code from the next lookup on (TypeClusterCases >> _codeLoaded), as rc6's side imports the code at the install. Never run as a test
+on its own (the runner skips files starting with '_')."
 Import from: 'protobase'.
 Import from: '_entitycases'.
 Import from: '_group_mode'.
@@ -36,12 +39,19 @@ TypeGroupCases >> _reopen: aPath
 
 StampClusterCases subclass: #TypeClusterCases.
 
+"After import-code loaded the held module's code: node n0's space is kept. The kit opened it over the image's
+ directory, which is read at each lookup, so the next lookup (the install of the module) finds the code. Closing and
+ opening it again would start n0's coordinator again, which the held clock of CommitKit heldClockOptions
+ (startupGrace 0) refuses once the node has served the cluster (L17)."
+TypeClusterCases >> _codeLoaded
+  held := nil.
+
 Object subclass: #Task14Modes.
 
 Task14Modes class >> cases
   ^ '../fixtures/data_type_cases.json'.
 
-"Whether aCase needs a module held back from the space's directory (it cannot run in the cluster mode, above)."
+"Whether aCase needs a module held back from the space's directory (in the cluster mode, a process of its own, above)."
 Task14Modes class >> holdsCode: aCase
   ^ ((aCase at: 'source' ifAbsent: ['']) ifNil: ['']) beginsWith: 'lazy:'.
 

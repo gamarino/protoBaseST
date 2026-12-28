@@ -169,6 +169,16 @@ EntityCases >> _withoutHeld
     (PBModule _isModuleClass: each) and: [([each moduleName] on: Error do: [:e | e return: nil]) notNil
       and: [each moduleName ~= held]]]).
 
+"After import-code loaded the held module's code: the space opened again over the image's directory, which holds it
+ (every transaction of the case has ended)."
+EntityCases >> _codeLoaded
+  | name |
+  name := db name.
+  space close.
+  held := nil.
+  space := self _reopen: path.
+  db := space openDatabase: name.
+
 "The space at aPath opened again over the image's directory (import-code); a mode's runner opens its own kind."
 EntityCases >> _reopen: aPath
   ^ PBObjectSpace storage: (PBFileStorage path: aPath) directory: PBModuleDirectory image.
@@ -191,16 +201,12 @@ EntityCases >> typeStep: op step: aStep tr: tr session: s
       module: (aStep at: 'module' ifAbsent: [nil]))].
   op = 'reclassify' ifTrue: [s reclassify: (self entity: (aStep at: 'target')) as: (aStep at: 'type'). ^ nil].
   op = 'record-type' ifTrue: [^ (s typeOf: (self entity: (aStep at: 'target'))) name].
-  op = 'import-code' ifTrue: [| name |
+  op = 'import-code' ifTrue: [
     "The module's code becomes loadable: its fixture file is loaded, and the space is opened again over the image's
      module classes (every transaction of the case has ended: a case commits before this step)."
     Import from: (self class codeFileOf: (aStep at: 'module')).
     tr isActive ifTrue: [tr abort].
-    name := db name.
-    space close.
-    held := nil.
-    space := self _reopen: path.
-    db := space openDatabase: name.
+    self _codeLoaded.
     txs := Dictionary new.
     ^ nil].
   op = 'view-read' ifTrue: [

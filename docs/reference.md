@@ -2671,9 +2671,15 @@ a data type (P5-15, [deviations](deviations.md#transactions-and-storage)).
 
 At commit, the rules of a type the transaction's statements declare are audited over its family in the version read
 (empty: each report checks none and is stored in `__semanticReports`), and an exception in force to one of them is
-refused with rc6's text. A plain object view gives an entity record its type's implicit parents from the verified
-catalog of the version its reader reads (G4, P5-16). Tests: `tests/unit/data_types_write.st` (crossed with rc6 case by
-case; `data_types_write_group.st`, `data_types_write_cluster.st` the other modes, `data_types_write_p532.st` P5-32),
+refused with rc6's text. A plain object view gives an entity record its type's implicit parents (its type name, then
+a data type's supertypes) from the catalog rc6's record classes are built from (G4, P5-16, P5-41): a transaction's
+view the catalog its session composes, its own accepted data types included; a snapshot's its version's; a space's
+those of the current versions of the databases bound to its fallback's module set. The catalog a transaction's
+pending installs and statements compose is verified once per pending state. Tests: `tests/unit/data_types_write.st`
+(crossed with rc6 case by case, and a write over a data extension of a data type rc6 wrote, refused under
+`{ #dataExtensions }`; `data_types_write_group.st`, `data_types_write_cluster.st`, `data_types_write_cluster_code_str.st`
+and `data_types_write_cluster_code_int.st` the other modes, `data_types_write_p532.st` P5-32,
+`data_types_one_transaction.st` an accept and creates in one transaction in a bounded time),
 `tests/interop/st_data_type_to_py.sh` (rc6's verifier and sweeps over a space protoBaseST wrote, and a fresh rc6
 process with no code for the data types reading them).
 
@@ -2694,7 +2700,7 @@ process with no code for the data types reading them).
 | `{ #invariants }`, `{ #relationshipInvariants }`, `{ #versionBinding }` (enabled) | 11 | `semantic/constraints.py:203`, `:610`; `semantic/entities.py:1266` |
 | `{ #warnedRules }`, `{ #auditedRules }` (enabled) | 12 | `semantic/rules.py:162` commit_reports |
 | `{ #dataExtensions }` | 15 (moved from 13, P5-39) | `semantic/statements.py:626` |
-| `{ #dataTypes }` (enabled) | 14 | `semantic/statements.py:609`; an entity a data module declares, and an element only data_type statements declared (P5-41) |
+| `{ #dataTypes }` (enabled) | 14 | `semantic/statements.py:609`; an entity a data module declares, and an element whose every statement is the declaring data_type statement of a data-declared entity; an element a data extension adds or changes reaches `{ #dataExtensions }` (P5-41) |
 | `{ #migrations }` | 15 | `semantic/entities.py:553` |
 | `{ #abstract }`, `{ #complete }`, `{ #disjoint }`, `{ #bounds }`, `{ #enumerations }`, `{ #transitions }` | 16 | `semantic/entities.py:2882`, `:2893`, `semantic/constraints.py:519`, `entities.py:2905`, `:2929` |
 

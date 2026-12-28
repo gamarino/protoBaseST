@@ -714,10 +714,10 @@ PBObjectView >> _readContext
  supertypes, classes.py data_class): an entity record (a PBEntityRecord, or a stored record of a type with no class
  here, a PBOpaqueAtom) whose type the verified catalog the view reads describes takes its type name, then, for a data
  type, its supertypes; a PBEntityRecord whose type no catalog describes takes its type name (a code type needs no
- catalog: PBEntityReader class >> codeImplicitBlock); any other record takes none. The catalog is read only for an
- entity record, once per lookup (_verifiedModelOrNil); a catalog that cannot be verified gives none."
+ catalog: PBEntityReader class >> codeImplicitBlock); any other record takes none. The catalogs are read only for an
+ entity record, once per lookup (_verifiedModels); the first that describes the type decides."
 PBObjectView >> _implicitBlock
-  | model asked |
+  | models asked |
   asked := false.
   ^ [:aNode | | typeName entity opaque |
     opaque := aNode isClassObject not and: [aNode isKindOf: PBOpaqueAtom].
@@ -725,8 +725,10 @@ PBObjectView >> _implicitBlock
       ifFalse: [nil]
       ifTrue: [
         typeName := aNode _pbRecordTypeName.
-        asked ifFalse: [model := self _verifiedModelOrNil. asked := true].
-        entity := model isNil ifTrue: [nil] ifFalse: [(model at: 'entities') at: typeName ifAbsent: [nil]].
+        asked ifFalse: [models := self _verifiedModels. asked := true].
+        entity := nil.
+        models do: [:model |
+          entity isNil ifTrue: [entity := (model at: 'entities') at: typeName ifAbsent: [nil]]].
         entity isNil
           ifTrue: [opaque ifTrue: [nil] ifFalse: [{ typeName }]]
           ifFalse: [
@@ -734,20 +736,23 @@ PBObjectView >> _implicitBlock
               ifTrue: [{ typeName } , ((entity at: 'supertypes' ifAbsent: [#()]) ifNil: [#()]) asArray]
               ifFalse: [{ typeName }]]]].
 
-"The verified catalog the view reads, as rc6's record classes see it: a transaction's is the catalog its session
+"The verified catalogs the view reads, as rc6's record classes see them: a transaction's is the catalog its session
  composes, its own installs and statements included (rc6 _operations builds the data classes of the transaction's
  model, session.py:236), read outside its read set as the session reads it; a snapshot's is its version's; a
- space's is the current version of the database its fallback registry is bound to (PBObjectSpace >>
- _fallbackSnapshot; rc6's data classes are the process's). Nil when there is none or it cannot be verified."
-PBObjectView >> _verifiedModelOrNil
-  ^ [| snapshot |
-     snapshot := (reader isKindOf: (Smalltalk at: #PBTransaction))
-       ifTrue: [(Smalltalk at: #_PBTransactionVersion) on: reader]
-       ifFalse: [(reader isKindOf: (Smalltalk at: #PBSnapshot))
-         ifTrue: [reader]
-         ifFalse: [(reader isKindOf: (Smalltalk at: #PBObjectSpace)) ifTrue: [reader _fallbackSnapshot] ifFalse: [nil]]].
-     snapshot isNil ifTrue: [nil] ifFalse: [(Smalltalk at: #PBSemanticStore) verifiedModelOf: snapshot]]
-    on: PBDBError do: [:e | e return: nil].
+ space's are those of the current versions of the databases bound to its fallback's module set, the fallback
+ registry's own first (PBObjectSpace >> _fallbackSnapshots; rc6's data classes are the process's, built for every
+ version it reads). A catalog that is absent or cannot be verified is left out."
+PBObjectView >> _verifiedModels
+  | snapshots |
+  snapshots := [(reader isKindOf: (Smalltalk at: #PBTransaction))
+      ifTrue: [{ (Smalltalk at: #_PBTransactionVersion) on: reader }]
+      ifFalse: [(reader isKindOf: (Smalltalk at: #PBSnapshot))
+        ifTrue: [{ reader }]
+        ifFalse: [(reader isKindOf: (Smalltalk at: #PBObjectSpace)) ifTrue: [reader _fallbackSnapshots] ifFalse: [#()]]]]
+    on: PBDBError do: [:e | e return: #()].
+  ^ (snapshots collect: [:each |
+      [(Smalltalk at: #PBSemanticStore) verifiedModelOf: each] on: PBDBError do: [:e | e return: nil]])
+    reject: [:each | each isNil].
 
 "The context the view was made with (record:reader:context:), nil for a plain view: what its inherited lookups take
  as implicit parents (a plain view's take none, as before)."
@@ -846,7 +851,7 @@ PBInheritedView >> at: aName
 "name in proxy (SuperProxy.__contains__): whether a definition of aName is found from the position after
  the running extension; false for anything that is not an attribute name."
 PBInheritedView >> includes: aName
-  ^ PBResolution includes: aName in: view record registry: view registry after: view _link implicit: view _context.
+  ^ PBResolution includes: aName in: view record registry: view registry after: view _link implicit: view _readContext.
 
 "Not a value (SuperProxy.__eq__ raises, and __hash__ is None): it is never compared nor hashed."
 PBInheritedView >> = other
@@ -864,7 +869,7 @@ PBInheritedView >> doesNotUnderstand: aMessage
     call: (PBCall selector: selector asSymbol arguments: aMessage arguments).
 
 PBInheritedView >> _resolve: aName
-  ^ PBResolution resolve: aName in: view record registry: view registry after: view _link implicit: view _context.
+  ^ PBResolution resolve: aName in: view record registry: view registry after: view _link implicit: view _readContext.
 
 PBInheritedView >> printOn: aStream
   aStream nextPutAll: 'PBInheritedView('; print: view; nextPut: $).

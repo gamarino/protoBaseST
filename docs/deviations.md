@@ -343,7 +343,10 @@ explicit.
   of a type the transaction's statements declare (its family is empty in the version read, so each report checks
   none, and an exception in force refuses with rc6's text), and still refuses any other with Task 15's gate text.
   The reclassification is rc6's, its D84 checks (an abstract, complete or disjoint target) left to Task 16's gate.
-  Tests: `tests/unit/data_types_write.st` (and `_group`, `_cluster`, `_p532`), `tests/interop/st_data_type_to_py.sh`.
+  The implicit parents of a record read through a plain view are rc6's (G4): they come from the catalog the view
+  reads, the declaring transaction's own included, not from a class.
+  Tests: `tests/unit/data_types_write.st` (and `_group`, `_cluster`, `_cluster_code_str`, `_cluster_code_int`,
+  `_p532`), `tests/unit/data_types_one_transaction.st`, `tests/interop/st_data_type_to_py.sh`.
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its
@@ -670,9 +673,10 @@ collections with writes, and `PBCountedSet` since Task 22.
   `Members` indexes them as a Python list (`list(self)[index]`), so past the last of them rc6 raises `IndexError`
   ("list index out of range"), again without a counterpart: protoBaseST refuses with P3-21's text, the count being
   that of the members that hold (`tests/unit/valid_time_read.st`, rc6's answers recorded by
-  `tests/interop/py_rc6_valid_time.py`). A
-  record read outside a semantic session (an object view) gets no implicit parent, where rc6 gives one to every
-  instance of a semantic class. A record decodes as an opaque atom whatever the catalog says, so a cell's record
+  `tests/interop/py_rc6_valid_time.py`). *Retired (phase 5, Task 14, G4):* "a record read outside a semantic
+  session (an object view) gets no implicit parent, where rc6 gives one to every instance of a semantic class"; a
+  plain view now gives it its type's implicit parents, its inherited lookups included (P5-16, P5-41;
+  `tests/unit/entity_registry_names.st`, `tests/unit/data_types_write.st`). A record decodes as an opaque atom whatever the catalog says, so a cell's record
   that is not of a type of the version's catalog is refused by `versionAt:` with rc6's text naming the opaque
   atom's class as the last part of its type name (rc6 names the Python class, usually the same word). The texts
   are equal whenever the Python class's name is the last part of the type name, as in every module rc6's tests and
