@@ -39,7 +39,9 @@
  examples/model/_erp_python_rule.st, and the two modules the corpus declares inside chapter scripts, library_model and
  erp_priced, from their test fixtures tests/fixtures/modules/library_model.st and erp_priced.st (gate answer Q4,
  decision P3-30; not shipped: no file of src/ imports them), and rc6's plain registry fixtures reg7_* and reg8_*
- (tests/fixtures/modules/reg_fixtures.st, phase 5 Task 7: the spaces st_install_to_py.sh writes list them)."
+ (tests/fixtures/modules/reg_fixtures.st, phase 5 Task 7: the spaces st_install_to_py.sh writes list them), and rc6's
+ ER/UML and lifecycle fixtures acme_uml and acme_lc (tests/fixtures/modules/uml_fixtures.st, phase 5 Task 16: the space
+ tests/unit/uml_writes_to_py.st writes lists them)."
 Import from: 'protobase'.
 Import from: '_rc6_registry_fixture'.
 Import from: '_rc6_catalog_fixture'.
@@ -61,6 +63,7 @@ Import from: 'erp_priced'.
 Import from: 'reg_fixtures'.
 Import from: '_rc6_typed_args'.
 Import from: 'entity_fixtures'.
+Import from: 'uml_fixtures'.
 
 | json args handlers kinds space databases sessions requests out |
 json := (Import from: 'json') JSON.

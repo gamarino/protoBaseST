@@ -328,7 +328,7 @@ explicit.
   with the text naming the Smalltalk class and its module. A module class that is loaded but outside the space's
   directory does not count, as a Python class that was never imported does not. The audit at commit of every rule
   a statement change makes structural is rc6's since Task 15 (P5-42; Task 14 audited only a new type's rules).
-  The reclassification is rc6's, its D84 checks (an abstract, complete or disjoint target) left to Task 16's gate.
+  The reclassification is rc6's, its D84 checks (an abstract, complete or disjoint target) included since Task 16.
   The implicit parents of a record read through a plain view are rc6's (G4): they come from the catalog the view
   reads, the declaring transaction's own included, not from a class.
   Tests: `tests/unit/data_types_write.st` (and `_group`, `_cluster`, `_cluster_code_str`, `_cluster_code_int`,

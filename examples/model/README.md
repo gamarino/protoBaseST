@@ -163,5 +163,5 @@ programs of M7 and M9 to M13 will wait for the phase of their chapter.
 
 `07_declaring_a_model_*.st`, `09_rules_and_how_strongly_*.st`, `10_meaning_that_changes_*.st`,
 `12_time_and_identity_*.st` and `08_modules_and_extension_4_install.st` write the model from Smalltalk. Each
-creates its own database in a new temporary directory, so none needs a builder. Until protoBaseST writes the
-model they carry the pending guard lines and skip.
+creates its own database in a new temporary directory, so none needs a builder. They run since phase 5 wrote
+the model: M12's first two examples and its exercises last, since Task 16 (enforced enumerations).

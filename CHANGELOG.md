@@ -22,6 +22,19 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **The ER/UML additions enforced on writes** (phase 5, Task 16; D84, decision P5-43). A semantic write now checks,
+  with rc6's classes and texts, the features its type and ancestors declare: no entity is created, related or
+  reclassified to an abstract type or a complete one; no entity is reclassified across a disjointness; a value of a
+  field whose enumeration is enforced is one of its values (an operational enumeration never refuses); an update of
+  a field with a lifecycle follows its transitions (writing the same state is none, and a create may set any
+  declared state); and at commit an end of a bound `n..m` or `n..*` holds a number of members within it. A tighten
+  that makes a type abstract or complete, narrows a bound or enforces an enumeration is audited over the stored data
+  (rc6 check_promotable: audit_direct, `_bound_tree`, member_tree over every field that names the enumeration) and
+  the transaction's own writes are checked against it at commit (check_tightened). `aSession describeEnumeration:`
+  answers rc6's description through the session. With the six feature keys enabled, every key of the write gate is
+  enabled. Every rc6 row of these features (87) is crossed step by step with rc6 in the standalone, group and
+  cluster modes (`tests/fixtures/uml_cases.json`), and a space protoBaseST writes with these features passes
+  rc6's verifier and sweeps (`tests/unit/uml_writes_to_py.st`). Chapter M12 of the model track runs in full.
 - **Migrations, promotion, perennial names, backfill and data extensions** (phase 5, Task 15; decisions P5-39,
   P5-42). A transaction's semantic session declares a migration (`proposeMigration:about:to:conversion:reason:`:
   rename, retire, change of value type, relax, tighten, attribute to role, relation to relationship, note promoted
@@ -44,7 +57,7 @@ towards 0.7.0. Entries are per task, newest first.
   type), as rc6 does. Every rc6 row of these features (151) is crossed step by step with rc6 in the standalone, group
   and cluster modes (`tests/fixtures/migration_cases.json`), and the threaded rows check rc6's end state under
   actors started together. Chapters M9 and M10 of the model track run in full. The D84 features (abstract,
-  complete, disjoint, bounds, enumerations, transitions) stay refused by the write gate, for Task 16.
+  complete, disjoint, bounds, enumerations, transitions) stayed refused by the write gate until Task 16.
 - **Entity types as data and reclassification** (phase 5, Task 14; decisions D110, P5-14 to P5-17, P5-24, P5-41). A
   transaction's semantic session declares a new entity type as data: `proposeType:supertypes:elements:entity:`
   (and `...module:`) proposes a `data_type` statement, and its acceptance makes the type compose, with its fields,

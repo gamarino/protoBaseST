@@ -1,7 +1,4 @@
 "EXPECT: m12_1 ok (4 checks)"
-"PENDING: phase 5 Task 16. Remove these two lines when the writes this program sends exist."
-'SKIP: pending phase 5 Task 16' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
@@ -13,8 +10,8 @@ Import from: '../tutorial/_lesson'.
 
  What it shows: a price that changes in the world, asked about at two dates.
 
- It creates its own database in a new temporary directory and writes it from Smalltalk. It is written
- against the planned write spelling S5-W and is pending: the expected values have not been run.
+ It creates its own database in a new temporary directory and writes it from Smalltalk (the write spelling
+ S5-W; it runs since phase 5, Task 16).
  Run it: STPATH=<repository>/src protost 12_time_and_identity_1_simple.st"
 
 | lesson dir space db erp agreement view priceAt lineage |

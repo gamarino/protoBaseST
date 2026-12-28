@@ -231,8 +231,8 @@ c that: 'every statement operation of the kind data_type is enabled, and so are 
     PBSemanticWriteGate statementOperations allSatisfy: [:op |
       (#('migration' 'data_extension') allSatisfy: [:k | (gate value: { op asSymbol. k }) == #enabled])] }
   equals: #(true true).
-c that: 'the features of Task 16 stay refused; those of Task 15 are enabled'
+c that: 'the features of Task 16 and those of Task 15 are enabled'
   is: { (#(#abstract #complete #disjoint #bounds #enumerations #transitions) collect: [:k | gate value: { k }]).
     (#(#dataExtensions #migrations) collect: [:k | gate value: { k }]) , (#(#proposeExtension #proposeMigration #promote) collect: [:k | gate value: k]) }
-  equals: { Array new: 6 withAll: #refused. Array new: 5 withAll: #enabled }.
+  equals: { Array new: 6 withAll: #enabled. Array new: 5 withAll: #enabled }.
 c report displayNl.

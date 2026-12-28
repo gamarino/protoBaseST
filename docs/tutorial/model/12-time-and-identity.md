@@ -1,10 +1,8 @@
 # M12. Time and identity
 
-> **Status:** draft. Example 3, a kind declared as data, runs since phase 5, Task 14. Examples 1 and 2 and the
-> exercises write prices whose enumerations and roles protoBaseST does not check yet, so they skip, and no
-> figure of theirs has been run.
-
-<!-- pending: phase 5, Task 16 (examples 1 and 2 and the exercises); example 3 runs -->
+> **Status:** draft. Every example and the exercises run: example 3, a kind declared as data, since phase 5,
+> Task 14; examples 1 and 2 and the exercises, which write prices whose enumerations protoBaseST checks, since
+> Task 16.
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · previous:
 chapter M11 · next: chapter M13.
@@ -246,15 +244,13 @@ lesson check: 'exercise 2, both, and the answer says so' is: ((((view from: (erp
 
 Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
-- **Only the third example runs yet.** The kind declared as data runs since phase 5, Task 14; the first two
-  wait for the writes listed below. Writing from Smalltalk is planned for protoBaseST 0.7.0.
 - **A lineage is a chain:** one fact succeeded by one fact.
 - **A data type has no behaviour:** no intents, no maintained aggregates, no defaults. Code declares those.
 - **No class is built for a data type,** which is a deviation from `proto_db`.
 
 *For maintainers:* `relate:with:`, `unrelate:with:` and `supersede:at:with:` are written since phase 5 Task 10
-(decision P5-33); the chapter's programs also create entities of `erp_pricing` whose enumerations are checked from
-Task 16, and its realistic example binds a role by version (Task 11), so they skip until then. Data types are
-written since Task 14, and the edge example runs unguarded; `typeOf:` is decision P5-24, the deviation P5-15. The
+(decision P5-33); the chapter's programs also create entities of `erp_pricing` whose enumerations are checked since
+Task 16 (D84), and its realistic example binds a role by version (Task 11); they run unguarded since Task 16. Data
+types are written since Task 14, and the edge example runs since then; `typeOf:` is decision P5-24, the deviation P5-15. The
 rule's refusal names the invariant, as `proto_db`'s does: a constraint's `meaning` is reported with the refusal, not
 in its text.

@@ -2708,6 +2708,29 @@ Tests: `tests/unit/migrations_write.st`, `backfill.st`, `backfill_b.st` and `bac
 with rc6 step by step), their group and cluster modes `migrations_modes_{group,cluster}_*.st`, and
 `migration_writes_to_py.st` (rc6's verifier, dumps, sweeps and recomposition over a space protoBaseST wrote).
 
+**The ER/UML additions on writes** (phase 5, Task 16; D84, decision P5-43). Every write checks the features declared
+on its type and its ancestors, and a disjointness declared on either side (`PBSemanticWriteGate featuresReachedBy:`):
+
+| Check (`PBConstraints class >>`) | rc6 | What it refuses, with rc6's class and text |
+|---|---|---|
+| `checkInstantiable:entity:model:where:` | `entities.py` _check_instantiable | A create, relate or reclassification to a type declared abstract or complete (`PBValidationError`: "<where>: '<type>' is abstract: no entity is of the type itself; an entity is of one of its subtypes [...]", and the same with "complete: every entity is of one of its subtypes"). |
+| `checkNotDisjoint:to:model:where:` | `entities.py` _check_not_disjoint | A reclassification between two types declared disjoint, the declaration on either side and on an ancestor (`PBValidationError`: "... are disjoint: no entity of one becomes one of the other"). |
+| `checkBound:name:type:cell:record:value:model:reader:` | `constraints.py:519` _check_bound | At commit, an end of a bound `n..m` or `n..*` holding a number of members outside it (`PBConstraintError`, constraint `<type>.<end>.cardinality`); `one`, `0..1`, `1..*` and `many` keep their earlier checks. |
+| `checkEnumeration:element:type:model:where:cell:` | `entities.py` _check_enumeration | A value of a field whose enumeration is enforced that is not one of its values (`PBConstraintError`, constraint `<type>.<field>.enumeration`); an operational enumeration never refuses; a field naming an undeclared enumeration is `PBCorruptionError`. |
+| `checkTransition:to:element:type:where:cell:` | `entities.py` _check_transition | An update of a field with a lifecycle from a state to one that is not a transition from it (`PBConstraintError`, constraint `<type>.<field>.transitions`); writing the same state is no transition, and a create may set any declared state. |
+
+A tighten of these features is audited over the stored data (`PBMigrations class >> checkPromotable:...`, rc6
+check_promotable): a type made abstract or complete by its direct instances (`auditDirect:label:type:model:`, rc6
+audit_direct), a narrower bound by `boundTree:cardinality:` (rc6 `_bound_tree`), and an enumeration enforced by
+`memberTree:values:` over every field that names it, the reports summed; at commit `checkTightened:` refuses the
+transaction's own writes that break them (an entity of the type itself, an end outside the bound,
+`checkMembers:name:touched:reader:` for an enumeration, rc6 `_check_members`). `aSession describeEnumeration: aName`
+answers rc6's describe_enumeration through the session. Tests: `tests/unit/uml_writes.st`,
+`uml_writes_tighten.st`, `uml_writes_erp_1.st`, `uml_writes_erp_2.st`, `uml_writes_keys.st` and
+`uml_writes_rows.st` (the cases of `tests/fixtures/uml_cases.json`, crossed with rc6 step by step), their group
+and cluster modes `uml_modes_{group,cluster}_*.st`, and `uml_writes_to_py.st` (rc6's verifier, dumps, sweeps and
+recomposition over a space protoBaseST wrote with these features).
+
 | Key | Task | rc6 check |
 |---|---|---|
 | `#installModule`, `#setCatalogObject` (enabled) | 7 | `transactions.py:3694` install_module, `registry.py:1141`, `:1154`; `transactions.py:3922` set_catalog_object; the semantic catalog an install writes: Task 8 (`semantic/store.py:107` merged_model, `transactions.py:4146`) |
@@ -2727,7 +2750,7 @@ with rc6 step by step), their group and cluster modes `migrations_modes_{group,c
 | `{ #dataExtensions }` (enabled) | 15 (moved from 13, P5-39) | `semantic/statements.py:626` |
 | `{ #dataTypes }` (enabled) | 14 | `semantic/statements.py:609`; an entity a data module declares, and an element whose every statement is the declaring data_type statement of a data-declared entity; an element a data extension adds or changes reaches `{ #dataExtensions }` (P5-41) |
 | `{ #migrations }` (enabled) | 15 | `semantic/entities.py:553` |
-| `{ #abstract }`, `{ #complete }`, `{ #disjoint }`, `{ #bounds }`, `{ #enumerations }`, `{ #transitions }` | 16 | `semantic/entities.py:2882`, `:2893`, `semantic/constraints.py:519`, `entities.py:2905`, `:2929` |
+| `{ #abstract }`, `{ #complete }`, `{ #disjoint }`, `{ #bounds }`, `{ #enumerations }`, `{ #transitions }` (enabled) | 16 | `semantic/entities.py:2882`, `:2893`, `semantic/constraints.py:519`, `entities.py:2905`, `:2929` |
 
 | Message | Meaning |
 |---|---|

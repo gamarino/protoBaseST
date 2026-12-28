@@ -73,9 +73,8 @@ A space written by `proto_db` 2.0.0rc6 at format 5 to 8 opens, reads and takes c
 0.6.0 marks every root it publishes version 7, as rc6 does). What it refuses there is a write that
 `proto_db` checks in its semantic layer whose check is not ported yet: the write gate names the rc6 check and
 the task of phase 5 that ports it (see [the deviations](../deviations.md)). Entity writes, statements,
-migrations, promotion and the backfill (phase 5, Tasks 9 to 15) are ported and pass the gate; a write that
-reaches an abstract, complete or disjoint type, a bound, an enforced enumeration or a lifecycle waits for
-Task 16. A semantic write on this particular copy is refused for another reason first: its database lists the
+migrations, promotion and the backfill (phase 5, Tasks 9 to 15) and the ER/UML additions (abstract, complete and
+disjoint types, bounds, enforced enumerations and lifecycles, Task 16) are ported and pass the gate. A semantic write on this particular copy is refused for another reason first: its database lists the
 module `conformance.base`, which has no Smalltalk version in this image, so the model cannot be loaded. The
 session itself is made; the write is refused, and nothing is written:
 

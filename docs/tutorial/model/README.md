@@ -53,16 +53,14 @@ first program appears.
 ## Status
 
 Drafts. The chapters are written ahead of the code that runs them, and every chapter is marked *pending*
-until its programs run; until then they skip. M0 to M6, M8, M9 and M10 run (M9 since phase 5, Tasks 12 and 15;
-M10 since Tasks 13 and 15), and M12's example 3 runs (Task 14); M7 and the rest of M12 are drafts whose programs
-skip. The table below says, for each chapter, from which step of the
-status note above its programs run: reading the model, writing it, or serving assistants and reports.
+until its programs run; until then they skip. M0 to M10 and M12 run (M9 since phase 5, Tasks 12 and 15; M10
+since Tasks 13 and 15; M12's example 3 since Task 14, the rest since Task 16). The table below says, for each
+chapter, from which step of the status note above its programs run: reading the model, writing it, or serving
+assistants and reports.
 
 ## The chapters
 
-Chapters M0 to M6, M8, M9 and M10 are drafted and linked, and their programs run. M7 and M12 are drafted
-and linked, and some of their programs skip until protoBaseST checks the rest of a kind's rules; the others come
-later. M8 was
+Chapters M0 to M10 and M12 are drafted and linked, and their programs run; the others come later. M8 was
 drafted early, because the part of protoBaseST it needs was built first.
 
 | # | Chapter | What you learn | Runs from |
@@ -173,8 +171,7 @@ no outside reader has reviewed the drafts yet.
 
 ## Where to start
 
-M0 to M6, M8, M9 and M10 are drafts, and their programs run; so does M12's example 3. M7 and the rest of M12 are
-drafts whose programs skip.
+M0 to M10 and M12 are drafts, and their programs run.
 
 1. Read the [concept guide](../../concepts/README.md): seven short pages of ideas without code, ending with a
    map from each idea to the chapter that makes it run. Read it before this track or alongside it.
