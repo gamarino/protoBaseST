@@ -162,7 +162,7 @@ PBConstraints class >> _periodsKindOf: anElement schema: aSchema type: aTypeName
   ^ [aSchema _elementKind: aTypeName element: anElement active: anActive periods: true]
     on: PBPeriodRefusal do: [:e | | text split |
       text := e messageText.
-      split := text indexOfSubCollection: ': ' startingAt: 1.
+      split := text findString: ': '.
       ^ (_PBIllKinded text: (text copyFrom: 1 to: split - 1) repair: (text copyFrom: split + 2 to: text size)) signal].
 
 "=== the structural checks of entity writes (phase 5, Task 9) ======================================

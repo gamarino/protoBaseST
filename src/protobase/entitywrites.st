@@ -1426,7 +1426,7 @@ PBEntityWriter class >> checkNoteName: aName type: aTypeName model: aModel
   [PBMigrations checkFreeName: aModel type: aTypeName name: aName] on: PBValidationError do: [:e | | text cut |
     "rc6: str(error).split(': ', 1)[-1], the detail after 'Invalid migration: '."
     text := e messageText.
-    cut := text indexOfSubCollection: ': '.
+    cut := text findString: ': '.
     detail := cut = 0 ifTrue: [text] ifFalse: [text copyFrom: cut + 2 to: text size].
     e return: nil].
   detail isNil ifFalse: [

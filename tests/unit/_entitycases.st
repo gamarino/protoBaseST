@@ -124,7 +124,18 @@ EntityCases class >> _unordered: aText
           inject: '' into: [:acc :x | acc isEmpty ifTrue: [x] ifFalse: [acc , ', ' , x]]); nextPut: $).
         i := close + 1]
       ifFalse: [out nextPut: (aText at: i). i := i + 1]].
-  ^ out contents.
+  ^ self _anyFirst: out contents.
+
+"aText with the label of check_nothing_left's (first: '<label>') made '<?>': the first record left is the first by
+ cell name, whose uuid either side draws at random (rc6 migrations.check_nothing_left); the count stays compared."
+EntityCases class >> _anyFirst: aText
+  | at close rest |
+  at := aText findString: '(first: ''<'.
+  at = 0 ifTrue: [^ aText].
+  rest := aText copyFrom: at + 10 to: aText size.
+  close := rest findString: '>'')'.
+  close = 0 ifTrue: [^ aText].
+  ^ (aText copyFrom: 1 to: at + 9) , '?' , (self _anyFirst: (rest copyFrom: close to: rest size)).
 
 "=== the canonical text (Python json.dumps, sort_keys=True, ensure_ascii=False) ==="
 

@@ -2705,7 +2705,8 @@ in another shape, every value type a data extension or tighten enforces, and eve
 the transaction accepts; then `checkTightened:` and `checkReaudited:` check the transaction's own writes against them.
 Tests: `tests/unit/migrations_write.st`, `backfill.st` and `backfill_b.st`, `promotion_write.st`, `concept_audit_write.st`,
 `data_modules_write.st` and `promotion_concurrency.st` (the cases of `tests/fixtures/migration_cases.json`, crossed
-with rc6 step by step), and their group and cluster modes `migrations_modes_{group,cluster}_*.st`.
+with rc6 step by step), their group and cluster modes `migrations_modes_{group,cluster}_*.st`, and
+`migration_writes_to_py.st` (rc6's verifier, dumps, sweeps and recomposition over a space protoBaseST wrote).
 
 | Key | Task | rc6 check |
 |---|---|---|

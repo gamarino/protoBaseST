@@ -1,6 +1,6 @@
 "EXPECT: ok 1"
 "Task 15's cases (tests/fixtures/migration_cases.json, task15_backfill; part 1 of 2 (the cases at positions p with p \\ 2 = 1)) in the group mode, each step
- compared with rc6's (phase 5, Task 15; the standalone mode is backfill.st). See _task15modes.st."
+ compared with rc6's (phase 5, Task 15; the standalone mode is backfill.st, backfill_b.st). See _task15modes.st."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_task15modes'.
