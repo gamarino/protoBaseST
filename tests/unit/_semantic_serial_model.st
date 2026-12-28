@@ -53,7 +53,9 @@
         --products, --seed, --retries, --limit-fraction, --reads, --storage, --durability, --timeout, --workdir,
         --out, --summarize) and runs the experiment or summarizes result files; writes the result JSON to --out,
         prints the self-report on aStream and answers the exit status: 0 verified, 1 not verified, 2 a usage error
-        (argparse's SystemExit status), printed as argparse prints it. One argument of protoBaseST's own:
+        (argparse's SystemExit status), printed as argparse prints it. Two arguments of protoBaseST's own: --dump
+        FILE writes the space's dump (PBNotation dumpSpace:to:) before the space closes, for the crossed half (a
+        cluster node's space opens only through its node); and
         --space standalone|group|cluster, the commit path the run goes through (default standalone): the group
         mode of _group_mode.st (a filler first in every round, so each commit is validated by the delta and
         reapplied), or node n0 of a three-node in-process cluster (CommitKit of _cluster_commit.st, on the held
@@ -799,7 +801,8 @@ CreditExperiment >> run: anArgs
    final versionsAdded: db history size - before.
    verifyStart := Time microsecondClockValue.
    report := self verifyHistory: db.
-   verifyS := (Time microsecondClockValue - verifyStart) / 1000000.0]
+   verifyS := (Time microsecondClockValue - verifyStart) / 1000000.0.
+   (anArgs at: 'dump') isNil ifFalse: [PBNotation dumpSpace: space to: (anArgs at: 'dump')]]
     ensure: [closer value].
   problems := self reconcile: plan limits: limits outcomes: outcomes final: final retries: (anArgs at: 'retries').
   tally := Dictionary new.
@@ -857,7 +860,23 @@ CreditExperiment >> run: anArgs
     at: 'verified' put: (problems isEmpty and: [timingProblems isEmpty and: [report ok]]);
     at: 'environment' put: (self environment: dir);
     at: 'check' put: check.
+  "protoBaseST's addition: what rc6's reconciliation needs to check this run from the Python side
+   (tests/interop/semantic_history_crossed.sh): the plan, the outcomes, the customers' cells and the history size
+   before the orders."
+  result at: 'ledger' put: (Dictionary new
+    at: 'plan' put: (plan collect: [:o | { o number. o customer. o lines collect: [:l | { l first. (l at: 2) printString. (l at: 3) printString }] }]);
+    at: 'outcomes' put: (self outcomesJson: outcomes);
+    at: 'customers' put: ((world at: 2) collect: [:h | h name]);
+    at: 'versions_before' put: before;
+    yourself).
   ^ result.
+
+CreditExperiment >> outcomesJson: anOutcomes
+  | out |
+  out := Dictionary new.
+  anOutcomes keysAndValuesDo: [:n :o | out at: n printString put: (Dictionary new at: 'status' put: o status;
+    at: 'attempts' put: o attempts; at: 'conflicts' put: o conflicts; at: 'error' put: o error; yourself)].
+  ^ out.
 
 "A setting as JSON takes it: a Decimal as its text."
 CreditExperiment >> plain: aValue
@@ -956,7 +975,7 @@ CreditExperiment >> parseArguments: anArray
   args at: 'mode' put: nil; at: 'threads' put: 8; at: 'orders' put: 400; at: 'customers' put: 8; at: 'products' put: 4;
     at: 'seed' put: 1; at: 'retries' put: 10; at: 'limit_fraction' put: (Decimal fromString: '0.75'); at: 'reads' put: 'none';
     at: 'storage' put: 'file'; at: 'durability' put: 'none'; at: 'timeout' put: 1800; at: 'workdir' put: nil; at: 'out' put: nil;
-    at: 'summarize' put: nil; at: 'space' put: 'standalone'.
+    at: 'summarize' put: nil; at: 'space' put: 'standalone'; at: 'dump' put: nil.
   ints := #('threads' 'orders' 'customers' 'products' 'seed' 'retries' 'timeout').
   i := 1.
   [i <= anArray size] whileTrue: [| option name value |
@@ -1022,3 +1041,74 @@ CreditExperiment >> main: anArray
   status := self main: anArray printingOn: stream.
   stream contents displayString displayNl.
   ^ status.
+
+"=== the spaces of the crossed half ================================================================================"
+
+"The spaces tests/interop/semantic_history_crossed.sh gives rc6 (tests/interop/_st_history_spaces.st writes them):
+ the five fixture histories of semantic_history_verifier.st (a planted violation, an aggregate mismatch, a clean
+ history, an order dropped from the customer's orders, a line dropped from the order's lines), each with its report
+ as this port's verifier answers it, and the experiment run in each commit path, its result JSON with the ledger
+ rc6's reconciliation reads."
+Object subclass: #CreditHistorySpaces.
+
+CreditHistorySpaces class >> dec: aText
+  ^ Decimal fromString: aText.
+
+"rc6 _world: a company, one customer (limit aLimit), one product and one order of 50 (one line, 5 x 10); the handles."
+CreditHistorySpaces class >> world: aDatabase limit: aLimit
+  ^ aDatabase run: [:t | | ss co cu pr or |
+    ss := t semanticSession.
+    co := ss create: 'acme.core.Company' with: { 'name' -> 'ACME' }.
+    cu := ss create: 'acme.sales.Customer' with: { 'name' -> 'Bob'. 'credit_limit' -> (self dec: aLimit). 'company' -> co }.
+    pr := ss create: 'acme.catalog.Product' with: { 'name' -> 'widget'. 'list_price' -> (self dec: '10'). 'company' -> co }.
+    or := ss create: 'acme.sales.Order' with: { 'number' -> 1. 'company' -> co. 'customer' -> cu }.
+    or add_line: pr quantity: (self dec: '5') price: (self dec: '10').
+    { co entity. cu entity. pr entity. or entity }].
+
+"The histories, by name: a block that writes one into a database holding acme_sales."
+CreditHistorySpaces class >> histories
+  ^ {
+    'planted-violation' -> [:db | | w |
+      w := self world: db limit: '100'.
+      CreditHistoryVerifier raw: db cell: (w at: 2) changes: { 'credit_limit' -> (self dec: '10') }.
+      CreditHistoryVerifier raw: db cell: (w at: 2) changes: { 'credit_limit' -> (self dec: '100') }].
+    'aggregate-mismatch' -> [:db | | w |
+      w := self world: db limit: '100'.
+      CreditHistoryVerifier raw: db cell: (w at: 2) changes: { 'committed' -> (self dec: '999') }.
+      CreditHistoryVerifier raw: db cell: (w at: 4) changes: { 'total' -> (self dec: '7') }].
+    'clean-history' -> [:db | | w |
+      w := self world: db limit: '100'.
+      db run: [:t | | o |
+        o := t semanticSession create: 'acme.sales.Order' with: { 'number' -> 2. 'company' -> (w at: 1). 'customer' -> (w at: 2) }.
+        o add_line: (w at: 3) quantity: (self dec: '3') price: (self dec: '10')].
+      db run: [:t | t semanticSession update: (w at: 4) with: { 'state' -> 'cancelled' }]].
+    'orders-dropped' -> [:db | | w |
+      w := self world: db limit: '100'.
+      CreditHistoryVerifier raw: db cell: (w at: 2) changes: { 'orders' -> [:t | t newSet]. 'committed' -> (self dec: '0') }].
+    'lines-dropped' -> [:db | | w |
+      w := self world: db limit: '100'.
+      CreditHistoryVerifier raw: db cell: (w at: 4) changes: { 'lines' -> [:t | t newList] }] }.
+
+"A report as JSON writes it: { versions. violations. aggregate_mismatches }, each value as Python's str writes it."
+CreditHistorySpaces class >> reportJson: aReport
+  | e |
+  e := CreditExperiment new.
+  ^ Dictionary new
+    at: 'versions' put: aReport versions;
+    at: 'violations' put: (aReport violations asArray collect: [:v | v collect: [:x | e py: x]]);
+    at: 'aggregate_mismatches' put: (aReport aggregateMismatches asArray collect: [:m | m collect: [:x | e py: x]]);
+    yourself.
+
+"Writes every history into aDirectory/<name> (a file space with the database acme, acme_sales installed) and its
+ report into aDirectory/<name>.st-report.json; answers the names."
+CreditHistorySpaces class >> writeHistoriesInto: aDirectory
+  ^ self histories collect: [:pair | | space db report |
+    space := PBObjectSpace storage: (PBFileStorage path: (aDirectory , '/' , pair key) asFileReference ensureCreateDirectory pathString).
+    [db := space newDatabase: CreditExperiment database.
+     db run: [:t | t installModule: 'acme_sales'].
+     pair value value: db.
+     report := CreditHistoryVerifier verify: db]
+      ensure: [space close].
+    (aDirectory , '/' , pair key , '.st-report.json') asFileReference
+      contents: (CreditExperiment json stringify: (self reportJson: report)).
+    pair key].
