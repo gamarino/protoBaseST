@@ -1,7 +1,4 @@
 "EXPECT: m12_3 ok (6 checks)"
-"PENDING: phase 5 Task 14. Remove these two lines when the writes this program sends exist."
-'SKIP: pending phase 5 Task 14' displayNl.
-Smalltalk exit: 0.
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: '../tutorial/_lesson'.
@@ -11,8 +8,8 @@ Import from: '../tutorial/_lesson'.
 
  What it shows: a new kind declared as data, read back as a value, and the difference between a kind and a class.
 
- It creates its own database in a new temporary directory and writes it from Smalltalk. It is written
- against the planned write spelling S5-W and is pending: the expected values have not been run.
+ It creates its own database in a new temporary directory and writes it from Smalltalk (the write spelling
+ S5-W; data types since phase 5, Task 14).
  Run it: STPATH=<repository>/src protost 12_time_and_identity_3_edge.st"
 
 | lesson dir space db proposal session type visit deal |
@@ -46,13 +43,13 @@ lesson check: 'declared as data' isTrue: type isDeclaredAsData.
 lesson check: 'no supertypes' is: type supertypes asArray equals: #().
 
 "A record of it is created, read and checked like any other."
-visit := db run: [:tr | tr semanticSession create: type with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 14). 'minutes' -> 90. 'opportunity' -> deal }].
+visit := db run: [:tr | tr semanticSession create: type name with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 14). 'minutes' -> 90. 'opportunity' -> deal }].
 session := db newTransaction semanticSession.
 lesson check: 'its kind, asked of the session' is: (session typeOf: visit) name equals: 'erp.SiteVisit'.
 lesson check: 'which is not its class' isTrue: visit class name ~= 'erp.SiteVisit'.
 lesson check: 'no class SiteVisit exists' is: (Smalltalk includesKey: #SiteVisit) equals: false.
-lesson check: 'its rule holds' signals: PBValidationError containing: 'A visit takes some time' during: [
-    db run: [:tr | tr semanticSession create: type with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 15). 'minutes' -> 0 }]].
+lesson check: 'its rule holds' signals: PBValidationError containing: 'The invariant positive_minutes of erp.SiteVisit does not hold' during: [
+    db run: [:tr | tr semanticSession create: type name with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 15). 'minutes' -> 0 }]].
 
 space close.
 lesson finish.

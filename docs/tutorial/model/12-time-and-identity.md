@@ -1,9 +1,10 @@
 # M12. Time and identity
 
-> **Status:** draft. protoBaseST does not write the model yet: the programs of this chapter skip until it
-> does, and no figure below has been run.
+> **Status:** draft. Example 3, a kind declared as data, runs since phase 5, Task 14. Examples 1 and 2 and the
+> exercises write prices whose enumerations and roles protoBaseST does not check yet, so they skip, and no
+> figure of theirs has been run.
 
-<!-- pending: phase 5 (protoBaseST 0.7.0); the programs of this chapter skip until then -->
+<!-- pending: phase 5, Task 16 (examples 1 and 2 and the exercises); example 3 runs -->
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · previous:
 chapter M11 · next: chapter M13.
@@ -158,13 +159,13 @@ lesson check: 'no supertypes' is: type supertypes asArray equals: #().
 <!-- example: examples/model/12_time_and_identity_3_edge.st -->
 ```smalltalk
 "A record of it is created, read and checked like any other."
-visit := db run: [:tr | tr semanticSession create: type with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 14). 'minutes' -> 90. 'opportunity' -> deal }].
+visit := db run: [:tr | tr semanticSession create: type name with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 14). 'minutes' -> 90. 'opportunity' -> deal }].
 session := db newTransaction semanticSession.
 lesson check: 'its kind, asked of the session' is: (session typeOf: visit) name equals: 'erp.SiteVisit'.
 lesson check: 'which is not its class' isTrue: visit class name ~= 'erp.SiteVisit'.
 lesson check: 'no class SiteVisit exists' is: (Smalltalk includesKey: #SiteVisit) equals: false.
-lesson check: 'its rule holds' signals: PBValidationError containing: 'A visit takes some time' during: [
-    db run: [:tr | tr semanticSession create: type with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 15). 'minutes' -> 0 }]].
+lesson check: 'its rule holds' signals: PBValidationError containing: 'The invariant positive_minutes of erp.SiteVisit does not hold' during: [
+    db run: [:tr | tr semanticSession create: type name with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 15). 'minutes' -> 0 }]].
 ```
 
 Three questions look alike and are not. `visit class` asks the image what object holds the answer. `(aSession
@@ -245,12 +246,15 @@ lesson check: 'exercise 2, both, and the answer says so' is: ((((view from: (erp
 
 Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
-- **Nothing here runs yet.** Writing from Smalltalk is planned for protoBaseST 0.7.0.
+- **Only the third example runs yet.** The kind declared as data runs since phase 5, Task 14; the first two
+  wait for the writes listed below. Writing from Smalltalk is planned for protoBaseST 0.7.0.
 - **A lineage is a chain:** one fact succeeded by one fact.
 - **A data type has no behaviour:** no intents, no maintained aggregates, no defaults. Code declares those.
 - **No class is built for a data type,** which is a deviation from `proto_db`.
 
 *For maintainers:* `relate:with:`, `unrelate:with:` and `supersede:at:with:` are written since phase 5 Task 10
 (decision P5-33); the chapter's programs also create entities of `erp_pricing` whose enumerations are checked from
-Task 16, and its realistic example binds a role by version (Task 11), so they skip until then. Data types are Task
-14; `typeOf:` is decision P5-24, the deviation P5-15.
+Task 16, and its realistic example binds a role by version (Task 11), so they skip until then. Data types are
+written since Task 14, and the edge example runs unguarded; `typeOf:` is decision P5-24, the deviation P5-15. The
+rule's refusal names the invariant, as `proto_db`'s does: a constraint's `meaning` is reported with the refusal, not
+in its text.

@@ -23,8 +23,8 @@
  A space protoBaseST writes with these operations is read back by rc6 in statement_writes_to_py.st, and P5-32 over
  propose, accept and note is statement_writes_p532.st.
 
- Then what protoBaseST checks alone: a statement of a kind still refused (migration Task 15's, data_type Task 14's,
- data_extension Task 15's; rule_level, rule_exception and verified_query were Task 12's, enabled since) is refused with the
+ Then what protoBaseST checks alone: a statement of a kind still refused (migration and data_extension, Task 15's;
+ rule_level, rule_exception and verified_query were Task 12's, data_type Task 14's, enabled since) is refused with the
  gate text naming its task, and the acceptance policy is set once, before the space's first transaction (G11)."
 Import from: 'protobase'.
 Import from: '_check'.
@@ -141,21 +141,21 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
  db run: [:t | t installModule: 'acme_sales'].
  tr := db newTransactionAttributedTo: ann.
  s := tr semanticSession.
- "migration (Task 15), data_type (Task 14) and data_extension (Task 15): refused at propose, before rc6's own
-  checks run, with the text of their (operation, kind) key (Task 12 enabled rule_level, rule_exception and
-  verified_query: tests/unit/rules_reports.st)."
- kinds := #('migration' 'data_type' 'data_extension').
+ "migration and data_extension (Task 15): refused at propose, before rc6's own checks run, with the text of their
+  (operation, kind) key (Task 12 enabled rule_level, rule_exception and verified_query: tests/unit/rules_reports.st;
+  Task 14 data_type: tests/unit/data_types_write.st)."
+ kinds := #('migration' 'data_extension').
  c that: 'a proposal of a kind still refused is refused with the gate text naming its task'
    is: (kinds collect: [:k | (refused value: [s propose: k about: 'acme.sales.Customer' value: 'v']) = (gate value: { #propose. k })])
    equals: (kinds collect: [:k | true]).
- c that: 'the gate texts name Tasks 15, 14 and 15'
+ c that: 'the gate texts name Task 15'
    is: (kinds collect: [:k | (PBSemanticWriteGate rowOf: { #propose. k } in: PBSemanticWriteGate table) at: 4])
-   equals: #(15 14 15).
- c that: 'every operation of a kind Tasks 13 and 12 port is enabled, and every operation of the refused kinds is refused'
+   equals: #(15 15).
+ c that: 'every operation of a kind Tasks 13, 12 and 14 port is enabled, and every operation of the refused kinds is refused'
    is: { (PBSemanticWriteGate statementOperations allSatisfy: [:op |
        (#('definition' 'scope_note' 'example' 'history_note' 'editorial_note' 'pref_label' 'alt_label' 'hidden_label'
          'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin' 'verified_query' 'rule_level'
-         'rule_exception') allSatisfy: [:k |
+         'rule_exception' 'data_type') allSatisfy: [:k |
          ((PBSemanticWriteGate rowOf: { op asSymbol. k } in: PBSemanticWriteGate table) at: 2) == #enabled])]).
      (PBSemanticWriteGate statementOperations allSatisfy: [:op | kinds allSatisfy: [:k |
        ((PBSemanticWriteGate rowOf: { op asSymbol. k } in: PBSemanticWriteGate table) at: 2) == #refused]]) }

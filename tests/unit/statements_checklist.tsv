@@ -192,18 +192,18 @@ test_semantic_data_modules.py::test_code_installed_later_with_the_same_structure
 test_semantic_data_types.py::test_a_declared_type_composes_like_a_code_type	ported	tests/unit/statements_read.st	rc6 test_a_declared_type_composes_like_a_code_type
 test_semantic_data_types.py::test_records_of_a_data_type_are_created_read_updated_and_queried	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
 test_semantic_data_types.py::test_notes_attach_to_a_record_of_a_data_type	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
-test_semantic_data_types.py::test_a_record_is_reclassified_between_a_data_type_and_its_data_subtype	deferred	14	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_a_record_is_reclassified_between_a_data_type_and_its_data_subtype	ported	tests/unit/data_types_write.st	rc6 test_a_record_is_reclassified_between_a_data_type_and_its_data_subtype
 test_semantic_data_types.py::test_a_data_type_may_specialize_a_code_type	ported	tests/unit/semantic_query_shape.st	every query, check_query and to_planner call answers as rc6's (compare_semantic.py --strict)
-test_semantic_data_types.py::test_a_data_subtype_of_a_code_type_inherits_its_defaults_and_intents_and_requires_its_own_role	deferred	14	it runs an inherited intent and refuses a create without the role, writes of phase 5; its default reads are compared with rc6 in entity_read_fields.st
-test_semantic_data_types.py::test_the_new_types_own_required_field_and_enforced_rule_hold	deferred	14	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_a_later_data_extension_of_a_data_type_adds_no_required_field	deferred	14	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_a_data_subtype_of_a_code_type_inherits_its_defaults_and_intents_and_requires_its_own_role	ported	tests/unit/data_types_write.st	rc6 test_a_data_subtype_of_a_code_type_inherits_its_defaults_and_intents_and_requires_its_own_role
+test_semantic_data_types.py::test_the_new_types_own_required_field_and_enforced_rule_hold	ported	tests/unit/data_types_write.st	rc6 test_the_new_types_own_required_field_and_enforced_rule_hold
+test_semantic_data_types.py::test_a_later_data_extension_of_a_data_type_adds_no_required_field	deferred	15	it extends the data type with a data_extension statement, a kind Task 15 ports and the gate refuses until then
 test_semantic_data_types.py::test_the_inverse_on_a_code_type_is_optional	ported	tests/unit/statements_read.st	rc6 test_the_inverse_on_a_code_type_is_optional
-test_semantic_data_types.py::test_an_agent_proposes_a_type_and_a_person_accepts_it	deferred	14	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_what_a_data_type_may_not_declare	deferred	14	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_a_data_types_name_is_taken_once	deferred	14	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_an_agent_proposes_a_type_and_a_person_accepts_it	ported	tests/unit/data_types_write.st	rc6 test_an_agent_proposes_a_type_and_a_person_accepts_it
+test_semantic_data_types.py::test_what_a_data_type_may_not_declare	ported	tests/unit/data_types_write.st	rc6 test_what_a_data_type_may_not_declare
+test_semantic_data_types.py::test_a_data_types_name_is_taken_once	ported	tests/unit/data_types_write.st	rc6 test_a_data_types_name_is_taken_once
 test_semantic_data_types.py::test_a_retired_type_name_is_perennial_and_no_supertype	deferred	15	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_a_data_type_states_no_validity_yet	deferred	14	a data_type statement or a record of a data type checked when written
-test_semantic_data_types.py::test_code_installed_over_a_data_type_must_state_the_same_type	deferred	14	a data_type statement or a record of a data type checked when written
+test_semantic_data_types.py::test_a_data_type_states_no_validity_yet	ported	tests/unit/data_types_write.st	rc6 test_a_data_type_states_no_validity_yet
+test_semantic_data_types.py::test_code_installed_over_a_data_type_must_state_the_same_type	ported	tests/unit/data_types_write.st	rc6 test_code_installed_over_a_data_type_must_state_the_same_type (int)
 test_semantic_data_types.py::test_a_fresh_process_reads_records_of_a_data_type_without_its_code	ported	tests/unit/semantic_query_aggregate.st	rc6 test_a_fresh_process_reads_records_of_a_data_type_without_its_code: the second process's output
 test_semantic_notes.py::test_a_plain_write_of_an_undeclared_name_is_still_refused	ported	tests/unit/semantic_checks_crossed.st	rc6 test_a_plain_write_of_an_undeclared_name_is_still_refused: every step answers or refuses as rc6's does
 test_semantic_notes.py::test_a_note_is_read_through_notes_and_its_name_reads_none	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)

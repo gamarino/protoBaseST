@@ -169,6 +169,10 @@ EntityCases >> _withoutHeld
     (PBModule _isModuleClass: each) and: [([each moduleName] on: Error do: [:e | e return: nil]) notNil
       and: [each moduleName ~= held]]]).
 
+"The space at aPath opened again over the image's directory (import-code); a mode's runner opens its own kind."
+EntityCases >> _reopen: aPath
+  ^ PBObjectSpace storage: (PBFileStorage path: aPath) directory: PBModuleDirectory image.
+
 "The fixture file of a held module's code."
 EntityCases class >> codeFileOf: aModuleName
   aModuleName = 'acme_service' ifTrue: [^ '_acmeservice'].
@@ -195,7 +199,7 @@ EntityCases >> typeStep: op step: aStep tr: tr session: s
     name := db name.
     space close.
     held := nil.
-    space := PBObjectSpace storage: (PBFileStorage path: path) directory: PBModuleDirectory image.
+    space := self _reopen: path.
     db := space openDatabase: name.
     txs := Dictionary new.
     ^ nil].

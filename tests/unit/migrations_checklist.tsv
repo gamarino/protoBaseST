@@ -65,8 +65,8 @@ test_semantic_backfill.py::test_complete_is_never_set_over_a_record_in_a_cell_of
 test_semantic_backfill.py::test_complete_is_never_set_while_a_record_still_needs_conversion	deferred	15	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_a_record_written_in_the_old_shape_during_the_completing_batch_conflicts_it	deferred	15	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_batches_visit_each_cell_once	deferred	15	backfill, dry run and structural migrations accepted or run as writes
-test_semantic_backfill.py::test_reclassify_refuses_when_a_link_into_the_entity_would_break_its_target	deferred	14	backfill, dry run and structural migrations accepted or run as writes
-test_semantic_backfill.py::test_a_link_racing_a_reclassification_conflicts_it	deferred	14	backfill, dry run and structural migrations accepted or run as writes
+test_semantic_backfill.py::test_reclassify_refuses_when_a_link_into_the_entity_would_break_its_target	ported	tests/unit/data_types_write.st	rc6 test_reclassify_refuses_when_a_link_into_the_entity_would_break_its_target
+test_semantic_backfill.py::test_a_link_racing_a_reclassification_conflicts_it	ported	tests/unit/data_types_write.st	rc6 test_a_link_racing_a_reclassification_conflicts_it
 test_semantic_backfill.py::test_a_field_turned_into_a_role_is_refused_naming_its_migration	ported	tests/unit/entity_read_fields.st	every entity read answers as rc6's (compare_semantic.py --strict)
 test_semantic_backfill.py::test_a_conversion_never_creates_a_dangling_link	deferred	15	backfill, dry run and structural migrations accepted or run as writes
 test_semantic_backfill.py::test_a_target_removed_before_the_backfill_blocks_completion_until_the_record_is_repaired	deferred	15	backfill, dry run and structural migrations accepted or run as writes

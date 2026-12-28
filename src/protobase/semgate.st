@@ -331,14 +331,17 @@ PBSemanticWriteGate class >> _truthy: aValue
  aModel (a data type's statement declares its own elements and the inverses it adds to other types)."
 PBSemanticWriteGate class >> _declaredByDataTypes: anElement in: aModel
   | ids declaring |
-  ids := ((anElement at: 'provenance' ifAbsent: [#()]) ifNil: [#()]) asArray select: [:each |
-    PBStatements isStatementId: each].
+  ids := self _statementsOf: anElement.
+  ids isEmpty ifTrue: [^ false].
   declaring := Set new.
   (aModel at: 'entities' ifAbsent: [PBItemMap new]) keysAndValuesDo: [:name :entity |
-    (PBStatements isDataDeclared: entity) ifTrue: [
-      declaring addAll: (((entity at: 'provenance' ifAbsent: [#()]) ifNil: [#()]) asArray select: [:each |
-        PBStatements isStatementId: each])]].
+    (PBStatements isDataDeclared: entity) ifTrue: [declaring addAll: (self _statementsOf: entity)]].
   ^ ids allSatisfy: [:id | declaring includes: id].
+
+"The statements the provenance of a data-declared item names: every entry after its data modules (data:<module>)."
+PBSemanticWriteGate class >> _statementsOf: anItem
+  ^ ((anItem at: 'provenance' ifAbsent: [#()]) ifNil: [#()]) asArray reject: [:each |
+    (PBStatements _isText: each) and: [each beginsWith: PBStatements dataModulePrefix]].
 
 PBSemanticWriteGate class >> _featuresOf: anEntity in: aModel entities: theEntities into: aSet
   | relationship |

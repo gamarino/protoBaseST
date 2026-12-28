@@ -19,7 +19,7 @@ the chapters is explained in [Reading the Smalltalk of the model track](reading-
 > since protoBaseST writes the catalog an install adds); those of M7 are taught in a draft whose programs run but one
 > (protoBaseST writes entities of a kind whose rules it checks), those of M9 in a draft whose programs run but the one
 > that promotes a rule (Task 15), and those of M10 and M12 in drafts whose programs wait for protoBaseST to check the
-> rest of a kind's rules. A term of a chapter
+> rest of a kind's rules (M12's kind declared as data runs since phase 5, Task 14). A term of a chapter
 > not written yet is defined here ahead of it.
 
 | Term | Plain definition | Taught in | Smalltalk analogue |

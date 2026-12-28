@@ -327,6 +327,23 @@ explicit.
   `rules_reports_cluster_*.st`). *Four rows wait for data extensions:* the rc6 rows whose world accepts a data
   extension (three of `test_semantic_concept_audit.py`, one of `test_semantic_data_modules.py`) are Task 15's,
   which ports data extensions (P5-39).
+  *Entity types as data* (Task 14; decisions D110, P5-14 to P5-17, P5-24, P5-41): `proposeType:...`,
+  `reclassify:as:` and the five statement operations of `data_type` pass, with rc6's checks and texts. They deviate
+  from rc6 in three places. *No record class* (G3, P5-15): rc6 builds a Python class for a data type from the catalog
+  (`semantic/classes.py` `data_class`) and answers a record's type by that class; protoBaseST builds none. Every
+  entity record is a `PBEntityRecord` under its type name, a stored one of a type with no class here decodes as a
+  `PBOpaqueAtom` (P3-19), and a type is a value of the model, `PBEntityType` (`aSession typeNamed:`,
+  `aSession typeOf: aVersion`), the same for a code type and a data type. A program that asks `aVersion class` gets
+  the record's class, never the type; `typeOf:` is the question. *The code agreement* (G5, P5-17): rc6 refuses a data
+  type named like the type name of a Python class the code of the process registers; protoBaseST refuses one named
+  like the type a module class of the space's module directory declares, or a class `PBTypeRegistry` registers,
+  with the text naming the Smalltalk class and its module. A module class that is loaded but outside the space's
+  directory does not count, as a Python class that was never imported does not. *The audit of a new type's rules*
+  (P5-41): rc6 audits at commit every rule a statement change makes structural; protoBaseST audits there the rules
+  of a type the transaction's statements declare (its family is empty in the version read, so each report checks
+  none, and an exception in force refuses with rc6's text), and still refuses any other with Task 15's gate text.
+  The reclassification is rc6's, its D84 checks (an abstract, complete or disjoint target) left to Task 16's gate.
+  Tests: `tests/unit/data_types_write.st` (and `_group`, `_cluster`, `_p532`), `tests/interop/st_data_type_to_py.sh`.
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its

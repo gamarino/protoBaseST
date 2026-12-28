@@ -24,7 +24,14 @@
  This file is the standalone mode; the group and cluster modes are data_types_write_group.st and
  data_types_write_cluster.st (_task14modes.st), and P5-32 over proposeType: and reclassify:as: is
  data_types_write_p532.st. A space protoBaseST writes with these operations is read back by rc6 in
- ../interop/st_data_type_to_py.sh (run by data_types_to_py.st).
+ ../interop/st_data_type_to_py.sh (a test of its own: Task 2's harness, then a fresh rc6 process with no code for the
+ data types).
+
+ The checklist rows: test_semantic_data_types.py's rows routed to Task 14 and test_semantic_backfill.py's two
+ reclassification rows are ported here, one check each (test_code_installed_over_a_data_type_must_state_the_same_type
+ by two, one per value type). test_an_agent_proposes_a_type_and_a_person_accepts_it is crossed through the session
+ (propose of the kind data_type, with the agent's attribution; the agent interface's describe and list_entities): the
+ agent interface's propose and history are phase 6's (the agent write interface).
 
  Then what protoBaseST checks alone: the type values aSession typeNamed: and aSession typeOf: answer (PBEntityType:
  name, supertypes, linearization, isDeclaredAsData, provenance, describe, includes:; decision P5-24), the code
@@ -58,39 +65,41 @@ check := [:aLabel :aName | c that: aLabel is: (caseOf value: aName) equals: #()]
 mine := EntityCases run: cases group: 'task14_types' in: tree.
 theirs := EntityCases rc6: cases group: 'task14_types'.
 c that: 'rc6 ran the cases of the group task14_types' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-check value: 'rc6 test_a_record_is_reclassified_between_a_data_type_and_its_data_subtype, with reclassify''s refusals: every step answers or refuses as rc6''s does'
+check value: 'rc6 test_a_record_is_reclassified_between_a_data_type_and_its_data_subtype'
   value: 'a_record_is_reclassified_between_a_data_type_and_its_data_subtype'.
-check value: 'rc6 test_a_data_subtype_of_a_code_type_inherits_its_defaults_and_intents_and_requires_its_own_role: every step answers or refuses as rc6''s does'
+check value: 'rc6 test_a_data_subtype_of_a_code_type_inherits_its_defaults_and_intents_and_requires_its_own_role'
   value: 'a_data_subtype_of_a_code_type_inherits_its_defaults_and_intents_and_requires_its_own_role'.
-check value: 'rc6 test_the_new_types_own_required_field_and_enforced_rule_hold, with the value type and the audit report of the acceptance: every step answers or refuses as rc6''s does'
+check value: 'rc6 test_the_new_types_own_required_field_and_enforced_rule_hold'
   value: 'the_new_types_own_required_field_and_enforced_rule_hold'.
-check value: 'rc6 test_an_agent_proposes_a_type_and_a_person_accepts_it (the session''s propose with the agent''s attribution; the agent''s propose and history are phase 6): every step answers or refuses as rc6''s does'
+check value: 'rc6 test_an_agent_proposes_a_type_and_a_person_accepts_it'
   value: 'an_agent_proposes_a_type_and_a_person_accepts_it'.
-check value: 'rc6 test_what_a_data_type_may_not_declare (eight parameters), with data_type_item''s structure checks: every step answers or refuses as rc6''s does'
+check value: 'rc6 test_what_a_data_type_may_not_declare'
   value: 'what_a_data_type_may_not_declare'.
-check value: 'rc6 test_a_data_types_name_is_taken_once, never replaced nor retracted: every step answers or refuses as rc6''s does'
+check value: 'rc6 test_a_data_types_name_is_taken_once'
   value: 'a_data_types_name_is_taken_once'.
-check value: 'rc6 test_a_data_type_states_no_validity_yet: every step answers or refuses as rc6''s does'
+check value: 'rc6 test_a_data_type_states_no_validity_yet'
   value: 'a_data_type_states_no_validity_yet'.
-check value: 'rc6 _check_data_statement (no qualifiers, the subject is the type it declares, an Extension field check): every step answers or refuses as rc6''s does'
+check value: 'rc6 _check_data_statement: a data type takes no qualifiers and names its subject'
   value: 'a_data_type_takes_no_qualifiers_and_names_its_subject'.
 
 "=== reclassification (crossed) ==="
 mine := EntityCases run: cases group: 'task14_reclassify' in: tree.
 theirs := EntityCases rc6: cases group: 'task14_reclassify'.
 c that: 'rc6 ran the cases of the group task14_reclassify' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-check value: 'rc6 test_reclassify_refuses_when_a_link_into_the_entity_would_break_its_target, with the units it reads: every step answers or refuses as rc6''s does'
+check value: 'rc6 test_reclassify_refuses_when_a_link_into_the_entity_would_break_its_target'
   value: 'reclassify_refuses_when_a_link_into_the_entity_would_break_its_target'.
-check value: 'rc6 test_a_link_racing_a_reclassification_conflicts_it: every step answers or refuses as rc6''s does'
+check value: 'rc6 test_a_link_racing_a_reclassification_conflicts_it'
   value: 'a_link_racing_a_reclassification_conflicts_it'.
 
 "=== code installed over a data type (crossed; one process per value type on rc6's side) ==="
-#('str' 'int') do: [:valueType |
-  mine := EntityCases run: cases group: 'task14_code_' , valueType in: tree.
-  theirs := EntityCases rc6: cases group: 'task14_code_' , valueType.
-  check value: 'rc6 test_code_installed_over_a_data_type_must_state_the_same_type (' , valueType
-      , '): every step answers or refuses as rc6''s does'
-    value: 'code_installed_over_a_data_type_declared_with_' , valueType].
+mine := EntityCases run: cases group: 'task14_code_str' in: tree.
+theirs := EntityCases rc6: cases group: 'task14_code_str'.
+check value: 'rc6 test_code_installed_over_a_data_type_must_state_the_same_type (str)'
+  value: 'code_installed_over_a_data_type_declared_with_str'.
+mine := EntityCases run: cases group: 'task14_code_int' in: tree.
+theirs := EntityCases rc6: cases group: 'task14_code_int'.
+check value: 'rc6 test_code_installed_over_a_data_type_must_state_the_same_type (int)'
+  value: 'code_installed_over_a_data_type_declared_with_int'.
 
 "=== what protoBaseST checks alone ==="
 refused := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e return: { e class name. e messageText }]].

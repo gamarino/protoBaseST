@@ -2657,6 +2657,26 @@ entity must hold its one ends and a member of each `1..*` end (rc6 `_check_cardi
 A record of a catalog type is saved as rc6 saves one of its semantic class (the format-4 envelope; P5-4) and read
 back as an opaque atom of its type name.
 
+**Entity types as data and reclassification** (phase 5, Task 14; decisions D110, P5-14 to P5-17, P5-24, P5-41). A
+type is a value of the model, the same for a type a module declares and one declared as data; no class is built for
+a data type (P5-15, [deviations](deviations.md#transactions-and-storage)).
+
+| Message | Meaning |
+|---|---|
+| `aSession proposeType: aTypeName supertypes: anArray elements: anArray entity: aMapOrNil` (and `...module: aName`) | rc6 declare_type: proposes a data_type statement about the free type name aTypeName whose value is the Extension item of the data module `data:<module>` (`'data'` when nil) declaring the type with its supertypes (entity types of the model, code or data), its elements (S1-D descriptors, intents and invariants, or items; an expression may be text) and the descriptive entity-level fields (meaning, label, help, synonyms); answers its id. `accept:` makes it compose; `replace:with:reason:` and `retract:reason:` of a data type are refused with rc6's texts. Refused with rc6's texts: a name that is taken, retired, an enumeration's, or not two dotted identifiers; a supertype unknown, retired or a relationship; an intent, a maintained aggregate, a default; qualifiers; a name a module class of the space's directory, or `PBTypeRegistry`, gives a type (P5-17). `propose: 'data_type' about: aTypeName value: aMap` is the same, its value `{supertypes, elements, entity, module}`. |
+| `aSession typeNamed: aTypeName` | The `PBEntityType` of a current type of the session's composed catalog; `PBValidationError` "The semantic catalog describes no type '<name>'" (or "no current type '<name>': it is retired"). |
+| `aSession typeOf: aVersionOrHandle` | The `PBEntityType` of the type of a version's record (or of the record a handle's cell holds, read as rc6's get reads it); rc6's `type(record).__type_name__` (P5-24). There is no unary `type` on a version: a version answers its catalog's field names. |
+| `aType name`, `supertypes`, `linearization`, `isDeclaredAsData`, `provenance`, `describe`, `includes: aTypeName` | The type name; its declared supertypes; its C3 linearization, itself first; whether a data_type statement declared it; the composed entity's provenance; the session's `describe:` of it; whether aTypeName is the type or a subtype. Immutable; equal when the name and the verified model are the same. |
+| `aSession reclassify: aHandle as: aTypeName` | rc6 reclassify: the cell gets a record of aTypeName holding the same state and persisted parents. aTypeName is an entity type the cell's type is, or a supertype of; the record holds only what it declares and every required field of it (a default does not count); each end of the current type with an inverse links a type aTypeName is; a link without an inverse into the entity whose declared target the current type satisfies and aTypeName does not refuses it, reading the cells that can hold such a link (their names and cells recorded, so a racing link conflicts it). The same type writes nothing. |
+
+At commit, the rules of a type the transaction's statements declare are audited over its family in the version read
+(empty: each report checks none and is stored in `__semanticReports`), and an exception in force to one of them is
+refused with rc6's text. A plain object view gives an entity record its type's implicit parents from the verified
+catalog of the version its reader reads (G4, P5-16). Tests: `tests/unit/data_types_write.st` (crossed with rc6 case by
+case; `data_types_write_group.st`, `data_types_write_cluster.st` the other modes, `data_types_write_p532.st` P5-32),
+`tests/interop/st_data_type_to_py.sh` (rc6's verifier and sweeps over a space protoBaseST wrote, and a fresh rc6
+process with no code for the data types reading them).
+
 | Key | Task | rc6 check |
 |---|---|---|
 | `#installModule`, `#setCatalogObject` (enabled) | 7 | `transactions.py:3694` install_module, `registry.py:1141`, `:1154`; `transactions.py:3922` set_catalog_object; the semantic catalog an install writes: Task 8 (`semantic/store.py:107` merged_model, `transactions.py:4146`) |
@@ -2666,15 +2686,15 @@ back as an opaque atom of its type name.
 | `#audit` (enabled) | 12 | `semantic/rules.py:459` audit |
 | `#note`, `#acceptPolicy` (enabled) | 13 | `semantic/session.py:399` note, `semantic/notes.py:53`, `:70`; `transactions.py:2497` accept_policy, `semantic/statements.py:1663` |
 | `#proposeExtension` | 15 (moved from 13, P5-39) | `session.py:340` extend |
-| `#reclassify`, `#proposeType` | 14 | `semantic/entities.py:2017`; `semantic/session.py:357` declare_type |
+| `#reclassify`, `#proposeType` (enabled) | 14 | `semantic/entities.py:2017`; `semantic/session.py:357` declare_type |
 | `#proposeMigration`, `#promote`, `#backfill` | 15 | `semantic/session.py:324`, `semantic/migrations.py:1389`; `session.py:1106`, `migrations.py:2072`; `migrations.py:1848` |
-| `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query (enabled); 14 data_type; 15 migration and data_extension (P5-39); 13 every other kind (enabled) | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
+| `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query (enabled); 14 data_type (enabled); 15 migration and data_extension (P5-39); 13 every other kind (enabled) | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
 | `{ #maintainedAggregate }` (enabled) | 9 | `semantic/entities.py:1254` _write and _propagate (computed_stored), `:609` |
 | `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }`, `{ #endIndex }` (enabled) | 10 | `semantic/constraints.py:409`, `:149`; `entities.py:1731` (D108), `:1835`, `:1700-1706` (index_by) |
 | `{ #invariants }`, `{ #relationshipInvariants }`, `{ #versionBinding }` (enabled) | 11 | `semantic/constraints.py:203`, `:610`; `semantic/entities.py:1266` |
 | `{ #warnedRules }`, `{ #auditedRules }` (enabled) | 12 | `semantic/rules.py:162` commit_reports |
 | `{ #dataExtensions }` | 15 (moved from 13, P5-39) | `semantic/statements.py:626` |
-| `{ #dataTypes }` | 14 | `semantic/statements.py:609` |
+| `{ #dataTypes }` (enabled) | 14 | `semantic/statements.py:609`; an entity a data module declares, and an element only data_type statements declared (P5-41) |
 | `{ #migrations }` | 15 | `semantic/entities.py:553` |
 | `{ #abstract }`, `{ #complete }`, `{ #disjoint }`, `{ #bounds }`, `{ #enumerations }`, `{ #transitions }` | 16 | `semantic/entities.py:2882`, `:2893`, `semantic/constraints.py:519`, `entities.py:2905`, `:2929` |
 

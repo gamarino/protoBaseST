@@ -22,6 +22,24 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **Entity types as data and reclassification** (phase 5, Task 14; decisions D110, P5-14 to P5-17, P5-24, P5-41). A
+  transaction's semantic session declares a new entity type as data: `proposeType:supertypes:elements:entity:`
+  (and `...module:`) proposes a `data_type` statement, and its acceptance makes the type compose, with its fields,
+  relations, invariants and descriptive fields, under a code or data supertype; its records are created, read,
+  linked and checked like any other. Every rc6 check and text of the kind is ported: the name must be free (no
+  module class of the space's directory, and no class `PBTypeRegistry` registers, may give the type that name), and
+  a data type declares no intent, maintained aggregate, default or qualifier, and cannot be replaced or retracted.
+  `aSession typeNamed:` and `aSession typeOf: aVersion` answer a type as a value, `PBEntityType` (name, supertypes,
+  linearization, provenance, describe, includes:), the same for a code type and a data type; no class is built for
+  a data type (a deviation from rc6). `reclassify:as:` moves an entity to a subtype or supertype of its type,
+  keeping its identity, state and links, with rc6's checks: a required field the record lacks, an end the target
+  type cannot hold, and a link into the entity whose target the new type does not satisfy are refused, and a link
+  that races the reclassification conflicts it. The rules of a type a transaction declares are audited at its
+  commit, as rc6's. A plain object view now gives an entity record its type's implicit parents from the verified
+  catalog, closing the not-done entry on records read outside a semantic session. rc6 reads a space protoBaseST
+  wrote with data types, also in a fresh process with no code for them (`tests/interop/st_data_type_to_py.sh`).
+  Migrations, data extensions and the D84 features (abstract, complete, disjoint) stay refused by the write gate,
+  for Tasks 15 and 16.
 - **Rule levels, audits, and commit and write reports** (phase 5, Task 12; decision P5-40). A transaction's semantic
   session writes `rule_level`, `rule_exception` and `verified_query` statements, with rc6's checks and texts (a
   checked level on a rule a commit cannot check, an exception away from the rule's declaration, a verified query
