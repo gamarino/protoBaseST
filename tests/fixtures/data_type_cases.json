@@ -1,5 +1,5 @@
 {
- "about": "The data-type and reclassification cases of phase 5, Task 14, over the kit's acme_sales (and rc6's fixture module acme_reclass, and acme_service, whose code a case makes loadable only after the type is accepted: source lazy:acme_service). They extend the step language of tests/fixtures/statement_write_cases.json: declare-type {type, supertypes?, elements?, entity?, module?, label?} (rc6 declare_type, protoBaseST proposeType:supertypes:elements:entity:module:; the answer is the new id as text), reclassify {target, type}, record-type {target} (the type name of the entity's record: rc6 type(record).__type_name__, protoBaseST (aSession typeOf: aVersion) name), import-code {module} (the module's code becomes loadable in the process: protoBaseST loads its fixture file and reopens the space over the image's modules; rc6 imports it at the install through its mapping), agent-describe {type, key} (the field of the agent's describe) and agent-list {type} (whether the agent's list_entities lists the type). Run by tests/interop/py_rc6_entity_writes.py (rc6) and tests/unit/_entitycases.st (protoBaseST); the outcomes are compared exactly.",
+ "about": "The data-type and reclassification cases of phase 5, Task 14, over the kit's acme_sales (and rc6's fixture module acme_reclass, and acme_service, whose code a case makes loadable only after the type is accepted: source lazy:acme_service). They extend the step language of tests/fixtures/statement_write_cases.json: declare-type {type, supertypes?, elements?, entity?, module?, label?} (rc6 declare_type, protoBaseST proposeType:supertypes:elements:entity:module:; the answer is the new id as text), reclassify {target, type}, record-type {target} (the type name of the entity's record: rc6 type(record).__type_name__, protoBaseST (aSession typeOf: aVersion) name), import-code {module} (the module's code becomes loadable in the process: protoBaseST loads its fixture file and reopens the space over the image's modules; rc6 imports it at the install through its mapping), agent-describe {type, key} (the field of the agent's describe) and agent-list {type} (whether the agent's list_entities lists the type). Run by tests/interop/py_rc6_entity_writes.py (rc6) and tests/unit/_entitycases.st (protoBaseST); the outcomes are compared exactly. Fix round 1 adds view-read {target, attr} (the attribute read off the cell's record outside the session, through the transaction: rc6 getattr(tr.get_mutable(cell), attr), protoBaseST (tr view: (tr getMutable: cell)) at: attr) and space-view-read {target, attr} (the same on the current version's record with no reader current: rc6 getattr(snapshot.get_mutable(cell), attr) outside any reader block, protoBaseST (space view: (snapshot getMutable: cell)) at: attr).",
  "cases": [
   {
    "group": "task14_types",
@@ -1209,6 +1209,220 @@
       },
       "colour": 1
      }
+    }
+   ]
+  },
+  {
+   "group": "task14_types",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "implicit_parents_of_a_data_type_in_the_declaring_transaction_and_through_the_space",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.sales.WebOrder",
+     "label": "web_type",
+     "supertypes": [
+      "acme.sales.Order"
+     ]
+    },
+    {
+     "op": "accept",
+     "id": "web_type",
+     "label": "web_ok"
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.sales.MobileOrder",
+     "label": "mobile_type",
+     "supertypes": [
+      "acme.sales.WebOrder"
+     ]
+    },
+    {
+     "op": "accept",
+     "id": "mobile_type",
+     "label": "mobile_ok"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "label": "company"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "label": "bob"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Order",
+     "with": [
+      [
+       "number",
+       1
+      ],
+      [
+       "date",
+       {
+        "date": "2026-01-01"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ],
+     "label": "order"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.WebOrder",
+     "with": [
+      [
+       "number",
+       2
+      ],
+      [
+       "date",
+       {
+        "date": "2026-01-01"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ],
+     "label": "web"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.MobileOrder",
+     "with": [
+      [
+       "number",
+       3
+      ],
+      [
+       "date",
+       {
+        "date": "2026-01-01"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ],
+     "label": "mobile"
+    },
+    {
+     "op": "view-read",
+     "target": "order",
+     "attr": "state"
+    },
+    {
+     "op": "view-read",
+     "target": "web",
+     "attr": "state"
+    },
+    {
+     "op": "view-read",
+     "target": "mobile",
+     "attr": "state"
+    },
+    {
+     "op": "read",
+     "target": "mobile",
+     "attr": "state"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "space-view-read",
+     "target": "order",
+     "attr": "state"
+    },
+    {
+     "op": "space-view-read",
+     "target": "web",
+     "attr": "state"
+    },
+    {
+     "op": "space-view-read",
+     "target": "mobile",
+     "attr": "state"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "view-read",
+     "target": "mobile",
+     "attr": "state"
+    },
+    {
+     "op": "commit"
     }
    ]
   },

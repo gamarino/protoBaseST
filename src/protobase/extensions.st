@@ -711,12 +711,11 @@ PBObjectView >> _readContext
 
 "The implicit parents a plain view gives an entity record read outside a semantic session (decision P5-16, G4; rc6
  gives every instance of a semantic class its implicit parent in any read, its type name, then a data type's
- supertypes): an entity record (a PBEntityRecord, or a stored record of a type with no class here, a PBOpaqueAtom)
- whose type the verified catalog of the version the reader reads describes takes its type name, then, for a data
+ supertypes, classes.py data_class): an entity record (a PBEntityRecord, or a stored record of a type with no class
+ here, a PBOpaqueAtom) whose type the verified catalog the view reads describes takes its type name, then, for a data
  type, its supertypes; a PBEntityRecord whose type no catalog describes takes its type name (a code type needs no
  catalog: PBEntityReader class >> codeImplicitBlock); any other record takes none. The catalog is read only for an
- entity record, once per lookup, from the version a transaction read (no precondition is recorded) or the
- snapshot's; a version whose catalog cannot be verified gives no catalog."
+ entity record, once per lookup (_verifiedModelOrNil); a catalog that cannot be verified gives none."
 PBObjectView >> _implicitBlock
   | model asked |
   asked := false.
@@ -735,13 +734,18 @@ PBObjectView >> _implicitBlock
               ifTrue: [{ typeName } , ((entity at: 'supertypes' ifAbsent: [#()]) ifNil: [#()]) asArray]
               ifFalse: [{ typeName }]]]].
 
-"The verified model of the version the view's reader reads (a transaction's: the version it read), nil for a space or
- a version whose catalog is absent or cannot be verified."
+"The verified catalog the view reads, as rc6's record classes see it: a transaction's is the catalog its session
+ composes, its own installs and statements included (rc6 _operations builds the data classes of the transaction's
+ model, session.py:236), read outside its read set as the session reads it; a snapshot's is its version's; a
+ space's is the current version of the database its fallback registry is bound to (PBObjectSpace >>
+ _fallbackSnapshot; rc6's data classes are the process's). Nil when there is none or it cannot be verified."
 PBObjectView >> _verifiedModelOrNil
   ^ [| snapshot |
      snapshot := (reader isKindOf: (Smalltalk at: #PBTransaction))
-       ifTrue: [reader database snapshotAt: reader snapshotRef]
-       ifFalse: [(reader isKindOf: (Smalltalk at: #PBSnapshot)) ifTrue: [reader] ifFalse: [nil]].
+       ifTrue: [(Smalltalk at: #_PBTransactionVersion) on: reader]
+       ifFalse: [(reader isKindOf: (Smalltalk at: #PBSnapshot))
+         ifTrue: [reader]
+         ifFalse: [(reader isKindOf: (Smalltalk at: #PBObjectSpace)) ifTrue: [reader _fallbackSnapshot] ifFalse: [nil]]].
      snapshot isNil ifTrue: [nil] ifFalse: [(Smalltalk at: #PBSemanticStore) verifiedModelOf: snapshot]]
     on: PBDBError do: [:e | e return: nil].
 

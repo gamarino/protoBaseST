@@ -95,12 +95,24 @@ PBSemanticStore class >> verifiedModelOf: aSnapshot
  commit merges no registry root and changes no statement in force, or one whose installs write no catalog and whose
  statements change nothing in force)."
 PBSemanticStore class >> _pendingVerifiedModelOf: aSnapshot
-  | transaction listed stored items merged pending changes |
+  | transaction installState statementItems kept model |
   transaction := aSnapshot _transactionOrNil.
   transaction isNil ifTrue: [^ nil].
+  installState := transaction _installState.
+  statementItems := transaction _statementState items.
+  (installState isPending or: [transaction _statementState changes]) ifFalse: [^ nil].
+  "A function of the version read and the two immutable pending states: composed and verified once per pending
+   state, not at every read of a write (Task 14 fix round 1: a create after an accept read it a dozen times)."
+  kept := transaction _pendingModelFor: installState items: statementItems.
+  kept isNil ifFalse: [^ kept].
+  model := self _composePendingModelOf: aSnapshot transaction: transaction.
+  model isNil ifTrue: [^ nil].
+  ^ transaction _keepPendingModel: model for: installState items: statementItems.
+
+PBSemanticStore class >> _composePendingModelOf: aSnapshot transaction: transaction
+  | listed stored items merged pending changes |
   pending := transaction _installState isPending.
   changes := transaction _statementState changes.
-  (pending or: [changes]) ifFalse: [^ nil].
   listed := self listedModulesOf: aSnapshot.
   stored := PBCatalogModel fromAtoms: aSnapshot.
   "rc6 session _read: the stored statements and this transaction's pending ones (transaction nil, sequence their

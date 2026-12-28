@@ -371,7 +371,7 @@ PBTxState _initializeMarks.
 "=== PBTransaction ============================================================="
 
 Object subclass: #PBTransaction
-  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built attribution semanticVersions installs installCommit semanticTouched statements reports'
+  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built attribution semanticVersions installs installCommit semanticTouched statements reports pendingModel'
   classVariableNames: 'SemanticScope'.
 
 "A transaction on aDatabase's current version (PBDatabase >> newTransaction)."
@@ -464,6 +464,9 @@ PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRo
   "The audits the commit writes and the reports of its commit (semcommit.st, _PBReportState; rc6 _audit_reports,
    _commit_reports; phase 5, Task 12)."
   reports := Atom on: _PBReportState empty.
+  "The verified model the commit would write, kept for the pending state it was composed from
+   (PBSemanticStore _pendingVerifiedModelOf:): { the _PBInstallState. the statement items. the model }, or nil."
+  pendingModel := Atom on: nil.
   ^ self.
 
 "Database.run's attempt this transaction is (cluster/round.st's held retries): aCaller, the one
@@ -981,6 +984,21 @@ PBTransaction >> _stagingStatements
   ^ state.
 
 "The pending statement items as rc6's _pending_items gives them (transaction nil, sequence their position)."
+"The verified model kept for this transaction's pending installs and statements, or nil when it was composed for
+ another pending state (or never). Both states are immutable values replaced as a whole, so their identity names one
+ composition: a function of the version read, the installs and the statements staged."
+PBTransaction >> _pendingModelFor: anInstallState items: anItems
+  | kept |
+  kept := pendingModel value.
+  kept isNil ifTrue: [^ nil].
+  ((kept at: 1) == anInstallState and: [(kept at: 2) == anItems]) ifFalse: [^ nil].
+  ^ kept at: 3.
+
+"Keep aModel as the verified model of the pending state anInstallState and anItems (replacing what was kept)."
+PBTransaction >> _keepPendingModel: aModel for: anInstallState items: anItems
+  pendingModel swap: [:current | { anInstallState. anItems. aModel }].
+  ^ aModel.
+
 PBTransaction >> _pendingStatementItems
   ^ statements value pendingItems.
 

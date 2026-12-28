@@ -203,6 +203,15 @@ EntityCases >> typeStep: op step: aStep tr: tr session: s
     db := space openDatabase: name.
     txs := Dictionary new.
     ^ nil].
+  op = 'view-read' ifTrue: [
+    "The attribute read off the cell's record outside the session, through the transaction (rc6 getattr on the
+     record tr.get_mutable answers: its class's implicit parents; fix round 1, G4)."
+    ^ self form: ((tr view: (tr getMutable: (self cellOf: (aStep at: 'target')))) at: (aStep at: 'attr'))].
+  op = 'space-view-read' ifTrue: [| snap |
+    "The same through the space, no reader current: the record of the current version, viewed by the space (rc6
+     getattr outside any reader block resolves with the space's fallback)."
+    snap := db snapshotAt: db history first.
+    ^ self form: ((space view: (snap getMutable: (self cellOf: (aStep at: 'target')))) at: (aStep at: 'attr'))].
   op = 'agent-describe' ifTrue: [
     ^ self deep: (((PBAgentRead on: self _currentSession) describe: (aStep at: 'type')) at: (aStep at: 'key') ifAbsent: [nil])].
   op = 'agent-list' ifTrue: [

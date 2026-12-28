@@ -327,15 +327,21 @@ PBSemanticWriteGate class >> _truthy: aValue
   ^ PBComposition _truthy: aValue.
 
 "Whether every statement that declared the data-declared element anElement is a data_type (Task 14) rather than a
- data_extension (Task 15): the statement ids of its provenance are all among those of the data-declared entities of
- aModel (a data type's statement declares its own elements and the inverses it adds to other types)."
+ data_extension (Task 15): each statement id of its provenance is the declaring statement of a data-declared entity of
+ aModel, the first statement its provenance names (rc6 _check_data_statement's declared_by and declaring: the
+ data_type statement that made the entity comes first; a data type's statement declares its own elements and the
+ inverses it adds to other types). An extension of a data type appends its own id to the entity's provenance
+ (compose.py _own_folds, statements.py named), so it is never a declaring statement: an element it adds or changes
+ reaches #dataExtensions (fix round 1)."
 PBSemanticWriteGate class >> _declaredByDataTypes: anElement in: aModel
   | ids declaring |
   ids := self _statementsOf: anElement.
   ids isEmpty ifTrue: [^ false].
   declaring := Set new.
-  (aModel at: 'entities' ifAbsent: [PBItemMap new]) keysAndValuesDo: [:name :entity |
-    (PBStatements isDataDeclared: entity) ifTrue: [declaring addAll: (self _statementsOf: entity)]].
+  (aModel at: 'entities' ifAbsent: [PBItemMap new]) keysAndValuesDo: [:name :entity | | own |
+    (PBStatements isDataDeclared: entity) ifTrue: [
+      own := self _statementsOf: entity.
+      own isEmpty ifFalse: [declaring add: own first]]].
   ^ ids allSatisfy: [:id | declaring includes: id].
 
 "The statements the provenance of a data-declared item names: every entry after its data modules (data:<module>)."

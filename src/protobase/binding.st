@@ -488,6 +488,20 @@ PBSpaceRegistries >> boundFor: aName names: anArray key: aKey origin: anOrigin
  of a stale database bound to another list (the first in code-point order of the names); PBUserError when
  the bound lists are of several module sets; else the most recent binding's registry."
 PBSpaceRegistries >> fallback
+  | newest |
+  newest := self _fallbackBinding.
+  newest isNil ifTrue: [^ nil].
+  ^ self registryOf: newest value database: newest key.
+
+"The name of the database whose binding the fallback registry is (fallback), or nil when none is bound; the same
+ refusals as fallback."
+PBSpaceRegistries >> fallbackDatabaseName
+  | newest |
+  newest := self _fallbackBinding.
+  ^ newest isNil ifTrue: [nil] ifFalse: [newest key].
+
+"The database name -> binding the fallback reads: the most recent binding of the one module set; nil when none."
+PBSpaceRegistries >> _fallbackBinding
   | current bound sets newest |
   current := table value.
   bound := Dictionary new.
@@ -508,7 +522,7 @@ PBSpaceRegistries >> fallback
   newest := nil.
   bound keysAndValuesDo: [:name :binding |
     (newest isNil or: [binding seq > newest value seq]) ifTrue: [newest := name -> binding]].
-  ^ self registryOf: newest value database: newest key.
+  ^ newest.
 
 "--- reloadRegistry: ---"
 

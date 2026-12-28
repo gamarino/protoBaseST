@@ -1,4 +1,4 @@
-"EXPECT: ok 28"
+"EXPECT: ok 32"
 "Entity types as data and reclassification (phase 5, Task 14; decision D110 and its answers P5-14 to P5-17, P5-24):
  proto_db v2.0.0rc6 semantic/session.py declare_type :357 and the data_type statement it proposes
  (semantic/statements.py _check_new_type_name :334, _check_data_type :609, _check_new_type :774,
@@ -43,12 +43,12 @@ Import from: '_check'.
 Import from: '_entitycases'.
 
 | c scratch tree cases mine theirs caseOf check refused space db tr s visit type sub version order web view snap
-  rows gate |
+  rows gate dir done written |
 c := Check new.
 "The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
  as a skip (semantic_write_gate.st)."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 28 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 32 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -81,6 +81,8 @@ check value: 'rc6 test_a_data_type_states_no_validity_yet'
   value: 'a_data_type_states_no_validity_yet'.
 check value: 'rc6 _check_data_statement: a data type takes no qualifiers and names its subject'
   value: 'a_data_type_takes_no_qualifiers_and_names_its_subject'.
+check value: 'rc6 classes.py data_class: a data type''s implicit parents in the declaring transaction (tr view:) and through the space (space view:), as rc6''s record classes give them (G4, fix round 1)'
+  value: 'implicit_parents_of_a_data_type_in_the_declaring_transaction_and_through_the_space'.
 
 "=== reclassification (crossed) ==="
 mine := EntityCases run: cases group: 'task14_reclassify' in: tree.
@@ -179,6 +181,45 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
  c that: '... and so does a transaction''s object view'
    is: ((tr view: (tr getMutable: order last name)) at: 'state') equals: 'open'.
  tr abort]
+  ensure: [space close].
+
+"=== a data extension of a data type, over a space rc6 wrote (fix round 1): the extension is Task 15's, so a write
+ that reaches the elements it adds is refused under #dataExtensions, while a data type nothing extends passes as a
+ data type. rc6's half: ../interop/_rc6_data_extension_space.sh, as rc6's
+ test_a_later_data_extension_of_a_data_type_adds_no_required_field writes it ==="
+dir := tree , '/rc6-data-extension'.
+done := OSProcess run: 'bash' arguments: { '../interop/_rc6_data_extension_space.sh'. 'write'. dir }.
+written := EntityCases json parse: ((done output lines detect: [:line | line beginsWith: '{'] ifNone: ['{}'])).
+space := PBObjectSpace storage: (PBFileStorage path: dir).
+[| model crew masked |
+ db := space openDatabase: 'db'.
+ s := (db snapshotAt: db history first) semanticSession.
+ masked := [:aList | (aList ifNil: [#()]) asArray collect: [:each |
+   (PBStatements isStatementId: each) ifTrue: ['<stmt>'] ifFalse: [each]]].
+ crew := ((s describe: 'acme.service.Visit') at: 'attributes') asArray detect: [:each | (each at: 'name') = 'crew'] ifNone: [nil].
+ c that: 'rc6 wrote the space (its required crew refused, the optional one accepted), and protoBaseST reads the extension''s element and the type''s provenance as rc6 does'
+   is: { done exitCode. (written at: 'required_refusal' ifAbsent: [nil]) notNil.
+     crew isNil ifTrue: [nil] ifFalse: [crew at: 'value_type'].
+     crew isNil ifTrue: [nil] ifFalse: [masked value: (crew at: 'provenance')].
+     masked value: ((s describe: 'acme.service.Visit') at: 'provenance') }
+   equals: { 0. true. ((written at: 'crew' ifAbsent: [Dictionary new]) at: 'value_type' ifAbsent: ['rc6 wrote none']).
+     ((written at: 'crew' ifAbsent: [Dictionary new]) at: 'provenance' ifAbsent: [#()]) asArray.
+     (written at: 'visit_provenance' ifAbsent: [#()]) asArray }.
+ model := s _verified.
+ c that: 'a write over the data type its data extension extends reaches #dataExtensions; one over the data type nothing extends reaches #dataTypes only (rc6 compose: the extension''s id joins the entity''s provenance, it never declares it)'
+   is: ({ #update -> 'acme.service.Visit' -> #dataExtensions. #create -> 'acme.service.Call' -> #dataExtensions.
+       #create -> 'acme.service.Call' -> #dataTypes } collect: [:each |
+     (PBSemanticWriteGate featuresReachedBy: each key key in: model for: each key value)
+       anySatisfy: [:key | key asArray = { each value }]])
+   equals: #(true false true).
+ tr := db newTransaction.
+ [| ts |
+  ts := tr semanticSession.
+  c that: 'rc6 test_a_later_data_extension_of_a_data_type_adds_no_required_field: an update of the field the extension adds is refused with Task 15''s gate text, and a create of a data type nothing extends is not'
+    is: { refused value: [ts update: (PBMutableObject name: (written at: 'visit' ifAbsent: ['none'])) with: { 'crew' -> 3 }].
+      refused value: [ts create: 'acme.service.Call' with: { 'minutes' -> 5 }] }
+    equals: { { #PBNotSupportedError. PBSemanticWriteGate textOf: { #dataExtensions } }. 'no error' }]
+   ensure: [tr abort]]
   ensure: [space close].
 
 "=== the gate rows this task enables ==="

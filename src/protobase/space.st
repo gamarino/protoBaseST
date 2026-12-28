@@ -346,6 +346,16 @@ PBObjectSpace >> view: aRecord
 PBObjectSpace >> _readerRegistry
   ^ self fallbackRegistry.
 
+"The snapshot of the current version of the database whose binding the fallback registry is (fallbackRegistry), or
+ nil when none is bound: the version whose catalog a view the space makes reads for an entity record's implicit
+ parents (decision P5-16, G4; PBObjectView >> _verifiedModelOrNil)."
+PBObjectSpace >> _fallbackSnapshot
+  | name db |
+  name := registries fallbackDatabaseName.
+  name isNil ifTrue: [^ nil].
+  db := self openDatabase: name.
+  ^ PBSnapshot basicNew _setRoot: db _currentRoot database: db.
+
 "What decides the registry of a view made by the space, compared by PBObjectView >> = without building it:
  the space itself, since its fallback changes with the bindings (two views of one space are equal when their
  records are)."

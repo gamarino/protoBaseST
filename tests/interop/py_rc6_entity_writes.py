@@ -365,6 +365,16 @@ class Case:
             return type(s.get(self.entity(step["target"])).record).__type_name__
         if op == "import-code":             # the mapping imports the module's code at its install
             return None
+        if op == "view-read":               # getattr on the record tr.get_mutable answers, tr the current reader
+            from proto_db import resolution     # (protoBaseST's tr view: names its reader): its class's parents
+            token = resolution.set_reader(tr)
+            try:
+                return self.form(getattr(tr.get_mutable(self.labels[step["target"]]), step["attr"]))
+            finally:
+                resolution.reset_reader(token)
+        if op == "space-view-read":         # the same on the current version's record, no reader current
+            snapshot = self.db.snapshot_at(self.db.history()[0])
+            return self.form(getattr(snapshot.get_mutable(self.labels[step["target"]]), step["attr"]))
         if op == "agent-describe":
             from proto_db.agent import operations
             return self.deep(operations.describe(self.db, step["type"]).get(step["key"]))
