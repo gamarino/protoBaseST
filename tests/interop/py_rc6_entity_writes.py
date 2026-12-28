@@ -383,6 +383,57 @@ class Case:
             return step["type"] in [e["type_name"] for e in operations.list_entities(self.db)["entities"]]
         return NotImplemented
 
+    def migration_step(self, op: str, step: dict, tr, s):
+        """The migration, promotion, backfill, dry-run and data-extension steps of Task 15, or NotImplemented."""
+        from proto_db.semantic import migrations
+        if op == "declare-migration":       # declare_migration(step["migration"], subject, to=, conversion=, reason=)
+            options = {key: step[key] for key in ("to", "conversion", "reason") if key in step}
+            return self.statement(step, s.declare_migration(step["migration"], step["subject"], **options))
+        if op == "replace-migration":       # the value in force with 'set' put over it (a map merged one level)
+            sid = self.sid(step["id"])
+            value = dict(next(item for item in s.statements() if item["id"] == sid)["value"])
+            for key, change in step["set"].items():
+                value[key] = {**value[key], **change} if isinstance(change, dict) and isinstance(value.get(key), dict) \
+                    else change
+            return self.statement(step, s.replace(sid, value, reason=step.get("reason")))
+        if op == "promote":
+            options = {"to": step["to"]} if "to" in step else {}
+            return self.statement(step, s.promote(step["subject"], reason=step.get("reason"), **options))
+        if op == "extend":
+            options = {key: step[key] for key in ("entity", "module") if key in step}
+            return self.statement(step, s.extend(step["type"], elements=step["elements"], **options))
+        if op == "backfill":                # migrations.backfill(db, id, attribution=, batch=)
+            options = {"batch": step["batch"]} if "batch" in step else {}
+            return self.deep(migrations.backfill(self.db, self.sid(step["id"]), attribution=step.get("attribution"),
+                                                 **options))
+        if op == "backfill-batch":          # migrations.backfill_batch(tr, id, batch=, after=): [converted, state, cursor]
+            options = {"batch": step["batch"]} if "batch" in step else {}
+            if "after" in step:
+                options["after"] = self.labels[step["after"]]
+            converted, state, cursor = migrations.backfill_batch(tr, self.sid(step["id"]), **options)
+            return [converted, state, None if cursor is None else self.text(cursor)]
+        if op == "dry-run":                 # migrations.dry_run(db, id, as_of=history()[at], sample=)
+            options = {"sample": step["sample"]} if "sample" in step else {}
+            if "at" in step:
+                options["as_of"] = self.db.history()[step["at"]]
+            report = migrations.dry_run(self.db, self.sid(step["id"]), **options)
+            return self.deep({key: (self._shown_form(value) if key == "sample" else value)
+                              for key, value in report.items()})
+        return NotImplemented
+
+    def _shown_form(self, sample):
+        """A dry run's sample with each shown value by its form (a value the sample shows as it is)."""
+        def shown(value):
+            if isinstance(value, dict):
+                return {k: shown(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [shown(v) for v in value]
+            if isinstance(value, str):
+                return self.text(value)
+            return self.form(value)
+        return [{"cell": self.text(entry["cell"]), "before": shown(entry["before"]), "after": shown(entry["after"])}
+                for entry in sample]
+
     def statement_step(self, op: str, step: dict, tr, s):
         """The statement and note steps of Task 13, or NotImplemented."""
         if op == "begin":                   # the named transaction, attributed with "attribution" (null: none)
@@ -461,6 +512,9 @@ class Case:
             ObjectSpace(MemoryStorage(), accept_policy=step["value"])
             return None
         answer = self.type_step(op, step, tr, s)
+        if answer is not NotImplemented:
+            return answer
+        answer = self.migration_step(op, step, tr, s)
         if answer is not NotImplemented:
             return answer
         if op == "snapshot-propose":

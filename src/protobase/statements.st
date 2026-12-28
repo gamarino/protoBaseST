@@ -1509,14 +1509,14 @@ PBStatements class >> _checkValue: aModel kind: aKind value: aValue
     ^ self].
   aKind = 'migration' ifTrue: [
     "_check_migration (:547): the item of a Migration record (PBCatalogModel checkMigrationItem:)."
-    ((aValue isKindOf: PBItemMap) or: [aValue isMemberOf: Dictionary]) ifFalse: [
+    (self _isMap: aValue) ifFalse: [
       ^ self _invalid: 'the value of a ''migration'' statement is a migration (declare it with declare_migration), not '
         , (self repr: aValue)].
     PBCatalogModel checkMigrationItem: aValue.
     ^ self].
   aKind = 'data_type' ifTrue: [^ self _checkDataType: aValue].
   "_check_data_extension (:594): the item of an Extension record of a data module."
-  ((aValue isKindOf: PBItemMap) or: [aValue isMemberOf: Dictionary]) ifFalse: [
+  (self _isMap: aValue) ifFalse: [
     ^ self _invalid: 'the value of a ''data_extension'' statement is an extension (write it with extend), not '
       , (self repr: aValue)].
   ^ self _checkDataExtensionShape: aValue.
@@ -1562,8 +1562,8 @@ PBStatements class >> runAcceptPolicy: aPolicy statement: anItem attribution: an
 "The Statement record of the stamped item anItem, unsaved (statement_record, :1783): no field written empty (absent
  qualifiers, evidence, supersedes and reason are omitted; a nil value is kept when given); the attribution written
  as a map, empty when the commit declared none (D95); the evidence a tuple; the value of a data_type its Extension
- record (extensionRecord:; phase 5, Task 14). The value of a migration and of a data_extension (a record) is Task
- 15's: their kinds are refused by the write gate. Engine code: the item's values are canonical already."
+ record (extensionRecord:; phase 5, Task 14), of a data_extension too, and of a migration its Migration record
+ (migrationRecord:; Task 15). Engine code: the item's values are canonical already."
 PBStatements class >> recordOf: anItem
   | fields |
   fields := OrderedCollection new.
@@ -1575,6 +1575,8 @@ PBStatements class >> recordOf: anItem
       name = 'evidence' ifTrue: [value := PBTuple withAll: value asArray. value asArray isEmpty ifTrue: [skip := true]].
       name = 'qualifiers' ifTrue: [
         value isEmpty ifTrue: [skip := true] ifFalse: [value := self _frozenMaps: (self _dictOf: value)]].
+      (name = 'value' and: [(anItem at: 'kind' ifAbsent: [nil]) = 'migration' and: [value isKindOf: Dictionary]])
+        ifTrue: [value := self migrationRecord: value].
       (name = 'value' and: [(self dataKinds includes: (anItem at: 'kind' ifAbsent: [nil])) and: [self _isMap: value]])
         ifTrue: [value := self extensionRecord: value].
       skip ifFalse: [fields add: name -> value]]].
@@ -1753,6 +1755,12 @@ PBStatements class >> markDataExtension: aValue
   ^ out.
 
 "extension_record (catalog/model.py :608): the Extension record of the checked item aValue, unsaved."
+"catalog/model.py migration_record (:593): the Migration record of the checked migration item aValue, unsaved, with
+ the records it refers to (phase 5, Task 15)."
+PBStatements class >> migrationRecord: aValue
+  PBCatalogModel checkMigrationItem: aValue.
+  ^ PBCatalogModel _build: PBMigration item: aValue.
+
 PBStatements class >> extensionRecord: aValue
   PBCatalogModel _checkRecord: PBCatalogExtension item: aValue path: 'extension'.
   ^ PBCatalogModel _build: PBCatalogExtension item: aValue.
@@ -1805,22 +1813,28 @@ PBStatements class >> _checkClassNameFree: aTypeName directory: aDirectoryOrNil
  no defined concept's name in the composition with it; the catalog with it accepted is checked as an install's
  (check_enforceable), and what it declares can be evaluated (check_expressions, D90). A data_extension is Task 15's."
 PBStatements class >> _checkDataStatement: aModel item: anItem statements: aStatements directory: aDirectoryOrNil
-  | value subject code statements data added trial composed module |
+  | value subject code statements data added trial composed module newType what |
   value := anItem at: 'value'.
   subject := anItem at: 'subject'.
+  newType := (anItem at: 'kind') = 'data_type'.
+  what := newType ifTrue: ['data type'] ifFalse: ['data extension'].
   (value at: 'extends') = subject ifFalse: [
-    ^ self _invalid: 'a data type''s subject is the type it declares, ' , (self repr: (value at: 'extends')) , ', not '
-      , (self repr: subject)].
+    ^ self _invalid: 'a ' , what , '''s subject is the type it ' , (newType ifTrue: ['declares'] ifFalse: ['extends'])
+      , ', ' , (self repr: (value at: 'extends')) , ', not ' , (self repr: subject)].
   (self _isFalsy: (anItem at: 'qualifiers' ifAbsent: [nil])) ifFalse: [
-    ^ self _invalid: 'a data type changes the model for every view; it takes no qualifiers'].
-  self _checkNewTypeSupertypes: aModel value: value.
-  self _checkClassNameFree: subject directory: aDirectoryOrNil.
+    ^ self _invalid: 'a ' , what , ' changes the model for every view; it takes no qualifiers'].
+  newType ifTrue: [
+    self _checkNewTypeSupertypes: aModel value: value.
+    self _checkClassNameFree: subject directory: aDirectoryOrNil].
   code := PBSemanticStore codeModel: aModel.
   statements := aStatements isNil ifTrue: [#()] ifFalse: [aStatements asArray].
   data := (self applicable: statements qualifiers: nil) first select: [:each | self dataKinds includes: (each at: 'kind')].
   module := value at: 'module'.
   added := PBItemMap new.
   added at: module put: (PBItemMap new at: 'extensions' put: { value }; yourself).
+  newType ifFalse: [
+    PBMigrations reusedNames: (aModel at: 'entities') modules: added model: aModel.
+    PBMigrations conceptNames: (aModel at: 'entities') modules: added model: aModel].
   self _checkedExtensions: (code at: 'entities') statements: data , { anItem }.
   trial := PBItemMap new.
   (self _keysOf: anItem) do: [:k | trial at: k put: (anItem at: k)].
@@ -1828,9 +1842,25 @@ PBStatements class >> _checkDataStatement: aModel item: anItem statements: aStat
   composed := [self compose: statements , { trial } into: code]
     on: PBValidationError do: [:e |
       (e isKindOf: PBDataLayerRefusal) ifTrue: [e pass].
-      e return: (self _invalid: 'the data type does not compose with the statements in force: ' , e messageText)].
-  PBMigrations reusedNames: (aModel at: 'entities') modules: added model: composed.
-  PBMigrations conceptNames: (aModel at: 'entities') modules: added model: composed.
+      e return: (self _invalid: 'the ' , what , ' does not compose with the statements in force: ' , e messageText)].
+  newType
+    ifTrue: [
+      PBMigrations reusedNames: (aModel at: 'entities') modules: added model: composed.
+      PBMigrations conceptNames: (aModel at: 'entities') modules: added model: composed]
+    ifFalse: [| layer2 current before |
+      layer2 := self _dataLayer: code extensions: data.
+      current := (aModel at: 'entities') at: subject.
+      before := layer2 at: subject.
+      ((value at: 'elements' ifAbsent: [#()]) ifNil: [#()]) asArray do: [:element | | new found |
+        new := PBCatalogItems copy: element.
+        found := self _declaredByCode: current element: new.
+        found isNil ifFalse: [
+          (self _declaredByCode: before element: new) isNil ifTrue: [
+            ^ self _invalid: subject , '.' , (element at: 'name') , ' is the name a statement in force gives another '
+              , 'element (a migration''s rename or role, or a defined concept), which composes after the data '
+              , 'extensions: a data module would declare another element; state its meaning with a definition statement'].
+          PBComposition _merge: (PBCatalogItems copy: found) with: new module: module type: subject subtype: false
+            contributors: nil]]].
   (Smalltalk at: #PBConstraints) checkEnforceable: (composed at: 'entities').
   (Smalltalk at: #PBConstraints) checkExpressions: (composed at: 'entities') modules: { module }.
   ^ self.

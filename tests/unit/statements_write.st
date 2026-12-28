@@ -118,19 +118,10 @@ check value: 'rc6 test_the_valid_at_operator_in_a_defined_concept, its propose r
 check value: 'rc6 an install that adds a structural rule and an acceptance in one transaction commit (fix round 1: the install''s rule is audit_install''s): every step answers or refuses as rc6''s does'
   value: 'an_install_with_a_structural_rule_and_an_acceptance_in_one_transaction_commit'.
 "rc6 test_a_concept_change_is_audited_over_the_atoms_of_a_relationship (statements_checklist :159, re-targeted to
- Task 15 by decision P5-39): rc6 audits each replacement over the stored atoms of acme.rel.Lot, refusing the one an
- atom breaks and committing the one they satisfy; protoBaseST has not ported audit_transaction, so it refuses both at
- commit with the gate text naming Task 15. Every other step answers as rc6's."
-[| a b differing |
- a := (mine detect: [:each | each first = 'a_concept_change_is_audited_over_the_atoms_of_a_relationship']) last.
- b := (theirs detect: [:each | each first = 'a_concept_change_is_audited_over_the_atoms_of_a_relationship']) last.
- differing := ((1 to: (a size min: b size)) reject: [:i | (a at: i) = (b at: i)]) asArray.
- c that: 'a concept change re-auditing a structural rule: the two commits differ from rc6''s, and refuse with the gate text naming Task 15'
-   is: { a size = b size. differing.
-     (differing collect: [:i | ((a at: i) includesSubstring: 'NotSupportedError')
-       and: [(a at: i) includesSubstring: 'until phase 5, Task 15, ports that check']]) asArray.
-     (b at: 17) includesSubstring: 'small_only' }
-   equals: { true. #(17 20). #(true true). true }] value.
+ Task 15 by decision P5-39 and ported there): each replacement is audited over the stored atoms of acme.rel.Lot, the
+ one an atom breaks refused and the one they satisfy committed (PBMigrations auditTransaction:)."
+check value: 'rc6 test_a_concept_change_is_audited_over_the_atoms_of_a_relationship: every step answers or refuses as rc6''s does'
+  value: 'a_concept_change_is_audited_over_the_atoms_of_a_relationship'.
 
 "=== what protoBaseST checks alone ==="
 refused := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e return: e messageText]].

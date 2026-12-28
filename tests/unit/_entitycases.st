@@ -225,6 +225,67 @@ EntityCases >> typeStep: op step: aStep tr: tr session: s
       anySatisfy: [:entity | (entity at: 'type_name') = (aStep at: 'type')]].
   ^ #none.
 
+"=== the migration steps (phase 5, Task 15; tests/fixtures/migration_cases.json) ==="
+
+"The migration, promotion, backfill, dry-run and data-extension steps (Task 15), or #none for any other op."
+EntityCases >> migrationStep: op step: aStep tr: tr session: s
+  op = 'declare-migration' ifTrue: [
+    ^ self statement: aStep id: (s proposeMigration: (aStep at: 'migration') about: (aStep at: 'subject')
+      to: (self plain: (aStep at: 'to' ifAbsent: [nil])) conversion: (self plain: (aStep at: 'conversion' ifAbsent: [nil]))
+      reason: (aStep at: 'reason' ifAbsent: [nil]))].
+  op = 'replace-migration' ifTrue: [| id view value |
+    "The value in force with 'set' put over it, a map merged one level (rc6 {**value, key: {**value[key], ...}})."
+    id := self sid: (aStep at: 'id').
+    view := (s statementsAbout: nil kind: nil status: nil) detect: [:each | (each at: 'id') = id].
+    value := PBStatements plain: (view at: 'value').
+    (aStep at: 'set') keysAndValuesDo: [:key :change | | old |
+      old := value at: key ifAbsent: [nil].
+      ((change isKindOf: Dictionary) and: [PBStatements _isMap: old])
+        ifTrue: [(self plain: change) keysAndValuesDo: [:k :v | old at: k put: v]]
+        ifFalse: [value at: key put: (self plain: change)]].
+    ^ self statement: aStep id: (s replace: id with: value reason: (aStep at: 'reason' ifAbsent: [nil]))].
+  op = 'promote' ifTrue: [
+    ^ self statement: aStep id: (s promote: (aStep at: 'subject') reason: (aStep at: 'reason' ifAbsent: [nil])
+      to: (self plain: (aStep at: 'to' ifAbsent: [nil])))].
+  op = 'extend' ifTrue: [
+    ^ self statement: aStep id: (s proposeExtensionOf: (aStep at: 'type')
+      elements: (self plain: (aStep at: 'elements'))
+      entity: (self plain: (aStep at: 'entity' ifAbsent: [nil]))
+      module: (aStep at: 'module' ifAbsent: [nil]))].
+  op = 'backfill' ifTrue: [
+    ^ self deep: ((aStep includesKey: 'batch')
+      ifTrue: [db backfill: (self sid: (aStep at: 'id')) attributedTo: (self attributionOf: (aStep at: 'attribution' ifAbsent: [nil]))
+        batch: (aStep at: 'batch')]
+      ifFalse: [db backfill: (self sid: (aStep at: 'id')) attributedTo: (self attributionOf: (aStep at: 'attribution' ifAbsent: [nil]))])].
+  op = 'backfill-batch' ifTrue: [| result |
+    result := PBMigrations backfillBatch: tr id: (self sid: (aStep at: 'id')) batch: (aStep at: 'batch' ifAbsent: [100])
+      after: ((aStep includesKey: 'after') ifTrue: [self cellOf: (aStep at: 'after')] ifFalse: [nil]).
+    ^ { result first. result at: 2. (result at: 3) isNil ifTrue: [nil] ifFalse: [self text: (result at: 3)] }].
+  op = 'dry-run' ifTrue: [| report out |
+    report := db dryRun: (self sid: (aStep at: 'id'))
+      asOf: ((aStep includesKey: 'at') ifTrue: [db history at: (aStep at: 'at') + 1] ifFalse: [nil])
+      sample: (aStep at: 'sample' ifAbsent: [20]).
+    out := Dictionary new.
+    report keysAndValuesDo: [:k :v |
+      out at: k put: (k = 'sample' ifTrue: [self _shownForm: v] ifFalse: [self deep: v])].
+    ^ out].
+  ^ #none.
+
+"A dry run's sample with each shown value by its form (a value the sample shows as it is)."
+EntityCases >> _shownForm: aSample
+  | shown |
+  shown := nil.
+  shown := [:value |
+    ((value isKindOf: Dictionary) or: [value isKindOf: PBItemMap])
+      ifTrue: [| out | out := Dictionary new. value keysAndValuesDo: [:k :v | out at: k put: (shown value: v)]. out]
+      ifFalse: [
+        ((value isKindOf: Array) or: [value isKindOf: OrderedCollection])
+          ifTrue: [value asArray collect: [:v | shown value: v]]
+          ifFalse: [(value isString and: [value isSymbol not]) ifTrue: [self text: value] ifFalse: [self form: value]]]].
+  ^ aSample asArray collect: [:entry |
+    Dictionary new at: 'cell' put: (self text: (entry at: 'cell')); at: 'before' put: (shown value: (entry at: 'before'));
+      at: 'after' put: (shown value: (entry at: 'after')); yourself].
+
 "=== the statement and note steps (phase 5, Task 13; tests/fixtures/statement_write_cases.json) ==="
 
 "The case's acceptance policy, by its name (nil: the space's default): set on the space before its first transaction
@@ -763,6 +824,8 @@ EntityCases >> step: aStep
   (self statementStep: op step: aStep tr: tr session: s) ifNotNil: [:answer | answer == #none ifFalse: [^ answer]]
     ifNil: [^ nil].
   (self typeStep: op step: aStep tr: tr session: s) ifNotNil: [:answer | answer == #none ifFalse: [^ answer]]
+    ifNil: [^ nil].
+  (self migrationStep: op step: aStep tr: tr session: s) ifNotNil: [:answer | answer == #none ifFalse: [^ answer]]
     ifNil: [^ nil].
   op = 'units' ifTrue: [
     ^ ((tr _readLog preconditions collect: [:p | self unitForm: p key]) asArray

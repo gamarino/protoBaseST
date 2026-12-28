@@ -1,0 +1,1278 @@
+{
+ "about": "The migration, promotion, backfill and data-extension cases of phase 5, Task 15, over the kit's acme_sales and rc6's fixture modules (acme_qty, acme_migrate, ...; a case's 'source' names them). They extend the step language of tests/fixtures/data_type_cases.json: declare-migration {migration, subject, to?, conversion?, reason?, label?} (rc6 declare_migration, protoBaseST proposeMigration:about:to:conversion:reason:), replace-migration {id, set, reason} (a replacement of the migration whose value is the one in force with the keys of 'set' put over it), promote {subject, reason?, to?, label?} (rc6 promote, protoBaseST promote:reason:to:), extend {type, elements, entity?, module?, label?} (rc6 extend, protoBaseST proposeExtensionOf:elements:entity:module:), backfill {id, attribution, batch?} (rc6 migrations.backfill, protoBaseST PBDatabase backfill:attributedTo:batch:), backfill-batch {id, batch?, after?} (rc6 migrations.backfill_batch in the step's transaction, protoBaseST PBMigrations backfillBatch:id:batch:after:; [converted, state, cursor]) and dry-run {id, at?, sample?} (rc6 migrations.dry_run, protoBaseST PBDatabase dryRun:asOf:sample:). Run by tests/interop/py_rc6_entity_writes.py (rc6) and tests/unit/_entitycases.st (protoBaseST); the outcomes are compared exactly. Generated; each case is named after the rc6 test it transcribes.",
+ "cases": [
+  {
+   "group": "task15_migrations",
+   "name": "an_alias_is_written_until_complete_then_refused",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "label": "m_p",
+     "to": {
+      "name": "title"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "update",
+     "target": "i0",
+     "with": [
+      [
+       "label",
+       "again"
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "read",
+     "target": "i0",
+     "attr": "title"
+    },
+    {
+     "op": "backfill",
+     "id": "m",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "update",
+     "target": "i0",
+     "with": [
+      [
+       "label",
+       "refused"
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "read",
+     "target": "i0",
+     "attr": "label"
+    }
+   ]
+  },
+  {
+   "group": "task15_migrations",
+   "name": "a_renamed_name_is_never_reused",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "label": "m_p",
+     "to": {
+      "name": "title"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.inv.Item.label",
+     "value": [
+      "const",
+      true
+     ],
+     "label": "c_p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.qty",
+     "label": "m2_p",
+     "to": {
+      "name": "label"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.qty",
+     "label": "m3_p",
+     "to": {
+      "name": "title"
+     }
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task15_migrations",
+   "name": "retiring_an_element_the_catalog_reads_is_refused",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "retire",
+     "subject": "acme.inv.Item.weight"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task15_migrations",
+   "name": "a_reclassification_is_not_a_migration_statement",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "reclassify",
+     "subject": "acme.inv.Item"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task15_migrations",
+   "name": "a_migration_is_never_retracted",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "label": "m_p",
+     "to": {
+      "name": "title"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "retract",
+     "id": "m",
+     "reason": "changed my mind"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task15_migrations",
+   "name": "a_replacement_changes_the_state_only",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "label": "m_p",
+     "to": {
+      "name": "title"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "replace-migration",
+     "id": "m",
+     "set": {
+      "to": {
+       "name": "caption"
+      }
+     },
+     "reason": "another name"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task15_migrations",
+   "name": "a_conversion_reads_the_stored_record_only",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "change_type",
+     "subject": "acme.inv.Item.qty",
+     "to": {
+      "value_type": "decimal"
+     },
+     "conversion": [
+      "*",
+      [
+       "attr",
+       "qty"
+      ],
+      [
+       "sum",
+       "items",
+       [
+        "attr",
+        "qty"
+       ]
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task15_migrations",
+   "name": "an_update_after_a_migration_writes_the_converted_shape",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "label": "m_p",
+     "to": {
+      "name": "title"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "update",
+     "target": "i0",
+     "with": [
+      [
+       "qty",
+       4
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "stored",
+     "target": "i0",
+     "attr": "title"
+    },
+    {
+     "op": "stored",
+     "target": "i0",
+     "attr": "label"
+    }
+   ]
+  },
+  {
+   "group": "task15_migrations",
+   "name": "a_retired_element_is_refused_like_an_undeclared_name",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "retire",
+     "subject": "acme.inv.Item.label",
+     "label": "r_p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "r_p",
+     "label": "r"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "read",
+     "target": "i0",
+     "attr": "label"
+    },
+    {
+     "op": "query",
+     "from": [
+      "via",
+      "bin",
+      "items"
+     ],
+     "select": [
+      "label"
+     ]
+    },
+    {
+     "op": "update",
+     "target": "i0",
+     "with": [
+      [
+       "label",
+       "refused"
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.qty",
+     "label": "m2_p",
+     "to": {
+      "name": "label"
+     }
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  }
+ ]
+}

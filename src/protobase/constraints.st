@@ -243,12 +243,15 @@ PBConstraints class >> pyNames: anArray
  Task 11). The invariants of the entities written were checked by each operation, against the catalog it saw. Its
  answer is the reports of the warned and audited rules the touched entities violate (PBRules
  commitReports:touched:items:reader:, phase 5, Task 12), with the statements the transaction sees (stored and its
- own). The tightened and re-audited rules are Task 15's: no write that passes the gate reaches them (the write gate
- refuses those features); the audit of the statements a transaction changes is Task 13's (auditStatementChanges:). It
- runs in the caller, before the commit enters its preparation and outside the space root, as rc6's
+ own). First, before anything is touched, the audit of what the transaction's statement changes make stricter over
+ the stored data (PBSemanticCommit auditTransaction:, rc6 audit_transaction; phase 5, Task 15); after the
+ relationship invariants, the tightens this transaction accepts on the touched entities (PBMigrations
+ checkTightened:touched:), and after the installs, the rules and value types the audit re-audited
+ (PBMigrations checkReaudited:reaudited:touched:reader:). It runs in the caller, before the commit enters its preparation and outside the space root, as rc6's
  _check_semantic_commit runs in commit() under the transaction's own lock before _end (decision P5-37)."
 PBConstraints class >> checkCommit: aTransaction
-  | touched session model reader entities schema converted |
+  | reaudited touched session model reader entities schema converted |
+  reaudited := PBSemanticCommit auditTransaction: aTransaction.
   touched := OrderedCollection new.
   aTransaction semanticTouched do: [:name | | record |
     record := aTransaction getMutable: name.
@@ -266,7 +269,9 @@ PBConstraints class >> checkCommit: aTransaction
     record := aTransaction snapshotMutable: name.
     record isNil ifTrue: [nil] ifFalse: [entities convert: record entity: (PBMutableObject name: name) schema: schema]].
   self checkRelationshipInvariants: converted asArray model: model reader: reader.
+  PBMigrations checkTightened: session touched: touched asArray.
   PBSemanticCommit checkInstalled: aTransaction model: model touched: touched asArray reader: reader.
+  PBMigrations checkReaudited: model reaudited: reaudited touched: touched asArray reader: reader.
   ^ PBRules commitReports: model touched: touched asArray items: session _statementItems reader: reader.
 
 "_check_cardinality over the record aRecord of the cell aCellName, when it is a record of an entity type of aModel

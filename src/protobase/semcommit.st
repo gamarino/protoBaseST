@@ -50,12 +50,13 @@
       The __semanticNotes value with the pending notes merged into each entity's entry (rc6 _notes_table): an entry
       left empty is removed; nil when the root is absent and stays empty (removing notes that do not exist creates
       no root).
-  PBSemanticCommit auditStatementChanges: aTransaction
-      At commit, outside the root, when the transaction changes the in-force set: the structural rules its statement
-      changes make stricter over the stored data (PBMigrations rulesReaudited:after:, rc6 rules_reaudited, from the
-      composition with the transaction's installs but without its statement changes to its final composition) are
-      refused with the write gate's text naming Task 15, which ports rc6's audit_transaction; none, the common case,
-      passes (decision P5-39). The rules an install adds are audit_install's (Task 8), never listed here.
+  PBSemanticCommit auditTransaction: aTransaction
+      At commit, outside the root, when the transaction changes the in-force set (rc6 audit_transaction; phase 5,
+      Task 15; PBMigrations auditTransaction:): the composition of the version the transaction read against its final
+      composition. Each rule made stricter (PBMigrations rulesReaudited:after:) is evaluated over the stored entities
+      of its family through the final composition (PBComposedEntityReader); a value type a data extension enforces, the
+      conversion of a fallible migration accepted here, and each other tighten (checkPromotable:) are audited alike.
+      A promoted rule's report is staged with the commit. Answers { rules. value types } for check_reaudited.
   PBSemanticCommit checkInstalled: aTransaction model: aModel touched: anArray reader: aReader
       rc6 check_installed (F1): at commit, the entities the commit writes against what the transaction's installs
       add, an added invariant evaluated through aReader (PBMigrations checkInstalled:model:touched:reader:), called
@@ -463,53 +464,10 @@ PBSemanticCommit class >> reportsInto: anObjects current: aCurrentObjects state:
       out := out _engineRemoveKey: commitRoot]].
   ^ out.
 
-PBSemanticCommit class >> auditStatementChanges: aTransaction
-  | session stored final found fresh snapshot storedItems own families refusal |
-  PBPurity checkNotHoldingRoot: 'the audit of a transaction''s statement changes'.
-  session := aTransaction semanticSession.
-  final := session _verified.
-  "The baseline is the composition with this transaction's installs and without its statement changes: only the
-   rules the statement changes make stricter are listed; those an install adds are audit_install's (Task 8)."
-  stored := (PBSemanticStore installedModelOf: session snapshot)
-    ifNil: [(aTransaction database snapshotAt: aTransaction snapshotRef) semanticSession _verified].
-  found := PBMigrations rulesReaudited: stored after: final.
-  found isEmpty ifTrue: [^ self].
-  "The rules of a type this transaction's statements declare (a data type accepted; phase 5, Task 14) are audited
-   here: the version read stores no entity of the type, so each is newly structural over an empty family. Any other
-   rule a statement change makes stricter is a promotion, a migration or a data extension: Task 15's."
-  fresh := found select: [:each | ((stored at: 'entities') includesKey: each first) not].
-  snapshot := aTransaction database snapshotAt: aTransaction snapshotRef.
-  families := Dictionary new.
-  fresh do: [:each |
-    families at: each first ifAbsentPut: [PBMigrations familyRecords: final type: each first transaction: snapshot]].
-  (fresh size = found size and: [families allSatisfy: [:family | family last isEmpty]]) ifFalse: [| other |
-    other := (found reject: [:each | fresh includes: each]) ifEmpty: [found].
-    ^ PBNotSupportedError signal: (PBNotSupportedError
-      semanticGateText: 'semantic/migrations.py:2263 audit_transaction (the structural rule '
-        , (PBMigrations ruleName: other first first constraint: (other first at: 2))
-        , ', which this transaction''s statement changes make stricter over the stored data)'
-      task: 15)].
-  storedItems := session _storedStatementItems.
-  own := session _ownStatementItems.
-  refusal := nil.
-  fresh do: [:each | | rule report exceptions |
-    rule := PBMigrations ruleName: each first constraint: (each at: 2).
-    report := PBRules _report: rule kind: 'audit' version: snapshot version checked: 0 conforming: 0 exempted: 0
-      violators: #().
-    aTransaction _stageCommitAudit: rule report: report.
-    exceptions := ((PBRules exempted: storedItems rule: rule) asSet
-      addAll: (PBRules exempted: storedItems , own rule: rule); yourself) size.
-    (exceptions > 0 and: [refusal isNil]) ifTrue: [refusal := { rule. each at: 2. report. exceptions }]].
-  families do: [:family | PBMigrations readThrough: aTransaction names: family first].
-  refusal isNil ifTrue: [^ self].
-  ^ PBValidationError signal: 'The structural rule ' , (PBStatements repr: (refusal at: 1))
-    , ((PBStatements _truthy: ((refusal at: 2) at: 'meaning' ifAbsent: [nil]))
-      ifTrue: [' (' , ((refusal at: 2) at: 'meaning') , ')'] ifFalse: [''])
-    , ', which this transaction adds, does not hold over the stored data under the composition the transaction '
-    , 'commits: at version ' , ((refusal at: 3) at: 'version') printString , ', 0 violator(s) () and '
-    , (refusal at: 4) printString , ' exception(s) in force: nothing stricter takes effect over stored data without an '
-    , 'audit.  Give those entities conforming values first, or add the rule without the statement changes that it '
-    , 'does not hold under.'.
+"rc6 audit_transaction (migrations.py :2263), at commit, outside the root, after the #ending claim (P5-37):
+ PBMigrations auditTransaction:. Answers what it re-audited, { rules. value types }, for check_reaudited."
+PBSemanticCommit class >> auditTransaction: aTransaction
+  ^ PBMigrations auditTransaction: aTransaction.
 
 "=== at commit ===================================================================="
 

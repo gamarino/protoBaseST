@@ -127,6 +127,12 @@ PBEntityRecord _initializeFieldIndexes.
 PBOpaqueAtom subclass: #PBStoredEntityRecord.
 Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy closed'.
 Object subclass: #PBEntityReader instanceVariableNames: 'session'.
+
+"The entity reader of a session over a snapshot with another composition in place of the snapshot's (rc6
+ rules.composition_operations, Task 22d): the stored records of that version read as the catalog the composition
+ describes. What the commit's audit of a transaction (PBMigrations auditTransaction:) evaluates with, through the
+ final composition the transaction will commit (phase 5, Task 15)."
+PBEntityReader subclass: #PBComposedEntityReader instanceVariableNames: 'fixed'.
 Object subclass: #PBEntityVersion instanceVariableNames: 'reader record entity stored bound'.
 Error subclass: #PBPeriodRefusal.
 PBExpressionReader subclass: #PBEntityConceptReader instanceVariableNames: 'entityReader schema active'.
@@ -575,18 +581,28 @@ PBEntityReader >> schema
 
 "The schema built afresh (schema without the session's memo)."
 PBEntityReader >> _buildSchema
-  | model retired |
-  model := session _verified.
+  ^ self class schemaOf: session model: session _verified.
+
+"The schema of aSession's records read as aModel describes them: aModel, the snapshot's registry, and the retirements
+ and closed aliases of aSession's migrations (rc6 Schema(model, session._closed_aliases(), session._retirements()))."
+PBEntityReader class >> schemaOf: aSession model: aModel
+  ^ PBSchema on: aModel registry: aSession snapshot registry
+    retiredBy: (self retirements: aSession _verified items: aSession _migrationItems)
+    closed: (self closedAliases: aSession _verified items: aSession _migrationItems).
+
+"rc6 session._retirements: { type. name } -> op of every element a migration retired (a retire, or the field an
+ attribute_to_role replaced), by the element's name where it was declared."
+PBEntityReader class >> retirements: aModel items: aMigrationItems
+  | retired |
   retired := Dictionary new.
-  session _migrationItems do: [:item |
+  aMigrationItems do: [:item |
     | value op from |
     value := item at: 'value'.
     op := value at: 'op'.
     from := value at: 'from' ifAbsent: [nil].
     ((#('retire' 'attribute_to_role') includes: op) and: [from notNil and: [from includesKey: 'name']]) ifTrue: [
-      retired at: { PBMigrations subjectType: (item at: 'subject') in: (model at: 'entities'). from at: 'name' } put: op]].
-  ^ PBSchema on: model registry: session snapshot registry retiredBy: retired closed: (self class closedAliases: model
-    items: session _migrationItems).
+      retired at: { PBMigrations subjectType: (item at: 'subject') in: (aModel at: 'entities'). from at: 'name' } put: op]].
+  ^ retired.
 
 "rc6 session._closed_aliases: the { type. alias } pairs whose rename is complete (an alias written no more, D78)."
 PBEntityReader class >> closedAliases: aModel items: aMigrationItems
@@ -1503,3 +1519,24 @@ PBMembers >> anySatisfy: aBlock
 PBMembers >> printOn: aStream
   aStream nextPutAll: 'PBMembers('; nextPutAll: (ordered ifTrue: ['ordered'] ifFalse: ['unordered']);
     nextPutAll: ', '; print: self size; nextPut: $).
+
+"=== PBComposedEntityReader (phase 5, Task 15) ==="
+
+PBComposedEntityReader class >> on: aSession model: aModel
+  (aSession isClassObject not and: [aSession isKindOf: PBSemanticSession]) ifFalse: [
+    ^ PBValidationError signal: 'PBComposedEntityReader on: needs a PBSemanticSession, not ' , aSession printString].
+  ^ self basicNew _setSession: aSession schema: (PBEntityReader schemaOf: aSession model: aModel).
+
+PBComposedEntityReader >> _setSession: aSession schema: aSchema
+  "Runs once, on a fresh instance."
+  session isNil ifFalse: [^ PBUserError signal: 'PBComposedEntityReader is immutable'].
+  session := aSession.
+  fixed := aSchema.
+  ^ self.
+
+"The composition's schema, never the session's own (nothing memoized on the session)."
+PBComposedEntityReader >> schema
+  ^ fixed.
+
+PBComposedEntityReader >> _buildSchema
+  ^ fixed.

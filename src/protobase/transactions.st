@@ -897,9 +897,10 @@ PBTransaction >> _checkSemanticCommit
   self _activeState.
   checker := Smalltalk at: #PBConstraints.
   [| found |
-   statements value changes ifTrue: [(Smalltalk at: #PBSemanticCommit) auditStatementChanges: self].
+   "checkCommit: audits the statement changes first (rc6 check_commit calls audit_transaction before it reads the
+    touched cells), then checks the touched entities, if any."
+   found := checker checkCommit: self.
    semanticTouched value isEmpty ifFalse: [
-     found := checker checkCommit: self.
      "Under the commit's #ending claim: no staging step of any thread runs here (decision P5-32)."
      reports swap: [:current | current withCommitReports: found]]] on: Error do: [:e |
     bookkeeping swap: [:current | current withState: #aborted].
@@ -1058,7 +1059,7 @@ PBTransaction >> _addAuditReport: aRule report: aReport
       done := self _stage: (state withAudit: aRule report: aReport) over: state in: reports].
     nil].
 
-"Stage the audit report aReport of aRule at commit (PBSemanticCommit auditStatementChanges:, the audit of a new data
+"Stage the audit report aReport of aRule at commit (PBSemanticCommit auditTransaction:, the audit of a promoted or new
  type's rules; phase 5, Task 14), as _addAuditReport:report: does but under the commit's own #ending claim, where no
  semantic operation starts (decision P5-32): the key aRule of __semanticReports (or the absent root) is recorded, and
  the report staged before the commit freezes the reports."

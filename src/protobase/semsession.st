@@ -244,10 +244,15 @@ PBSemanticSession >> _ownStatementItems
   tr := self transaction.
   ^ tr isNil ifTrue: [#()] ifFalse: [tr _pendingStatementItems].
 
-"The items of the version's accepted migrations (PBMigrations storedIn:), decoded at the first call and then kept
- by this session (finding 12a M6): a function of the immutable snapshot, so the kept items equal a fresh decode
+"The items of the version's accepted migrations (PBMigrations storedIn:) and, in a transaction that wrote statements,
+ its own ones; the version's are decoded at the first call and then kept by this session (finding 12a M6): a function of the immutable snapshot, so the kept items equal a fresh decode
  (tests/unit/semantic_verified_memo.st). Published once by compare-and-swap from nil; a decode that refuses keeps nothing."
 PBSemanticSession >> _migrationItems
+  | own |
+  "With statements of this transaction's own, the migrations in force over the stored items and them, computed at
+   every call, never kept (rc6 session._migration_items; phase 5, Task 15)."
+  own := self _ownStatementItems.
+  own isEmpty ifFalse: [^ PBMigrations migrationItemsOf: self _storedStatementItems , own].
   migrationItems isNil ifFalse: [^ migrationItems].
   self compareAndSet: #migrationItems from: nil to: (PBMigrations storedIn: snapshot).
   ^ migrationItems.
@@ -1053,7 +1058,7 @@ PBSemanticSession >> _target: aStatementId wanted: aWanted
 "Check anItem against the catalog the transaction sees, evaluate the acceptance policy when it changes the in-force
  set (outside every lock: before the transaction is claimed), and add it to the transaction; answer its id
  (session.py _write_statement :1035). What the change makes stricter over stored data is audited once, by the commit
- (PBSemanticCommit auditStatementChanges:)."
+ (PBSemanticCommit auditTransaction:)."
 PBSemanticSession >> _writeStatement: anItem changes: isChanging
   | tr |
   tr := self _writingTransaction.
@@ -1126,9 +1131,23 @@ PBSemanticSession >> _checkUndescribed: aRetraction
 PBSemanticSession >> proposeExtensionOf: aTypeName elements: anElements entity: anEntityOrNil
   ^ self proposeExtensionOf: aTypeName elements: anElements entity: anEntityOrNil module: nil.
 
+"Propose a data extension of aTypeName (session.py extend :340; decision D76; phase 5, Task 15): a statement of the
+ kind data_extension whose value is the Extension item of the data module data:<aModule> ('data' when nil) declaring
+ anElements (fields and computed attributes, roles, operational rules; an expression may be given as text) and the
+ free entity-level fields anEntity; answer its id. accept: makes it compose after the code modules and before every
+ other statement. Refused: behaviour, a structural field changed without a migration, a name a migration made
+ perennial. Never retracted nor replaced."
 PBSemanticSession >> proposeExtensionOf: aTypeName elements: anElements entity: anEntityOrNil module: aModuleOrNil
+  | value item |
+  PBIntentContext checkNotRunning.
   self _gate: #proposeExtension for: nil.
-  ^ self _gateStatement: #propose kind: 'data_extension'.
+  self _gateStatement: #propose kind: 'data_extension'.
+  self _writingTransaction.
+  value := PBStatements extensionItem: aTypeName elements: anElements entity: anEntityOrNil module: aModuleOrNil.
+  item := PBItemMap new.
+  item at: 'id' put: PBStatements newStatementId; at: 'kind' put: 'data_extension'; at: 'subject' put: aTypeName;
+    at: 'value' put: value; at: 'status' put: 'proposed'.
+  ^ self _writeStatement: item changes: false.
 
 PBSemanticSession >> proposeType: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil
   ^ self proposeType: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil module: nil.

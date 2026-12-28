@@ -1735,6 +1735,7 @@ PBMigrations class >> enumerationFields: aModel name: aName
 PBMigrations class >> _checkTighten: aSubject collection: aCollection element: anElement change: aChange entity: anEntity model: aModel
   | tighter key keys before after narrower name found reason marked |
   tighter := 'a tighten states a tighter element'.
+  self _gateTighten: aChange collection: aCollection element: anElement.
   keys := (PBStatements _keysOf: aChange) asArray.
   aCollection isNil ifTrue: [
     key := keys size = 1 ifTrue: [keys first] ifFalse: [nil].
@@ -2170,3 +2171,395 @@ PBMigrations class >> dryRun: aDatabase id: aStatementId asOf: anAsOfOrNil sampl
           shown add: entry]]]].
   ^ PBItemMap new at: 'version' put: snapshot version; at: 'converted' put: converted;
     at: 'failures' put: failures asArray; at: 'sample' put: shown asArray; yourself.
+
+"=== the commit's audit of what a transaction makes stricter (phase 5, Task 15; migrations.py :1959 _required_tree,
+ :1981 _bound_tree, :1988 check_promotable, :2042 _rewrite, :2056 _audit_value_type, :2103 _enforced_enumeration,
+ :2128 check_tightened, :2263 audit_transaction, :2425 _converts_fallibly, :2433 conversion_failures, :2472
+ check_reaudited) ==="
+
+"_required_tree (rules.py required_tree): the entity holds aName, a value neither absent nor nil."
+PBMigrations class >> requiredTree: aName
+  ^ { '!='. { 'attr'. aName }. { 'const'. nil } }.
+
+"_rewrite: how a violator of the value type of the stored field anElement is repaired."
+PBMigrations class >> _rewrite: anElement
+  ^ 'rewrite each violator''s ' , (anElement at: 'name') , ' as a value of the kind '
+    , (PBStatements repr: (anElement at: 'value_type')) , ' (or nil) with a semantic update (an int a write widens into '
+    , 'a decimal or float field already conforms)'.
+
+"Whether anItem is an accepted tighten of this transaction's statements."
+PBMigrations class >> _isAcceptedTighten: anItem
+  ^ (anItem at: 'kind') = 'migration' and: [(anItem at: 'status') = 'accepted'
+    and: [((anItem at: 'value') at: 'op') = 'tighten']].
+
+"_converts_fallibly: anItem is the first acceptance of a migration whose conversion can fail on a stored record."
+PBMigrations class >> _convertsFallibly: anItem
+  ^ (anItem at: 'kind') = 'migration' and: [(anItem at: 'status') = 'accepted'
+    and: [((anItem at: 'value') at: 'state') = 'declared'
+    and: [#('change_type' 'attribute_to_role' 'relation_to_relationship' 'promote_note')
+      includes: ((anItem at: 'value') at: 'op')]]].
+
+"rules.py _tally: the audit report of aRule over aCells ({ cell. record } pairs in code-point order), through aReader."
+PBMigrations class >> _tally: aRule constraint: aConstraint version: aVersion cells: aCells exempt: anExempt reader: aReader
+  | checked conforming exempted violators |
+  checked := 0. conforming := 0. exempted := 0.
+  violators := OrderedCollection new.
+  aCells do: [:pair |
+    (anExempt includes: pair first)
+      ifTrue: [exempted := exempted + 1]
+      ifFalse: [
+        checked := checked + 1.
+        (PBConstraints evaluateRule: aConstraint record: pair last reader: aReader what: 'An operational rule')
+          ifTrue: [conforming := conforming + 1]
+          ifFalse: [violators addLast: pair first]]].
+  ^ PBRules _report: aRule kind: 'audit' version: aVersion checked: checked conforming: conforming exempted: exempted
+    violators: (PBRules _sample: violators asArray).
+
+"rules.py audit_expression with a model: the report (named aLabel) of the predicate aTree over every entity of
+ aTypeName or a subtype in the version aSession's transaction read, read through the composition aModel, outside every
+ lock; then the family's cell names and cells read through the transaction. Nothing is written."
+PBMigrations class >> auditExpression: aSession label: aLabel type: aTypeName tree: aTree model: aModel
+  | unrecorded entities found report |
+  unrecorded := PBRules unrecorded: aSession.
+  entities := PBComposedEntityReader on: unrecorded model: aModel.
+  found := self familyRecords: aModel type: aTypeName transaction: unrecorded snapshot.
+  report := self _tally: aLabel constraint: (PBItemMap new at: 'expression' put: (PBItemMap new at: 'ast' put: aTree;
+      yourself); yourself)
+    version: unrecorded snapshot version cells: found last exempt: #() reader: (entities conceptReader: entities schema).
+  self readThrough: aSession _writingTransaction names: found first.
+  ^ report.
+
+"_audit_value_type: the report (named aLabel) of anElement holds a value of its value type, or none, over every
+ entity of aTypeName or a subtype in the version read, judged by engine code; then the family read through the
+ transaction."
+PBMigrations class >> auditValueType: aSession label: aLabel type: aTypeName element: anElement model: aModel
+  | snapshot found violators |
+  snapshot := (PBRules unrecorded: aSession) snapshot.
+  found := self familyRecords: aModel type: aTypeName transaction: snapshot.
+  violators := (found last reject: [:pair | self acceptsValue: (self storedValueOf: anElement in: pair last) in: anElement])
+    collect: [:pair | pair first].
+  self readThrough: aSession _writingTransaction names: found first.
+  ^ PBRules _report: aLabel kind: 'audit' version: snapshot version checked: found last size
+    conforming: found last size - violators size exempted: 0 violators: (PBRules _sample: violators asArray).
+
+"The D84 features a tighten states (a type abstract or complete, a narrower bound, an enumeration enforced) are
+ phase 5, Task 16's: the write gate refuses them (PBSemanticWriteGate feature rows) until that task ports their
+ checks. aChange is the tighten's change, anElement the element (nil for a type)."
+PBMigrations class >> _gateTighten: aChange collection: aCollection element: anElement
+  | gate feature |
+  gate := Smalltalk at: #PBSemanticWriteGate.
+  feature := nil.
+  (aChange includesKey: 'abstract') ifTrue: [feature := #abstract].
+  (aChange includesKey: 'complete') ifTrue: [feature := #complete].
+  (aCollection notNil and: [aChange includesKey: 'cardinality']) ifTrue: [feature := #bounds].
+  ((aChange includesKey: 'enforced') and: [aCollection = 'attributes' and: [anElement includesKey: 'enumeration']])
+    ifTrue: [feature := #enumerations].
+  feature isNil ifFalse: [gate checkFeature: feature].
+  ^ self.
+
+"check_promotable: the audit of the tighten of aSubject to aTo when aSubject is not a rule, through aModel (the
+ composition the transaction will commit): a field made required, a field's value type enforced, a relationship's key
+ enforced (a type abstract or complete, a narrower bound and an enumeration enforced are Task 16's, refused by the
+ gate when the tighten is declared). PBValidationError naming the number of violators when it is not zero; else the
+ report."
+PBMigrations class >> checkPromotable: aSession subject: aSubject to: aTo model: aModel
+  | found typeName collection element report what hint violators |
+  hint := ''.
+  found := self elementOf: aSubject in: (aModel at: 'entities') constraints: true.
+  (found isNil or: [(#('constraints' 'attributes' nil) includes: (found at: 2)) not]) ifTrue: [
+    ^ self _invalid: 'a promotion takes an operational rule (''Type.constraint''), a field (''Type.attr''), an end '
+      , '(''Type.end'') or a type, not ' , (PBStatements repr: aSubject)].
+  typeName := found first. collection := found at: 2. element := found last.
+  self _gateTighten: aTo collection: collection element: element.
+  (collection isNil and: [PBStatements _truthy: (aTo at: 'key_enforced' ifAbsent: [nil])])
+    ifTrue: [| result |
+      result := PBRules keyAuditOver: (PBRules unrecorded: aSession) rule: typeName , '.key'.
+      self readThrough: aSession _writingTransaction names: result last.
+      report := result first.
+      what := 'key of the relationship']
+    ifFalse: [
+      (PBStatements _pyEqual: aTo to: (PBItemMap new at: 'value_type_enforced' put: true; yourself))
+        ifTrue: [
+          report := self auditValueType: aSession label: aSubject , '.value_type' type: typeName element: element
+            model: aModel.
+          what := 'value type of the field'.
+          hint := '; ' , (self _rewrite: element)]
+        ifFalse: [
+          report := self auditExpression: aSession label: aSubject type: typeName
+            tree: (self requiredTree: (element at: 'name')) model: aModel.
+          what := 'field']].
+  violators := (report at: 'checked') - (report at: 'conforming').
+  violators > 0 ifTrue: [
+    ^ PBValidationError signal: 'The ' , what , ' ' , (PBStatements repr: aSubject) , ' cannot be promoted: at version '
+      , (report at: 'version') printString , ', ' , violators printString , ' violator(s) and 0 exception(s) in force; a '
+      , 'promotion needs none of either, so that every stored entity satisfies what becomes structural' , hint].
+  ^ report.
+
+"conversion_failures: { cell. error text } of each stored record of aRecords ({ name. record } pairs) whose conversion
+ by the migration aTarget fails, in the order given, under aModel and the migrations of aSession (the migrations
+ before aTarget in composition order convert the record first; a record one of them fails to convert is not counted
+ against aTarget). What a conversion reads beyond the record is read through aSession's source."
+PBMigrations class >> conversionFailures: aSession target: aTarget records: aRecords model: aModel
+  | failures entities schema |
+  failures := OrderedCollection new.
+  entities := PBComposedEntityReader on: aSession model: aModel.
+  schema := entities schema.
+  aRecords do: [:pair | | found error |
+    found := self migrationsOf: (self typeNameOf: pair last) in: aModel migrationItems: aSession _migrationItems.
+    (found anySatisfy: [:m | self sameMigration: m as: aTarget]) ifFalse: [found := found , { aTarget }].
+    error := self _conversionFailureOf: pair last migrations: found target: aTarget
+      reader: (entities conversionReader: (PBMutableObject name: pair first) schema: schema).
+    error isNil ifFalse: [failures add: { pair first. error }]].
+  ^ failures asArray.
+
+"The error text of aTarget's conversion of aRecord after the migrations before it in aFound, nil when it converts,
+ does not apply, or an earlier migration fails."
+PBMigrations class >> _conversionFailureOf: aRecord migrations: aFound target: aTarget reader: aReader
+  | current |
+  current := aRecord.
+  aFound do: [:migration | | mine error |
+    mine := self sameMigration: migration as: aTarget.
+    error := nil.
+    [(self applies: migration toRecord: current reader: aReader)
+        ifTrue: [current := self _converted: migration record: current reader: aReader]
+        ifFalse: [mine ifTrue: [^ nil]]]
+      on: PBValidationError, PBNotSupportedError do: [:e | error := e messageText. e return: nil].
+    error isNil ifFalse: [^ mine ifTrue: [error] ifFalse: [nil]].
+    mine ifTrue: [^ nil]].
+  ^ nil.
+
+"audit_transaction: the one audit of what a transaction makes stricter over stored data, run once by its commit
+ (PBConstraints checkCommit:), outside the root, when the transaction changed the statements in force. It compares
+ the composition of the version the transaction read (stored) with the transaction's final composition (final):
+ each rule rulesReaudited:after: lists is evaluated over the stored entities of its family (a relationship's over the
+ atoms its owners' ends hold) through final, refused while one violates it or, for a rule this transaction makes
+ structural, while an exception to it is in force; a promoted rule's report is stored with the commit. A value type
+ final enforces where stored did not (a data extension) is audited alike; the first acceptance of a fallible
+ migration is audited for conversion failures; each other tighten is audited by checkPromotable:. The records are read
+ from a snapshot of the version read, without a precondition, then the family's cell names and cells are read
+ through the transaction. Answers { rules ({ type. constraint }). value types ({ type. field }) } for
+ checkReaudited:."
+PBMigrations class >> auditTransaction: aTransaction
+  | session unrecorded stored final storedItems own found promoted snapshot entities reader families familyOf refusal
+    promotedFields typed typedRefusal conversionRefusal |
+  aTransaction _statementState changes ifFalse: [^ { #(). #() }].
+  PBPurity checkNotHoldingRoot: 'the audit of a transaction''s statement changes'.
+  session := aTransaction semanticSession.
+  unrecorded := PBRules unrecorded: session.
+  stored := unrecorded _verified.
+  final := session _verified.
+  (stored isNil or: [final isNil]) ifTrue: [^ { #(). #() }].
+  storedItems := session _storedStatementItems.
+  own := session _ownStatementItems.
+  found := self rulesReaudited: stored after: final.
+  promoted := ((found select: [:each | each last == true])
+    collect: [:each | self ruleName: each first constraint: (each at: 2)]) asArray.
+  snapshot := unrecorded snapshot.
+  entities := PBComposedEntityReader on: unrecorded model: final.
+  reader := entities conceptReader: entities schema.
+  families := PBItemMap new.
+  familyOf := [:typeName |
+    (families includesKey: typeName) ifFalse: [
+      families at: typeName put: (self familyRecords: final type: typeName transaction: snapshot)].
+    families at: typeName].
+  refusal := nil.
+  found do: [:each | | typeName constraint rule label report violators exceptions |
+    typeName := each first.
+    constraint := each at: 2.
+    rule := self ruleName: typeName constraint: constraint.
+    label := 'The audit of ' , (PBStatements repr: rule).
+    (PBComposition atomsInEnds: ((final at: 'entities') at: typeName))
+      ifTrue: [| owner tally cells |
+        owner := self atomOwner: final relationship: typeName.
+        tally := owner isNil
+          ifTrue: [{ 0. #() }]
+          ifFalse: [PBConstraints atomTally: constraint end: owner last records: (familyOf value: owner first) last
+            convert: [:record :cell | entities convert: record
+              entity: (cell isNil ifTrue: [nil] ifFalse: [PBMutableObject name: cell]) schema: entities schema]
+            reader: reader what: label].
+        cells := _PBNames sorted: tally last asSet asArray.
+        report := PBRules _report: rule kind: 'audit' version: snapshot version checked: tally first
+          conforming: tally first - cells size exempted: 0 violators: (PBRules _sample: cells).
+        violators := cells size.
+        exceptions := 0]
+      ifFalse: [| exempt |
+        exempt := (promoted includes: rule) ifTrue: [PBRules exempted: storedItems rule: rule] ifFalse: [#()].
+        report := self _tally: rule constraint: constraint version: snapshot version cells: (familyOf value: typeName) last
+          exempt: exempt reader: reader.
+        violators := (report at: 'checked') - (report at: 'conforming') + (report at: 'exempted').
+        exceptions := ((PBRules exempted: storedItems rule: rule) asSet
+          addAll: (PBRules exempted: storedItems , own rule: rule); yourself) size].
+    (promoted includes: rule) ifTrue: [aTransaction _stageCommitAudit: rule report: report].
+    ((violators > 0 or: [exceptions > 0]) and: [refusal isNil]) ifTrue: [
+      refusal := { rule. constraint. report. violators. exceptions }]].
+  promotedFields := ((own select: [:item | (self _isAcceptedTighten: item)
+      and: [PBStatements _truthy: (((item at: 'value') at: 'to') at: 'value_type_enforced' ifAbsent: [nil])]])
+    collect: [:item | item at: 'subject']) asArray.
+  typed := ((self addedValueTypes: stored model: final) reject: [:pair |
+    promotedFields includes: pair first , '.' , (pair last at: 'name')]) asArray.
+  typedRefusal := nil.
+  typed do: [:pair | | violators |
+    violators := ((familyOf value: pair first) last reject: [:cell |
+        self acceptsValue: (self storedValueOf: pair last in: cell last) in: pair last])
+      collect: [:cell | cell first].
+    (violators notEmpty and: [typedRefusal isNil]) ifTrue: [typedRefusal := { pair first. pair last. violators asArray }]].
+  conversionRefusal := nil.
+  own do: [:item |
+    (self _convertsFallibly: item) ifTrue: [| typeName |
+      typeName := self subjectType: (item at: 'subject') in: (final at: 'entities').
+      typeName isNil ifFalse: [| records failures |
+        records := (familyOf value: typeName) last.
+        failures := self conversionFailures: session target: (item at: 'value') records: records model: final.
+        (failures notEmpty and: [conversionRefusal isNil]) ifTrue: [
+          conversionRefusal := { item. failures. records size }]]]].
+  families keysAndValuesDo: [:typeName :family | self readThrough: aTransaction names: family first].
+  conversionRefusal isNil ifFalse: [| item failures count sample |
+    item := conversionRefusal first.
+    failures := conversionRefusal at: 2.
+    count := failures size.
+    sample := (', ' join: ((failures copyFrom: 1 to: (5 min: count)) collect: [:f | f first]))
+      , (count > 5 ifTrue: [', ...'] ifFalse: ['']).
+    ^ PBValidationError signal: 'The ' , (PBStatements repr: ((item at: 'value') at: 'op')) , ' migration of '
+      , (PBStatements repr: (item at: 'subject')) , ' cannot be accepted: its conversion fails on ' , count printString
+      , ' of the ' , (conversionRefusal at: 3) printString , ' stored record(s) of its type at version '
+      , snapshot version printString , ' (' , sample , '); the first fails with: ' , failures first last
+      , '.  An accepted migration is never retracted, and every read of a record whose conversion fails is refused, so '
+      , 'a conversion is accepted only when it converts every stored record.  Declare the migration again with a '
+      , 'conversion that handles them (migrations.dry_run lists each failure), or first give those records values the '
+      , 'conversion accepts'].
+  (typedRefusal notNil and: [refusal isNil]) ifTrue: [| count element |
+    element := typedRefusal at: 2.
+    count := (typedRefusal at: 3) size.
+    ^ PBValidationError signal: 'The statements this transaction changes enforce on the stored type '
+      , (PBStatements repr: typedRefusal first) , ' the value type of its field ' , (PBStatements repr: (element at: 'name'))
+      , ', ' , (PBStatements repr: (element at: 'value_type')) , ' (a data extension accepted by this revision states it), '
+      , 'which ' , count printString , ' stored entit' , (count = 1 ifTrue: ['y does'] ifFalse: ['ies do'])
+      , ' not hold (first: ' , (typedRefusal at: 3) first , ', whose value is of another kind): nothing stricter takes '
+      , 'effect over stored data without an audit.  First ' , (self _rewrite: element) , ', then accept it'].
+  refusal isNil ifFalse: [| rule constraint report violators exceptions meaning sample tightened |
+    rule := refusal first. constraint := refusal at: 2. report := refusal at: 3.
+    violators := refusal at: 4. exceptions := refusal at: 5.
+    meaning := (PBStatements _truthy: (constraint at: 'meaning' ifAbsent: [nil]))
+      ifTrue: [' (' , (constraint at: 'meaning') , ')'] ifFalse: [''].
+    sample := (', ' join: ((report at: 'violators') asArray copyFrom: 1 to: (5 min: (report at: 'violators') size)))
+      , (violators > 5 ifTrue: [', ...'] ifFalse: ['']).
+    tightened := Set new.
+    own do: [:item |
+      (self _isAcceptedTighten: item) ifTrue: [| located |
+        located := self elementOf: (item at: 'subject') in: (final at: 'entities') constraints: true.
+        tightened add: ((located isNil or: [(located at: 2) ~= 'constraints'])
+          ifTrue: [item at: 'subject'] ifFalse: [self ruleName: located first constraint: located last])]].
+    ((promoted includes: rule) and: [(tightened includes: rule) not]) ifTrue: [
+      ^ PBValidationError signal: 'The structural rule ' , (PBStatements repr: rule) , meaning
+        , ', which this transaction adds, does not hold over the stored data under the composition the transaction '
+        , 'commits: at version ' , (report at: 'version') printString , ', ' , violators printString , ' violator(s) ('
+        , sample , ') and ' , exceptions printString , ' exception(s) in force: nothing stricter takes effect over '
+        , 'stored data without an audit.  Give those entities conforming values first, or add the rule without the '
+        , 'statement changes that it does not hold under.'].
+    (promoted includes: rule) ifTrue: [
+      ^ PBValidationError signal: 'The rule ' , (PBStatements repr: rule) , ' cannot be promoted: at version '
+        , (report at: 'version') printString , ', ' , violators printString , ' violator(s) and ' , exceptions printString
+        , ' exception(s) in force; a promotion needs none of either (an exempted entity counts as a violator, and an '
+        , 'exception is resolved first, in an earlier committed transaction), so that every stored entity satisfies '
+        , 'what becomes structural'].
+    ^ PBValidationError signal: 'The statements this transaction changes alter what the structural rule '
+      , (PBStatements repr: rule) , meaning , ' evaluates, which ' , violators printString , ' stored entit'
+      , (violators = 1 ifTrue: ['y does'] ifFalse: ['ies do']) , ' not satisfy under the new composition (' , sample
+      , '): nothing stricter takes effect over stored data without an audit.  Give those entities conforming values '
+      , 'first, or relax the rule to an operational level (where it reports)'].
+  own do: [:item |
+    (self _isAcceptedTighten: item) ifTrue: [| located |
+      located := self elementOf: (item at: 'subject') in: (final at: 'entities') constraints: true.
+      (located notNil and: [(located at: 2) = 'constraints']) ifFalse: [
+        self checkPromotable: session subject: (item at: 'subject')
+          to: (self changeOf: 'tighten' item: (item at: 'value')) model: final]]].
+  ^ { (found collect: [:each | { each first. each at: 2 }]) asArray. typed }.
+
+"_enforced_enumeration: the name of the enumeration the accepted tighten anItem enforces, else nil."
+PBMigrations class >> _enforcedEnumeration: aModel item: anItem
+  | found |
+  found := self elementOf: (anItem at: 'subject') in: (aModel at: 'entities') constraints: false.
+  (found isNil or: [(found at: 2) ~= 'attributes' or: [(found last includesKey: 'enumeration') not]]) ifTrue: [^ nil].
+  ^ (PBStatements _pyEqual: (self changeOf: 'tighten' item: (anItem at: 'value'))
+      to: (PBItemMap new at: 'enforced' put: true; yourself))
+    ifTrue: [found last at: 'enumeration'] ifFalse: [nil].
+
+"check_tightened: at commit, the entities aTouched ({ cell. record } the commit writes) of the type family of each
+ tighten this transaction accepts must satisfy it (the promotion audit read the version the transaction started
+ from). PBConstraintError naming Type.attr.required, Type.attr.value_type, or (Task 16's features, which the gate
+ refuses before they reach here) the type's flag or an end's bound."
+PBMigrations class >> checkTightened: aSession touched: aTouched
+  | tightened entities model schema reader |
+  tightened := aSession _ownStatementItems select: [:item | self _isAcceptedTighten: item].
+  tightened isEmpty ifTrue: [^ self].
+  entities := PBEntityReader on: aSession.
+  schema := entities schema.
+  model := schema model.
+  reader := entities conceptReader: schema.
+  tightened do: [:item | | change typeName name kinds |
+    change := (item at: 'value') at: 'to'.
+    ((model at: 'entities') includesKey: (item at: 'subject'))
+      ifTrue: [typeName := item at: 'subject'. name := nil]
+      ifFalse: [| dot |
+        dot := self _last: $. in: (item at: 'subject').
+        typeName := (item at: 'subject') copyFrom: 1 to: dot - 1.
+        name := (item at: 'subject') copyFrom: dot + 1 to: (item at: 'subject') size].
+    (self _enforcedEnumeration: model item: item) isNil ifFalse: [
+      (Smalltalk at: #PBSemanticWriteGate) checkFeature: #enumerations].
+    kinds := (PBComposition subtypesOf: typeName in: model) asSet add: typeName; yourself.
+    aTouched do: [:pair | | recordType record |
+      record := pair last.
+      recordType := self typeNameOf: record.
+      (kinds includes: recordType) ifTrue: [
+        name isNil
+          ifTrue: [
+            (PBStatements _truthy: (change at: 'key_enforced' ifAbsent: [nil])) ifFalse: [
+              recordType = typeName ifTrue: [
+                (Smalltalk at: #PBSemanticWriteGate) checkFeature:
+                  ((PBStatements _truthy: (change at: 'abstract' ifAbsent: [nil])) ifTrue: [#abstract] ifFalse: [#complete])]]]
+          ifFalse: [
+            ((PBStatements _truthy: (change at: 'value_type_enforced' ifAbsent: [nil]))
+                and: [(PBStatements _truthy: (((item at: 'value') at: 'from') at: 'value_type_enforced' ifAbsent: [nil])) not])
+              ifTrue: [| value |
+                value := self storedValueOf: change in: record.
+                (self acceptsValue: value in: change) ifFalse: [
+                  (self valueTypeRefusal: value element: change type: recordType
+                    where: 'The commit of this transaction''s promotion' cell: pair first) signal]]
+              ifFalse: [
+                (change includesKey: 'target')
+                  ifTrue: [(Smalltalk at: #PBSemanticWriteGate) checkFeature: #bounds]
+                  ifFalse: [
+                    (change includesKey: 'required') ifTrue: [
+                      (PBConstraints evaluateRule: (PBItemMap new at: 'expression' put: (PBItemMap new
+                          at: 'ast' put: (self requiredTree: name); yourself); yourself)
+                        record: record reader: reader what: 'The commit''s check of a promotion') ifFalse: [
+                        ^ (PBConstraintError
+                          text: 'The ' , recordType , ' ' , pair first , ' has no ' , name
+                            , ', which this transaction made required'
+                          constraint: (item at: 'subject') , '.required'
+                          meaning: 'Every ' , typeName , ' has a ' , name
+                          entity: pair first
+                          values: { name -> PBMissing default }) signal]]]]]]]].
+  ^ self.
+
+"check_reaudited: at commit, the entities aTouched must hold each value type of aReaudited last and satisfy each rule
+ of aReaudited first under the transaction's composition aModel, every operand counted as changed."
+PBMigrations class >> checkReaudited: aModel reaudited: aReaudited touched: aTouched reader: aReader
+  | entities |
+  entities := aModel at: 'entities'.
+  aReaudited last do: [:pair | | kinds |
+    kinds := (PBComposition subtypesOf: pair first in: aModel) asSet add: pair first; yourself.
+    aTouched do: [:touched | | value |
+      value := self storedValueOf: pair last in: touched last.
+      ((kinds includes: (self typeNameOf: touched last)) and: [(self acceptsValue: value in: pair last) not]) ifTrue: [
+        (self valueTypeRefusal: value element: pair last type: (self typeNameOf: touched last)
+          where: 'The commit of this transaction''s statement changes' cell: touched first) signal]]].
+  aReaudited first do: [:pair | | kinds |
+    (PBComposition atomsInEnds: (entities at: pair first)) ifFalse: [
+      kinds := (PBComposition subtypesOf: pair first in: aModel) asSet add: pair first; yourself.
+      aTouched do: [:touched | | recordType |
+        recordType := self typeNameOf: touched last.
+        (kinds includes: recordType) ifTrue: [
+          PBConstraints checkInvariant: pair last entity: (entities at: recordType) type: recordType record: touched last
+            cell: touched first model: aModel reader: aReader]]]].
+  ^ self.

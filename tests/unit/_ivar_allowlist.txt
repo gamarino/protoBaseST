@@ -260,6 +260,7 @@ PBQueryReads>>_setEntities:
 PBEntityRecord>>_setRecordTypeName:
 PBSchema>>_setModel:registry:retiredBy:closed:
 PBEntityReader>>_setSession:
+PBComposedEntityReader>>_setSession:schema:
 PBEntityWriter>>_setSession:
 PBEndIndex>>_setSchema:owner:end:element:
 PBEntityVersion>>_setReader:record:entity:stored:bound:

@@ -200,6 +200,11 @@ PBSemanticWriteGate class >> check: anOperation in: aModel for: aTypeName table:
   (self featuresReachedBy: anOperation in: aModel for: aTypeName) do: [:feature | self _pass: feature in: aTable].
   ^ true.
 
+"Refuse the feature aFeature (a Symbol of the feature rows) unless it is enabled: a write whose own declaration
+ states a feature (a tighten that makes a type abstract, say; phase 5, Task 15) is refused before its checks run."
+PBSemanticWriteGate class >> checkFeature: aFeature
+  ^ self _pass: { aFeature } in: self table.
+
 "Refuse aStatementOperation (#propose, #accept, #replace, #retract, #withdraw) of aKind unless its key is
  enabled. aKind nil (a statement id that names no statement, or a kind rc6 does not know) needs every kind of the
  operation enabled, the first refused in table order giving the text: what such a call would check is not known

@@ -130,25 +130,6 @@ PBSemanticStore class >> _composePendingModelOf: aSnapshot transaction: transact
     code: [:name | PBCatalogItems moduleItem: name in: (listed isEmpty ifTrue: [nil] ifFalse: [aSnapshot registry])]
     statements: items.
 
-"The verified model of aSnapshot's transaction with its pending installs and without its statement changes: the
- stored statements composed with the code layer of the installed list (rc6 merged_model over the snapshot's
- statements), or nil when the transaction installs nothing that writes the catalog (the model of the version read is
- then that composition). PBSemanticCommit auditStatementChanges: compares the final composition with it, so the
- rules an install adds are not taken for rules the statement changes make stricter: they are audit_install's (Task 8)."
-PBSemanticStore class >> installedModelOf: aSnapshot
-  | transaction listed stored items merged |
-  transaction := aSnapshot _transactionOrNil.
-  (transaction notNil and: [transaction _installState isPending]) ifFalse: [^ nil].
-  listed := self listedModulesOf: aSnapshot.
-  listed isEmpty ifTrue: [^ nil].
-  stored := PBCatalogModel fromAtoms: aSnapshot.
-  items := PBStatements itemsIn: aSnapshot.
-  merged := self mergedModel: stored registry: aSnapshot registry statements: items.
-  merged isNil ifTrue: [^ nil].
-  ^ self verified: merged listed: listed
-    code: [:name | PBCatalogItems moduleItem: name in: aSnapshot registry]
-    statements: items.
-
 "verifiedModelOf: without the memo: the version read and verified whole."
 PBSemanticStore class >> freshVerifiedModelOf: aSnapshot
   | listed stored items registry |
