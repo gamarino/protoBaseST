@@ -677,9 +677,18 @@ PBEntityReader >> _record: aHandle where: aWhere schema: aSchema
   ^ record.
 
 PBEntityReader >> _pyTypeName: aValue
-  (aValue isClassObject not and: [aValue isKindOf: PBEntityRecord]) ifTrue: [^ aValue typeName copyAfterLast: $.].
-  (aValue isClassObject not and: [aValue isKindOf: PBOpaqueAtom]) ifTrue: [^ aValue typeName copyAfterLast: $.].
+  (aValue isClassObject not and: [(aValue isKindOf: PBEntityRecord) or: [aValue isKindOf: PBOpaqueAtom]])
+    ifTrue: [^ self class _lastSegment: aValue typeName].
   ^ PBRegistryRoots _pyTypeName: aValue.
+
+"The text of aName after its last '.' (the whole name when it has none): the class name rc6 shows for a record of a
+ type (type(record).__name__). protoST's String has no copyAfterLast: (phase 5, Task 17: the refusal of a record of
+ a retired type raised doesNotUnderstand: instead of rc6's text)."
+PBEntityReader class >> _lastSegment: aName
+  | i |
+  i := aName size.
+  [i > 0 and: [(aName at: i) ~= $.]] whileTrue: [i := i - 1].
+  ^ aName copyFrom: i + 1 to: aName size.
 
 "aRecord as the migrations of its type describe it (session.py _converted): aRecord itself when none applies.
  aHandle is its identity (nil: not known); with a handle the conversion reads the entity's notes."

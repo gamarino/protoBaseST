@@ -28,7 +28,7 @@ Import from: 'protobase/modules/acme_delivery'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
 
-Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls marks path held'
+Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls marks path held probes'
   classVariableNames: 'Patched'.
 
 "The name of the rc6 patch the running step applies (a step's 'patched', Task 16), nil outside one: a test that
@@ -215,6 +215,7 @@ EntityCases >> _setSteps
   oids := OrderedCollection new.
   labels := OrderedCollection new.
   versions := Dictionary new.
+  probes := OrderedCollection new.
   ^ self.
 
 EntityCases >> close
@@ -836,6 +837,7 @@ EntityCases >> step: aStep
   op := aStep at: 'op'.
   tr := self tx: (aStep at: 'tx' ifAbsent: ['main']).
   s := tr semanticSession.
+  op = 'probe' ifTrue: [^ self probe: aStep session: s].
   op = 'create' ifTrue: [| version |
     version := s create: (aStep at: 'type') with: (self pairs: (aStep at: 'with')).
     (aStep includesKey: 'label') ifTrue: [labels add: (aStep at: 'label') -> version entity name].
@@ -1107,6 +1109,63 @@ EntityCases >> _outcomeOf: aStep
                 put: ((v isString and: [v isSymbol not]) ifTrue: [self text: v] ifFalse: [self form: v])].
               (out at: 'constraint') at: 'forms' put: forms]].
         e return: out].
+
+"=== the calls over uncommitted writes (phase 5, Task 17; tests/fixtures/pending_cases.json) ==="
+
+"The raw outcome of every probe step run so far, in step order: {answer, members} or {refusal: {class, text}}, as
+ PBSemanticJson writes them, nothing labelled (the corpus replay compares them with rc6's records, ids mapped:
+ _pendingreplay.st)."
+EntityCases >> probes
+  ^ probes asArray.
+
+"The answer of a probe step (Task 17): the call it names asked of aSession (_probeCall:session:), its whole answer in
+ the semantic recorder's JSON form (PBSemanticJson toJson:), every labelled cell name and statement id written
+ '<label>' and every other one '#<new>' (deep:), a query's 'explain' and 'terms' written '<present>' (Python's
+ planner output, compared by presence only as compare_semantic.py compares it) and the ref of its version '<ref>'
+ (it names the database's random origin). The raw outcome is kept (probes)."
+EntityCases >> probe: aStep session: aSession
+  | answer members json |
+  answer := [self _probeCall: aStep session: aSession] on: PBDBError do: [:e |
+    probes add: (Dictionary new
+      at: 'refusal' put: (Dictionary new at: 'class' put: e class name asString; at: 'text' put: e messageText; yourself);
+      at: 'members' put: nil;
+      yourself).
+    e pass].
+  json := self _present: (PBSemanticJson toJson: answer) call: (aStep at: 'call').
+  members := nil.
+  ((aStep at: 'call') = 'query' and: [(answer isKindOf: Dictionary) and: [answer includesKey: 'members']]) ifTrue: [| rest |
+    members := PBSemanticJson toJson: (answer at: 'members').
+    rest := answer copy.
+    rest removeKey: 'members'.
+    answer := rest].
+  probes add: (Dictionary new at: 'answer' put: (PBSemanticJson toJson: answer); at: 'members' put: members; yourself).
+  ^ self deep: json.
+
+"aJson with a query answer's 'explain' and 'terms' written '<present>' and its version's ref '<ref>' (when aCall is
+ 'query')."
+EntityCases >> _present: aJson call: aCall
+  | out |
+  (aCall = 'query' and: [aJson isKindOf: Dictionary]) ifFalse: [^ aJson].
+  out := Dictionary new.
+  aJson keysAndValuesDo: [:k :v | out at: k put: ((#('explain' 'terms') includes: k) ifTrue: ['<present>'] ifFalse: [v])].
+  ((out at: 'version' ifAbsent: [nil]) isKindOf: Dictionary) ifTrue: [| version |
+    version := Dictionary new.
+    (out at: 'version') keysAndValuesDo: [:k :v | version at: k put: (k = 'ref' ifTrue: ['<ref>'] ifFalse: [v])].
+    out at: 'version' put: version].
+  ^ out.
+
+"The call a probe step names, asked of the session s: describe {type}, list_entities {filter?}, catalog, notes
+ {target} or query {query: a tree as a query step gives it, members?}."
+EntityCases >> _probeCall: aStep session: s
+  | call |
+  call := aStep at: 'call'.
+  call = 'describe' ifTrue: [^ s describe: (aStep at: 'type')].
+  call = 'list_entities' ifTrue: [^ s listEntities: (aStep at: 'filter' ifAbsent: [nil])].
+  call = 'catalog' ifTrue: [^ s catalog].
+  call = 'notes' ifTrue: [^ (PBEntityReader on: s) notes: (self entity: (aStep at: 'target'))].
+  call = 'query' ifTrue: [
+    ^ s query: (self query: (aStep at: 'query')) members: (aStep at: 'members' ifAbsent: [false]) == true].
+  ^ Error signal: 'unknown probe call ' , call printString.
 
 "=== the ER/UML steps (phase 5, Task 16; tests/fixtures/uml_cases.json) ==="
 

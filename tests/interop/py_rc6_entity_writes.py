@@ -378,6 +378,27 @@ class Case:
             return fmt.atom_version(payload, fmt.payload_features(payload))
         return NotImplemented
 
+    def probe(self, step: dict, s):
+        """The call a probe step asks (Task 17): describe {type}, list_entities {filter?}, catalog, notes {target} or
+        query {query, members?}, made on the session ``s`` and answered as the session answers it."""
+        call = step["call"]
+        if call == "describe":
+            return s.describe(step["type"])
+        if call == "list_entities":
+            return s.list_entities(step.get("filter"))
+        if call == "catalog":
+            return s.catalog()
+        if call == "notes":
+            return s.notes(self.entity(step["target"]))
+        if call == "query":
+            tree = dict(step["query"])
+            if tree["from"][0] == "via":
+                tree["from"] = ["via", ["cell", self.labels[tree["from"][1]]], *tree["from"][2:]]
+            if "where" in tree:
+                tree["where"] = self._consts(tree["where"])
+            return s.query(tree, members=step.get("members", False))
+        raise ValueError(f"unknown probe call {call!r}")
+
     def sid(self, spec: str) -> str:
         return self.labels.get(spec, spec)
 
@@ -866,6 +887,18 @@ class Case:
             if "label" in step:
                 self.labels[step["label"]] = answer.entity.name if isinstance(answer, Version) else answer.name
             return self.form(answer)
+        if op == "probe":
+            # one of the five calls of Task 17 (tests/fixtures/pending_cases.json), its whole answer in the semantic
+            # recorder's JSON form, cell names and statement ids written '<label>' or '#<new>'
+            # (a query's 'explain' and 'terms' written '<present>': Python's planner output, compared by presence only,
+            # as compare_semantic.py compares it; the ref of its version '<ref>')
+            import py_rc6_semantic_record
+            answer = py_rc6_semantic_record.answer_form(self.probe(step, s))
+            if step["call"] == "query" and isinstance(answer, dict):
+                answer = {k: "<present>" if k in ("explain", "terms") else v for k, v in answer.items()}
+                if isinstance(answer.get("version"), dict):     # its ref names the database's random origin
+                    answer["version"] = {k: "<ref>" if k == "ref" else v for k, v in answer["version"].items()}
+            return self.deep(answer)
         if op == "describe":
             # the value of 'key' of the constraint named 'constraint' of the type's describe (Task 11)
             rule = next(c for c in s.describe(step["type"])["constraints"] if c["name"] == step["constraint"])
