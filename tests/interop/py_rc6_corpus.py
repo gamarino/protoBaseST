@@ -21,12 +21,18 @@ no space.root after its writer ran (never committed) has "empty": true and is no
   build_python_rule.py), PROTOBASE_REPO the archive (model/<name>/space: model/erp/space, model/modules/space,
   model/python_rule/space);
 - tutorial, tutorial/queries, tutorial/semantic: every chapter script (NN_*.py, NNa_*.py) of
-  examples/tutorial, examples/tutorial/queries and examples/tutorial/semantic at the tag.
+  examples/tutorial, examples/tutorial/queries and examples/tutorial/semantic at the tag;
+- pending (with --record-semantic only, status ``semantic``): protoBaseST's scenario of calls over uncommitted
+  writes, tests/interop/rc6_entity_modules/task17_scenario.py (phase 5, Task 17; decisions P5-10 and P5-44), run as a
+  chapter script is (--run-script): every case of tests/fixtures/pending_cases.json in a memory space of its own
+  (pending/task17_scenario/mem-<n>). It is not an example of rc6's, so the read corpus (without --record-semantic)
+  leaves it out: the semantic corpus holds it so that its calls over transactions are recorded, pinned and replayed.
 
 Which scripts run, and which are excluded and why, is rc6_corpus_scripts.tsv: one row per script or builder
 (source, group, mapping, status). The TSV must list every chapter script of the archive, no more; a row whose
 status is ``excluded <package>`` must fail with ModuleNotFoundError for that package (on a host that has the
-package it runs, and its spaces join the corpus), and any other failure of any row fails the generator (exit 1).
+package it runs, and its spaces join the corpus), a row whose status is ``semantic`` runs only with --record-semantic
+(and must then succeed), and any other failure of any row fails the generator (exit 1).
 
 A chapter script runs in a fresh process (--run-script), its cwd a fresh directory, through runpy.run_path(PATH,
 run_name="__main__") after two substitutions:
@@ -83,6 +89,9 @@ CHAPTER = re.compile(r"^\d\d[a-z]?_.*\.py$")
 RUN_FILE = "_run.json"
 #: The source prefix of protoBaseST's own model builders (examples/model/build_<name>.py), group model.
 MODEL_BUILDER = "protoBaseST:examples/model/build_"
+#: The source prefix of protoBaseST's own scenario scripts (tests/interop/rc6_entity_modules/<name>.py), run as a
+#: chapter script is; group pending, status semantic (Task 17).
+SCENARIO = "protoBaseST:tests/interop/rc6_entity_modules/"
 
 
 # -- the runner: one script in this process -------------------------------------------------------------------
@@ -348,12 +357,16 @@ def generate(outdir: str, record: bool = False) -> int:
     os.makedirs(work, exist_ok=True)
     for row in rows:
         source, group, status = row["source"], row["group"], row["status"]
+        if status == "semantic" and not record:     # a scenario of the semantic corpus only (see the docstring)
+            continue
         name = os.path.splitext(os.path.basename(source.split(":")[0]))[0]
         if source.startswith("docs/kit/semantic/"):
             name = {"semantic_demo.py:build_database": "semantic_demo", "erp_experiment.py:build": "erp"}[
                 os.path.basename(source)]
         elif source.startswith(MODEL_BUILDER):
             name = os.path.splitext(os.path.basename(source))[0].removeprefix("build_")
+        elif source.startswith(SCENARIO):
+            name = os.path.splitext(os.path.basename(source))[0]
         target = os.path.join(outdir, group, name)
         cwd = tempfile.mkdtemp(prefix=f"{name}-", dir=work)
         recording = ["--record-semantic"] if record else []
@@ -362,6 +375,9 @@ def generate(outdir: str, record: bool = False) -> int:
                                 os.path.join(ARCHIVE, source), target], cwd)
         elif source.startswith("docs/kit/semantic/"):
             done = _subprocess([sys.executable, os.path.abspath(__file__), *recording, "--run-kit", name, target], cwd)
+        elif source.startswith(SCENARIO):
+            done = _subprocess([sys.executable, os.path.abspath(__file__), *recording, "--run-script",
+                                os.path.join(REPO, source.removeprefix("protoBaseST:")), target], cwd)
         elif source.startswith(MODEL_BUILDER):
             os.makedirs(target, exist_ok=True)
             done = _subprocess([sys.executable, os.path.join(REPO, source.removeprefix("protoBaseST:")),
@@ -379,7 +395,7 @@ def generate(outdir: str, record: bool = False) -> int:
         except OSError:
             errors.append(f"{source}: the runner wrote no {RUN_FILE} (exit {done.returncode}):\n{done.stderr[-4000:]}")
             continue
-        if status == "run":
+        if status in ("run", "semantic"):
             if run["status"] != "ok":
                 errors.append(f"{source}: {run['status']} {run['detail']}\n{done.stderr[-4000:]}")
                 continue

@@ -31,6 +31,7 @@
  kind of Task 13: lineage (lineageOf: the handle, {cell: name}). The kind of Task 14a: query (query: the tree
  members: the members flag, the tree's typed forms read back by Rc6TypedArgs, tests/conformance/_rc6_typed_args.st;
  a record of a session opened with a valid_at, session_valid_at, is answered on aSession validAt: that instant).
+ The kind of phase 5, Task 17: notes ((PBEntityReader on: aSession) notes: the handle, {cell: name}; pre-flight F20).
 
  The modules: the space is opened with PBObjectSpace storage:, so its directory is the image's (PBModuleDirectory
  image): every PBModule subclass this program loaded, the modules rc6_corpus_modules.tsv gives a Smalltalk version,
@@ -41,7 +42,8 @@
  decision P3-30; not shipped: no file of src/ imports them), and rc6's plain registry fixtures reg7_* and reg8_*
  (tests/fixtures/modules/reg_fixtures.st, phase 5 Task 7: the spaces st_install_to_py.sh writes list them), and rc6's
  ER/UML and lifecycle fixtures acme_uml and acme_lc (tests/fixtures/modules/uml_fixtures.st, phase 5 Task 16: the space
- tests/unit/uml_writes_to_py.st writes lists them)."
+ tests/unit/uml_writes_to_py.st writes lists them), and rc6's registry fixture modules of tests/unit/_acmefixtures.st
+ (acme_qty, acme_rules and the others; phase 5, Task 17: the spaces of the corpus's pending group list them)."
 Import from: 'protobase'.
 Import from: '_rc6_registry_fixture'.
 Import from: '_rc6_catalog_fixture'.
@@ -64,6 +66,7 @@ Import from: 'reg_fixtures'.
 Import from: '_rc6_typed_args'.
 Import from: 'entity_fixtures'.
 Import from: 'uml_fixtures'.
+Import from: '_acmefixtures'.
 
 | json args handlers kinds space databases sessions requests out |
 json := (Import from: 'json') JSON.
@@ -80,6 +83,8 @@ handlers at: 'version' put: [:session :callArgs | session version].
 handlers at: 'verified_queries' put: [:session :callArgs | session verifiedQueriesOf: (callArgs at: 'type_name')].
 handlers at: 'lineage' put: [:session :callArgs |
   session lineageOf: (PBMutableObject name: ((callArgs at: 'handle') at: 'cell'))].
+handlers at: 'notes' put: [:session :callArgs |
+  (PBEntityReader on: session) notes: (PBMutableObject name: ((callArgs at: 'handle') at: 'cell'))].
 handlers at: 'query' put: [:session :callArgs |
   | dated |
   dated := (callArgs includesKey: 'session_valid_at')

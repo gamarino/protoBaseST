@@ -15,9 +15,11 @@ rc6_corpus_stale() {
         echo "RC6_CORPUS $corpus: its semantic_counts.json is not the pinned counts.json (a stale or foreign recording)"
         return 1
     fi
-    newer="$(find "$repo/tests/interop" "$repo/examples" -maxdepth 3 \( -name 'py_rc6_corpus.py' \
+    # The pending group's scenario, its case interpreter and its cases record too (phase 5, Task 17).
+    newer="$(find "$repo/tests/interop" "$repo/examples" "$repo/tests/fixtures" -maxdepth 3 \( -name 'py_rc6_corpus.py' \
         -o -name 'py_rc6_semantic_record.py' -o -name 'rc6_semantic_corpus.sh' -o -name 'build_*.py' \
-        -o -name 'rc6_corpus_scripts.tsv' \) -newer "$corpus/semantic_counts.json" -print)"
+        -o -name 'rc6_corpus_scripts.tsv' -o -name 'task17_scenario.py' -o -name 'py_rc6_entity_writes.py' \
+        -o -name 'pending_cases.json' \) -newer "$corpus/semantic_counts.json" -print)"
     if [[ -n "$newer" ]]; then
         echo "RC6_CORPUS $corpus is older than the recorder files $newer; record it again"; return 1
     fi

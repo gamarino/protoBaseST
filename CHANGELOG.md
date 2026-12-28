@@ -7,6 +7,11 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Fixed
 
+- **Notes of a record of a retired type raised `doesNotUnderstand: copyAfterLast:`** (phase 5, Task 17; decision
+  P5-44). `PBEntityReader >> notes:` names the type a cell's record holds when the semantic catalog no longer lists
+  it, and took its last dotted segment with a selector protoST's String lacks. It now refuses with
+  `PBNotFoundError`, as rc6 does: "notes('<cell>'): the cell '<cell>' holds no entity of the semantic catalog
+  (Bin)".
 - **A value returned through `ensure:` could be freed by a collection** (phase 5, Task 10; decision P5-34). protoST
   0.19.0's `ensure:` does not keep its receiver block's value reachable while the cleanup runs, so a collection
   during the cleanup could free it: `run:` and `newTransactionDo:` could answer a freed object when the commit
@@ -22,6 +27,16 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **Queries over uncommitted writes answered with rc6's results** (phase 5, Task 17; decisions P3-31, P5-10,
+  P5-44). The rc6 semantic corpus gains a group `pending`: 10 crossed cases
+  (`tests/fixtures/pending_cases.json`) whose transactions stage entity writes, installs, accepted statements, data
+  types and extensions, notes, renames, retirements, promotions, D84 features, keys and lifecycles, and then ask
+  `describe`, `query`, `list_entities`, `notes` and `catalog` before the commit. The recorder records `notes` as an
+  eighth kind and labels each such call with its case and step. `counts.json` now pins 2561 calls, 89 refusals,
+  69 `pending_writes` (was 0) and 0 held out. `rc6_semantic_replay.sh` answers each of these calls over a
+  protoBaseST transaction that staged the same writes, and `rc6_pending_replay.sh` does the same in the standalone,
+  group and cluster modes (117 calls, 69 of them over uncommitted writes, equal to rc6's). The not-done list of
+  calls over uncommitted writes is empty.
 - **The ER/UML additions enforced on writes** (phase 5, Task 16; D84, decision P5-43). A semantic write now checks,
   with rc6's classes and texts, the features its type and ancestors declare: no entity is created, related or
   reclassified to an abstract type or a complete one; no entity is reclassified across a disjointness; a value of a

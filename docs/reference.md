@@ -2288,8 +2288,12 @@ corpus. Its default, `--full`, replays every call kind over every space and chec
 kinds and records per space and kind are `counts.json`'s, and each selected space and kind's records are all
 replayed but those of the two pinned hold-out lists of `docs/not-done.md` (gate Q4's, empty since its answer
 gave the modules `library_model` and `erp_priced` Smalltalk test fixtures in `tests/fixtures/modules/`, decision
-P3-30; and the calls with pending writes
-deferred to phase 5 by gate answer Q5, decision P3-31), which no other bucket joins (decision P3-26). `--kind`, `--space` and `--keys` make a partial replay for a
+P3-30; and the calls over uncommitted writes that no probe names, decision P3-31, empty since phase 5, Task 17),
+which no other bucket joins (decision P3-26). The calls of the corpus's group `pending` (the cases of
+`tests/fixtures/pending_cases.json`, each a call that rc6's session made over a transaction after staging writes,
+labelled `probe`) are replayed over a protoBaseST transaction that staged the same writes, not at a ref
+(`tests/unit/_pendingreplay.st` runs the case and asks the same call at the same step; decision P5-44), and
+`tests/interop/rc6_pending_replay.sh --mode standalone|group|cluster` replays them in the three modes. `--kind`, `--space` and `--keys` make a partial replay for a
 task's own kinds; `--part i/n` takes part i of either. The runner runs the full replay as five parts
 (`rc6_semantic_replay_part1.sh` to `part5.sh`, a partition of the spaces by construction, decision P3-18). Its
 `RC6_CORPUS` variable, a developer shortcut the runner never sets, replays an earlier recording only when its
@@ -2471,7 +2475,10 @@ root a query from a root reads, as any read does (R22.semantic); the notes of an
 in `__semanticNotes` with the base entry's token, or the root `__semanticNotes` absent while it does not exist (rc6
 `_notes_unit`). Every read of a session over a transaction that is no longer active is `PBUserError` (the
 transaction's text). The transaction's own pending statements, installs and notes are read by these calls from the
-tasks that write them (7 and 13).
+tasks that write them (7 and 13). What `describe:`, `query:`, `listEntities:`, `notes:` (through `PBEntityReader`)
+and `catalog` answer over a transaction that staged writes, before its commit, is rc6's answer: 69 such calls of the
+rc6 corpus are compared whole in the standalone, group and cluster modes (phase 5, Task 17; decision P5-44), and a
+second transaction open at the same time reads none of those writes.
 
 **The semantic writes (S5-W).** A session answers the write selectors of the plan's S5-W spelling: `create:with:`,
 `update:with:`, `link:role:to:`, `unlink:role:from:`, `relate:with:`, `unrelate:with:`, `supersede:at:with:`,

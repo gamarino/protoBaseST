@@ -1,5 +1,5 @@
 {
- "after_writes": 4,
+ "after_writes": 48,
  "calls": {
   "kit/erp/space": {
    "catalog": 10,
@@ -31,6 +31,81 @@
    "catalog": 1,
    "describe": 18,
    "list_entities": 1,
+   "version": 1
+  },
+  "pending/task17_scenario/mem-0": {
+   "catalog": 2,
+   "describe": 11,
+   "list_entities": 2,
+   "notes": 3,
+   "query": 8,
+   "version": 1
+  },
+  "pending/task17_scenario/mem-1": {
+   "catalog": 2,
+   "describe": 13,
+   "list_entities": 5,
+   "notes": 1,
+   "query": 1,
+   "version": 1
+  },
+  "pending/task17_scenario/mem-2": {
+   "catalog": 3,
+   "describe": 17,
+   "list_entities": 6,
+   "query": 3,
+   "version": 1
+  },
+  "pending/task17_scenario/mem-3": {
+   "catalog": 1,
+   "describe": 11,
+   "list_entities": 1,
+   "notes": 7,
+   "version": 1
+  },
+  "pending/task17_scenario/mem-4": {
+   "catalog": 2,
+   "describe": 13,
+   "list_entities": 2,
+   "query": 3,
+   "version": 1
+  },
+  "pending/task17_scenario/mem-5": {
+   "catalog": 2,
+   "describe": 27,
+   "list_entities": 5,
+   "notes": 1,
+   "query": 1,
+   "version": 1
+  },
+  "pending/task17_scenario/mem-6": {
+   "catalog": 2,
+   "describe": 19,
+   "list_entities": 1,
+   "version": 1
+  },
+  "pending/task17_scenario/mem-7": {
+   "catalog": 2,
+   "describe": 28,
+   "list_entities": 2,
+   "notes": 1,
+   "query": 6,
+   "version": 1
+  },
+  "pending/task17_scenario/mem-8": {
+   "catalog": 3,
+   "describe": 18,
+   "list_entities": 5,
+   "notes": 1,
+   "query": 3,
+   "version": 1
+  },
+  "pending/task17_scenario/mem-9": {
+   "catalog": 2,
+   "describe": 16,
+   "list_entities": 2,
+   "notes": 1,
+   "query": 4,
    "version": 1
   },
   "tutorial/01_first_database/file-1": {
@@ -274,6 +349,7 @@
    "catalog": 1,
    "describe": 92,
    "list_entities": 1,
+   "notes": 2,
    "query": 3,
    "version": 1
   },
@@ -288,6 +364,7 @@
    "describe": 89,
    "lineage": 1,
    "list_entities": 1,
+   "notes": 1,
    "query": 5,
    "version": 1
   },
@@ -377,20 +454,22 @@
  },
  "held_out_q4": 0,
  "kinds": {
-  "catalog": 184,
-  "describe": 1646,
+  "catalog": 205,
+  "describe": 1819,
   "describe_qualified": 7,
   "lineage": 1,
-  "list_entities": 81,
-  "query": 229,
+  "list_entities": 112,
+  "notes": 18,
+  "query": 258,
   "verified_queries": 19,
-  "version": 112
+  "version": 122
  },
- "pending_writes": 0,
- "refusals": 82,
+ "pending_writes": 69,
+ "pending_writes_held_out": 0,
+ "refusals": 89,
  "step6": {
   "describe": 5,
   "queries": 3
  },
- "total": 2279
+ "total": 2561
 }

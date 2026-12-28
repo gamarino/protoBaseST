@@ -93,8 +93,12 @@ requests := lines value: 'requests.jsonl'.
 c that: 'the describe records of the corpus, selected and left out, are the pinned counts'
   is: (json parse: (FileReference path: tree , '/counts.json') contents)
   equals: (Dictionary new
-    at: 'corpus_describes' put: 1646; at: 'selected' put: 89; at: 'types' put: 7; at: 'spaces' put: 7;
-    at: 'databases' put: 7; at: 'unchanged' put: 1557;
+    at: 'corpus_describes' put: 1819; at: 'selected' put: 89; at: 'types' put: 7; at: 'spaces' put: 7;
+    at: 'databases' put: 7; at: 'unchanged' put: 1709;
+    "the describes of the corpus's pending group (phase 5, Task 17, decision P5-44): 18 over uncommitted writes,
+     answered over protoBaseST transactions by rc6_semantic_replay.sh, and 3 refused (a retired type, an unknown
+     one); 1646 describes, 1557 unchanged and neither key before Task 17"
+    at: 'pending_writes' put: 18; at: 'refusals' put: 3;
     at: 'migration_describes' put: 183; at: 'migration_selected' put: 183; at: 'migration_with_key' put: 18;
     at: 'migration_refs' put: 17;
     yourself).

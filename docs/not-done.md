@@ -81,9 +81,10 @@ design (spec section 2) or a cut made while building, with its reason.
   phase 6's. Of the corpus's
   229 queries, every one is replayed and compared whole
   (`rc6_semantic_replay.sh --kind query`). The full corpus replay (Task 16, P3-26) compares every recorded call of
-  every kind over the 63 spaces: 2279 of 2279 replayed and equal since gate answer Q4 (Task 17, P3-30: the 62
+  every kind over the 73 spaces: 2561 of 2561 replayed and equal (gate answer Q4, Task 17, P3-30: the 62
   records over the databases that list `library_model` or `erp_priced` are replayed through Smalltalk test
-  fixtures), and the 0 `pending_writes` records held out on their pinned list; the Q4 list is empty ([gate Q4](#held-out-for-gate-q4), [phase 5](#deferred-to-phase-5-calls-over-uncommitted-writes)).
+  fixtures; phase 5, Task 17, P5-44: the 117 calls of the pending group, 69 of them over uncommitted writes, are
+  replayed over protoBaseST transactions), and both held-out lists are empty ([gate Q4](#held-out-for-gate-q4), [calls over uncommitted writes](#calls-over-uncommitted-writes-held-out)).
 - No writes to `RepeatedKeysDictionary`.
 - No IANA time zones: no wall-clock conversion; a fixed pinned list of zone keys.
 - The runtime registry is read, not installed: a database's module list, its registry and the resolution
@@ -399,18 +400,19 @@ stored, so a fixture that differs from the chapter refuses the read. The list be
 | Total | | | 0 |
 <!-- q4-holdouts end -->
 
-## Deferred to phase 5: calls over uncommitted writes
+## Calls over uncommitted writes held out
 
-Deferred to phase 5 by gate answer Q5 (decision P3-31; spec section 6, phases 3 and 5). A semantic session of phase 3 reads one stored version
-(`aSnapshot semanticSession`); rc6's session over a transaction also reads the writes the transaction has staged and
-not committed. The rc6 corpus records such a call with `pending_writes` true when its answer differs from the answer
-at the version its `ref` names (`tests/interop/py_rc6_semantic_record.py`), and
-`tests/interop/rc6_semantic_replay.sh` replays none of them. The harness reads the list below, as it reads the Q4
-list: it fails when its total differs from `pending_writes` in
-`tests/conformance/vectors-semantic-answers/counts.json`, or when the records it holds out differ from the rows
-(plan phase 3, Task 16; decision P3-26). Answering these calls needs the write path, so phase 5 answers them;
-answering one at the version its transaction started from would be a silent difference. The corpus holds no such call: the 4 calls that a session makes after
-writes (`after_writes`) answer as the version they name does, so they are replayed and compared.
+Empty since phase 5, Task 17 (decisions P3-31, P5-10 and P5-44): the list stays so that a call over uncommitted
+writes that no replay answers is counted and named, never dropped. rc6's semantic session over a transaction reads
+the writes the transaction has staged and not committed; the rc6 corpus records such a call with `pending_writes`
+true when its answer differs from the answer at the version its `ref` names
+(`tests/interop/py_rc6_semantic_record.py`). Every such call is a probe of the corpus's pending group (the cases of
+`tests/fixtures/pending_cases.json`), and `tests/interop/rc6_semantic_replay.sh` replays each over a protoBaseST
+transaction that staged the same writes (`tests/interop/rc6_pending_replay.sh` in the standalone, group and cluster
+modes): 69 calls of `describe`, `query`, `list_entities`, `notes` and `catalog`, compared whole. The harness reads
+the list below, as it reads the Q4 list: it fails when its total differs from `pending_writes_held_out` in
+`tests/conformance/vectors-semantic-answers/counts.json` (the calls over uncommitted writes that no probe names), or
+when the records it holds out differ from the rows (plan phase 3, Task 16; decision P3-26).
 
 <!-- pending-writes-holdouts begin -->
 | Space | Database | Call kind | Records |

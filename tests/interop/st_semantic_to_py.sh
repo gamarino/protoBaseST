@@ -21,7 +21,9 @@
 #
 # The program is run from its own directory as
 #   protost <program.st> <scenario> <directory> <space>...
-# with STPATH holding src, tests/interop, tests/conformance, examples/model and tests/fixtures/modules; it must
+# with STPATH holding src, tests/interop, tests/conformance, examples/model, tests/fixtures/modules and, last,
+# tests/unit (for _acmefixtures.st, rc6's registry fixture modules, which _st_rc6_semantic_replay.st imports since
+# phase 5, Task 17; last, so that no module of the other directories is shadowed); it must
 # write each <space> the scenario's recording names into <directory>/<space> and print 'st semantic scenario ok'
 # (_st_semantic_scenario.st states the contract and is the program the write tasks fill).
 #
@@ -81,7 +83,7 @@ ROOT="${ROOT:-$HERE/out}"
 mkdir -p "$ROOT" || fail "cannot create $ROOT"
 TMP="$(mktemp -d "$ROOT/st-semantic-$SCENARIO.XXXXXX")" || fail "cannot create a work directory under $ROOT"
 PYRC6() { PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" "$@"; }
-STPATH_ALL="$REPO/src:$HERE:$REPO/tests/conformance:$REPO/examples/model:$REPO/tests/fixtures/modules${STPATH:+:$STPATH}"
+STPATH_ALL="$REPO/src:$HERE:$REPO/tests/conformance:$REPO/examples/model:$REPO/tests/fixtures/modules:$REPO/tests/unit${STPATH:+:$STPATH}"
 
 # The scenario's recording (none with --written: the space is checked against no recorded scenario).
 if [[ -n "$WRITTEN" ]]; then

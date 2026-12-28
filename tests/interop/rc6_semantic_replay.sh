@@ -36,27 +36,41 @@
 # Every selected kind must be one the driver (_st_rc6_semantic_replay.st, or --driver's) answers (its --kinds
 # list); since Task 16 it answers every kind of the recorder, and a kind it does not answer fails the run before the
 # corpus is recorded.
-# Of the selected records, two lists are held out, each counted, printed and pinned, never failed and never silent:
+# The probe records (phase 5, Task 17; decisions P5-10 and P5-44): a record with "probe" ('<case>#<step>') is a call
+# that rc6's session made over a transaction of the corpus's pending group (tests/fixtures/pending_cases.json, run by
+# rc6_entity_modules/task17_scenario.py), after writes the transaction staged and never committed. No version holds
+# those writes, so such a record is not answered at its ref: it is replayed over a protoBaseST transaction
+# (_rc6_pending.sh, standalone mode: tests/unit/_pendingreplay.st runs the case and asks the same call at the same
+# step) and compared whole, ids mapped (compare_semantic.py --map-ids: the two sides draw their ids independently).
+# 'replayed over transactions: N (pending_writes M)' counts them; rc6_pending_replay.sh replays the same records in
+# the group and cluster modes.
+# Of the other selected records, two lists are held out, each counted, printed and pinned, never failed and never
+# silent:
 # - "q4" (gate Q4: none since its answer, decision P3-30, whose test fixtures let the databases listing
 #   library_model or erp_priced be replayed; the list and its count stay, pinned at 0), 'held out (q4): N';
-# - pending_writes (a session that read writes no ref names; deferred to phase 5 by gate answer Q5, P3-31),
-#   'held out (pending_writes): N'.
-# Every other record is replayed and compared whole: there is no other bucket. Each list is pinned in
+# - pending_writes that no probe names (a session that read writes no ref names and no case rebuilds; deferred to
+#   phase 5 by gate answer Q5, P3-31, which Task 17 answers: the list stays, pinned at 0), 'held out
+#   (pending_writes): N'.
+# Every other record is replayed at its ref and compared whole: there is no other bucket. Each list is pinned in
 # docs/not-done.md, per space, database and call kind with a total, between the lines '<!-- <list> begin -->' and
 # '<!-- <list> end -->': "q4-holdouts" (section "Held out for gate Q4", Task 11) and "pending-writes-holdouts"
-# (section "Deferred to phase 5: calls over uncommitted writes", Task 16; decision P3-31). The run fails when a list's
+# (section "Calls over uncommitted writes held out", Task 16; decisions P3-31 and P5-44). The run fails when a list's
 # total differs from counts.json's
-# (tests/conformance/vectors-semantic-answers/counts.json: held_out_q4, pending_writes), or when the selected records
-# a list holds out differ, per space, database and kind, from the rows the selection covers.
+# (tests/conformance/vectors-semantic-answers/counts.json: held_out_q4, pending_writes_held_out), or when the selected records
+# a list holds out differ, per space, database and kind, from the rows the selection covers. counts.json's
+# pending_writes counts every record marked pending_writes, of a probe or not; the full replay checks that the probe
+# records replayed over transactions that are pending_writes, plus the held-out list, equal it (0 held out since Task
+# 17).
 #
 # The counts of the full replay (Task 16): the corpus's spaces are exactly those of counts.json's 'calls', the
 # records of each space and kind number counts.json's, and their total is its 'total' (checked over every space,
-# whichever part runs); for each selected space and kind, the records replayed plus those of the two lists equal
-# counts.json's count. A difference fails the run. The first line after the selection says so:
+# whichever part runs); for each selected space and kind, the records replayed (at their ref or over a transaction)
+# plus those of the two lists equal counts.json's count. A difference fails the run. The first line after the selection says so:
 # 'full replay: <spaces> spaces, <calls> calls per space and kind as counts.json' (and the part's share).
 #
 # Prints one 'replayed N of M: <space> <kind>' line per selected space and kind that has records (M the selected
-# records, N those replayed; the others are held out), then 'replayed N of M' in total and the two held-out counts.
+# records, N those replayed at their ref or over a transaction; the others are held out), then 'replayed N of M' in
+# total, the records replayed over transactions, and the two held-out counts.
 # Exits 0 when every replayed record compares equal and the counts hold, 1 otherwise, 2 on a usage error. Needs the
 # rc6 venv (env_rc6.sh): exit 77 without it. The corpus takes about two minutes.
 set -u
@@ -148,7 +162,9 @@ if [[ -n "$KEYS" ]]; then
 fi
 # tests/fixtures/modules holds the Smalltalk test fixtures of library_model and erp_priced (gate answer Q4, decision
 # P3-30), which _st_rc6_semantic_replay.st imports; no file of src/ imports them.
-export STPATH="$REPO/src:$REPO/tests/conformance:$REPO/examples/model:$REPO/tests/fixtures/modules${STPATH:+:$STPATH}"
+# tests/unit holds _acmefixtures.st, rc6's registry fixture modules acme_qty and acme_rules, which the spaces of the
+# corpus's pending group list (Task 17); the driver imports it by name, nothing else of that directory.
+export STPATH="$REPO/src:$REPO/tests/conformance:$REPO/examples/model:$REPO/tests/fixtures/modules:$REPO/tests/unit${STPATH:+:$STPATH}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
@@ -237,7 +253,22 @@ if full:
     total_recorded = sum(sum(c.values()) for c in recorded.values())
     if total_recorded != pinned_json["total"]:
         sys.exit(f"full replay: the corpus records {total_recorded} calls, counts.json pins {pinned_json['total']}")
+    # The records over uncommitted writes, over every space whichever part runs (P5-44): as many as counts.json pins,
+    # each a probe (replayed over a transaction) or on the pinned held-out list (checked per selection below).
+    marked = probed = 0
+    for path in spaces.values():
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                record = json.loads(line)
+                if record["pending_writes"]:
+                    marked += 1
+                    probed += "probe" in record
+    if marked != pinned_json["pending_writes"]:
+        sys.exit(f"full replay: the corpus records {marked} calls over uncommitted writes, counts.json pins"
+                 f" {pinned_json['pending_writes']}")
     print(f"full replay: {len(spaces)} spaces, {total_recorded} calls per space and kind as counts.json")
+    print(f"full replay: {marked} calls over uncommitted writes as counts.json, {probed} of them probes"
+          f" (replayed over transactions), {marked - probed} on the held-out list")
 chosen = [s for s in sorted(spaces) if fnmatch.fnmatchcase(s, glob)]
 if glob_given == "1" and not chosen:
     sys.exit(f"--space {glob!r} matches no space with records")
@@ -257,7 +288,8 @@ if part:
         sys.exit(f"--part {part}: no space falls in this part")
     print(f"part {part}: {len(chosen)} space(s), {loads[index - 1]} records of {sum(loads)}")
 
-counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, q4, pending}
+counts = collections.OrderedDict()     # (space, kind) -> {selected, replay, transactions, q4, pending}
+probes_out = open(os.path.join(replay, "probes.jsonl"), "w", encoding="utf-8")   # the records of probe steps
 
 held_q4 = collections.Counter()        # (space, database, kind) -> the records held out for gate Q4
 held_pending = collections.Counter()   # (space, database, kind) -> the records held out as pending_writes (gate Q5)
@@ -282,6 +314,12 @@ for n, space in enumerate(chosen, 1):
                 continue
             if record.get("held_out") is not None:
                 sys.exit(f"{space}/answers.jsonl:{line_no}: unknown held_out {record['held_out']!r}")
+            if "probe" in record:           # replayed over a protoBaseST transaction (_rc6_pending.sh)
+                c["transactions"] += 1
+                if record["pending_writes"]:
+                    c["transactions_pending"] += 1
+                probes_out.write(json.dumps(record, ensure_ascii=False) + "\n")
+                continue
             if record["pending_writes"]:
                 c["pending"] += 1
                 held_pending[(space, record["database"], call)] += 1
@@ -339,7 +377,7 @@ def pinned_list(name, counts_key):
     return rows
 
 for name, counts_key, held in (("q4-holdouts", "held_out_q4", held_q4),
-                               ("pending-writes-holdouts", "pending_writes", held_pending)):
+                               ("pending-writes-holdouts", "pending_writes_held_out", held_pending)):
     rows = pinned_list(name, counts_key)
     covered = {key: n for key, n in rows.items() if key[2] in kinds and key[0] in chosen}
     if held != covered:
@@ -352,12 +390,14 @@ if full:
             c = counts.get((space, kind), collections.Counter())
             # Each selected record goes to exactly one of replay, q4 and pending (or the selection exits), so the
             # second test restates the first; it is kept as a guard against a fourth bucket (P3-26).
-            if c["selected"] != pinned or c["replay"] + c["q4"] + c["pending"] != pinned:
-                sys.exit(f"full replay: {space} {kind}: {c['replay']} replayed, {c['q4']} q4, {c['pending']}"
-                         f" pending_writes of {c['selected']} selected; counts.json pins {pinned}")
+            if c["selected"] != pinned or c["replay"] + c["transactions"] + c["q4"] + c["pending"] != pinned:
+                sys.exit(f"full replay: {space} {kind}: {c['replay']} replayed, {c['transactions']} over"
+                         f" transactions, {c['q4']} q4, {c['pending']} pending_writes of {c['selected']} selected;"
+                         f" counts.json pins {pinned}")
     if part:
         print(f"full replay, part {part}: {len(chosen)} of {len(spaces)} spaces, every kind;"
               f" replayed plus held out equal counts.json per space and kind")
+probes_out.close()
 with open(os.path.join(replay, "spaces.tsv"), "w", encoding="utf-8") as f:
     f.write("".join(spaces_out))
 with open(os.path.join(replay, "counts.json"), "w", encoding="utf-8") as f:
@@ -378,15 +418,23 @@ while IFS=$'\t' read -r n space; do
     fi
 done < "$TMP/replay/spaces.tsv"
 
+# The probe records: replayed over protoBaseST transactions (_rc6_pending.sh, standalone mode).
+if [[ -s "$TMP/replay/probes.jsonl" ]]; then
+    # shellcheck source=_rc6_pending.sh
+    source "$HERE/_rc6_pending.sh"
+    rc6_pending_replay "$TMP/replay/probes.jsonl" standalone "$TMP/replay/transactions" || differ=$((differ + 1))
+fi
+
 # The report.
 "$PY_RC6" -I - "$TMP/replay/counts.json" <<'PY' || fail "the report could not be printed"
 import collections, json, sys
 rows = json.load(open(sys.argv[1]))
 total = collections.Counter()
 for space, kind, c in rows:
-    print(f"replayed {c.get('replay', 0)} of {c['selected']}: {space} {kind}")
+    print(f"replayed {c.get('replay', 0) + c.get('transactions', 0)} of {c['selected']}: {space} {kind}")
     total.update(c)
-print(f"replayed {total['replay']} of {total['selected']}")
+print(f"replayed {total['replay'] + total['transactions']} of {total['selected']}")
+print(f"replayed over transactions: {total['transactions']} (pending_writes {total['transactions_pending']})")
 print(f"held out (q4): {total['q4']}")
 print(f"held out (pending_writes): {total['pending']}")
 PY

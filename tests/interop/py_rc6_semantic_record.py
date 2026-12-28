@@ -8,9 +8,10 @@ Usage (internal; rc6_semantic_corpus.sh runs ``py_rc6_corpus.py --record-semanti
 Run with the rc6 venv's Python and without -I, PYTHONPATH holding the archive root (PYTHONPATH_RC6 of env_rc6.sh)
 and its examples/tutorial directory, as the corpus generator runs its scripts.
 
-**What is recorded.** In every ``--run-script`` and ``--run-kit`` process of the corpus generator, the seven
-session methods ``describe``, ``list_entities``, ``catalog``, ``version``, ``verified_queries``, ``lineage`` and
-``query`` of ``proto_db.semantic.session.SemanticSession`` are wrapped by a pass-through recorder: the wrapper
+**What is recorded.** In every ``--run-script`` and ``--run-kit`` process of the corpus generator, the eight
+session methods ``describe``, ``list_entities``, ``catalog``, ``version``, ``verified_queries``, ``lineage``,
+``query`` and ``notes`` (phase 5, Task 17; pre-flight F20) of ``proto_db.semantic.session.SemanticSession`` are
+wrapped by a pass-through recorder: the wrapper
 calls the method and returns its result, or raises its exception, unchanged, so every chapter still prints and
 checks itself. Only the outermost call of a thread is recorded (a session method another one calls inside, or the
 agent interface calls inside its own operation, is part of that call only when it is the outermost session call:
@@ -22,7 +23,7 @@ makes). Beside the scripts' own calls, the sweeps (below) call the same methods.
   (the version number): the version the session reads (a transaction's session reads the version it started
   from, ``snapshot_ref``);
 - ``call``: ``describe`` (without qualifiers), ``describe_qualified`` (``qualifiers`` given), ``list_entities``,
-  ``catalog``, ``version``, ``verified_queries``, ``lineage`` or ``query`` (pre-flight F24);
+  ``catalog``, ``version``, ``verified_queries``, ``lineage``, ``query`` (pre-flight F24) or ``notes``;
 - ``args``: the arguments by name, in the typed JSON forms the agent interface's ``from_json`` reads back (a
   ``Decimal`` ``{"decimal": text}``, a date, time or datetime ``{"date" | "time" | "datetime": ISO text}``, bytes
   ``{"bytes": base64}``, a handle ``{"cell": name}``; ``UNKNOWN`` ``{"unknown": true}``, ``NO_VALUE``
@@ -30,7 +31,7 @@ makes). Beside the scripts' own calls, the sweeps (below) call the same methods.
   decimal or a date as bare text, which a replayed tree could not tell from a string). A ``Version`` given to
   ``lineage`` is recorded as the handle of its entity, which is what ``lineage`` reads of it. ``describe`` and
   ``describe_qualified``: ``type_name`` (and ``qualifiers``); ``list_entities``: ``filter`` (null when none);
-  ``verified_queries``: ``type_name``; ``lineage``: ``handle``; ``query``: ``tree`` and ``members``. A session
+  ``verified_queries``: ``type_name``; ``lineage`` and ``notes``: ``handle``; ``query``: ``tree`` and ``members``. A session
   opened with ``valid_at`` adds ``session_valid_at``. A ``query`` given a ``selection`` callable fails the run
   (nothing in the corpus passes one: the agent interface calls ``_query`` itself);
 - ``members``: null, or, for a ``query`` asked with ``members=True``, the members it answered, each in the
@@ -59,7 +60,13 @@ makes). Beside the scripts' own calls, the sweeps (below) call the same methods.
   so their databases are replayed like any other;
 - ``after_writes``: ``true`` when the call ran on a transaction that had written cells through semantic operations
   (``semantic_touched()``) or installed modules (``installs_pending()``) before it; absent otherwise. Informational
-  (gate Q5): such a call is replayable unless it is also ``pending_writes``; counts.json counts it.
+  (gate Q5): such a call is replayable unless it is also ``pending_writes``; counts.json counts it;
+- ``probe``: ``"<case>#<step>"`` when the call is the probe step ``<step>`` (its index in the case's steps) of the case
+  ``<case>`` of ``tests/fixtures/pending_cases.json`` (phase 5, Task 17; the corpus group ``pending``, written by
+  ``tests/interop/rc6_entity_modules/task17_scenario.py`` under ``Recorder.probing``); absent otherwise. A probe record is
+  replayed by rebuilding its transaction: protoBaseST runs the case and asks the same call at the same step
+  (``tests/interop/rc6_semantic_replay.sh``, decision P5-44), so a probe record that is ``pending_writes`` is answered,
+  never held out.
 
 **Pending writes (Not-confirmed item 3, settled).** ``session.py`` and ``transactions.py`` have no public test that
 says whether a transaction's session sees writes of its own: ``Transaction.semantic_touched()`` lists the cells its
@@ -141,9 +148,9 @@ ANSWERS = "answers.jsonl"
 RECORDS = "_semantic.jsonl"
 SWEPT = "_semantic_databases.json"
 COUNTS = "semantic_counts.json"
-KINDS = ("describe", "list_entities", "catalog", "version", "verified_queries", "lineage", "query")
+KINDS = ("describe", "list_entities", "catalog", "version", "verified_queries", "lineage", "query", "notes")
 CALLS = ("describe", "describe_qualified", "list_entities", "catalog", "version", "verified_queries", "lineage",
-         "query")
+         "query", "notes")
 #: The modules whose databases are held out for gate Q4: none since its answer (decision P3-30), the count stays pinned.
 HELD_OUT_MODULES: frozenset = frozenset()
 #: The kit spaces whose trees the queries sweep runs: corpus space -> (database, which tables).
@@ -266,6 +273,9 @@ def _comparable(outcome: dict):
 
 #: The unwrapped session methods, by name (filled by :meth:`Recorder.install`).
 ORIGINAL: dict = {}
+#: The recorder installed in this process (:meth:`Recorder.install`), or ``None``: the corpus's pending scenario
+#: (rc6_entity_modules/task17_scenario.py) labels its probes and quiets its other steps through it.
+ACTIVE = None
 
 
 def _method(kind: str):
@@ -292,8 +302,10 @@ class Recorder:
     # -- installing ------------------------------------------------------------------------------------------------
 
     def install(self) -> None:
+        global ACTIVE
         from proto_db import ObjectSpace
         from proto_db.semantic.session import SemanticSession
+        ACTIVE = self
         for kind in KINDS:
             original = getattr(SemanticSession, kind)
             ORIGINAL[kind] = original
@@ -374,6 +386,9 @@ class Recorder:
                   "pending_writes": pending}
         if after_writes:
             record["after_writes"] = True
+        probe = getattr(self._local, "probe", None)
+        if probe is not None:
+            record["probe"] = probe
         if space is None:
             raise RecorderError(f"a {call} call on a storage that is no space of the corpus ({db.name!r})")
         with self._lock:
@@ -393,6 +408,14 @@ class Recorder:
             self._record(kind, session, args, kwargs, result, error, source)
         finally:
             self._local.depth = 0
+
+    def probing(self, label: str, fn, *args, **kwargs):
+        """Run ``fn``, whose outermost session call is recorded with ``"probe": label`` (see the module docstring)."""
+        self._local.probe = label
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            self._local.probe = None
 
     def quiet(self, fn, *args, **kwargs):
         """Run ``fn`` without recording the session calls it makes."""
@@ -666,7 +689,8 @@ def finish(outdir: str, corpus: list) -> int:
         f.write("\n")
     print(f"py_rc6_semantic_record: {counts['total']} calls in {len(counts['calls'])} spaces "
           f"({', '.join(f'{kind} {n}' for kind, n in counts['kinds'].items())}); {counts['refusals']} refusals, "
-          f"{counts['pending_writes']} pending_writes ({counts['after_writes']} after writes), "
+          f"{counts['pending_writes']} pending_writes ({counts['pending_writes_held_out']} held out, "
+          f"{counts['after_writes']} after writes), "
           f"{counts['held_out_q4']} held out (q4); step 6: "
           f"{counts['step6']['describe']} types, {counts['step6']['queries']} queries")
     return 0
@@ -685,6 +709,9 @@ def count(records: list, step6: str) -> dict:
             "total": len(records),
             "refusals": sum(1 for r in records if "refusal" in r),
             "pending_writes": sum(1 for r in records if r["pending_writes"]),
+            # the calls over uncommitted writes that no probe names, so that no replay can rebuild their transaction:
+            # rc6_semantic_replay.sh holds them out on a pinned list (0 since Task 17, decision P5-44)
+            "pending_writes_held_out": sum(1 for r in records if r["pending_writes"] and "probe" not in r),
             "after_writes": sum(1 for r in records if r.get("after_writes")),
             "held_out_q4": sum(1 for r in records if r.get("held_out") == "q4"),
             "step6": {"describe": len(expected["describe"]), "queries": len(expected["queries"])}}

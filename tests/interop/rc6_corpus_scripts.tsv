@@ -2,7 +2,8 @@
 # source: a path in the rc6 archive (.venv-rc6/protobase), a kit builder as path:function, or protoBaseST:path.
 # mapping: the modules_mapping the writer passes to ObjectSpace (JSON; checked against what a chapter script or a kit
 # builder passes; the model builders build_erp.py, build_modules.py and build_python_rule.py state their own, MAPPING).
-# status: run, or excluded <package> when the script fails only because that optional package is missing.
+# status: run, or excluded <package> when the script fails only because that optional package is missing, or semantic
+# for a scenario of protoBaseST's that only the semantic corpus runs (py_rc6_corpus.py --record-semantic; Task 17).
 # An excluded script still runs: it must fail with ModuleNotFoundError for that package, or, on a host that has
 # it, it passes and its spaces join the corpus. No script is excluded: setup_venv_rc6.sh installs mcp and refuses an
 # interpreter without sqlite3.
@@ -49,3 +50,4 @@ examples/tutorial/semantic/14_one_truth_many_consumers.py	tutorial/semantic	{}	r
 examples/tutorial/semantic/14a_a_legacy_system_of_record.py	tutorial/semantic	{}	run
 examples/tutorial/semantic/15_agent_over_the_model.py	tutorial/semantic	{}	run
 examples/tutorial/semantic/15a_evaluating_an_agent.py	tutorial/semantic	{}	run
+protoBaseST:tests/interop/rc6_entity_modules/task17_scenario.py	pending	{"acme_lc": "acme_lifecycle", "acme_lc_flow": "acme_lifecycle", "acme_lc_key": "acme_lifecycle", "acme_lc_key_again": "acme_lifecycle", "acme_qty": "acme_qty", "acme_qty_base": "acme_qty", "acme_qty_leaf": "acme_qty", "acme_qty_reuse": "acme_qty", "acme_rules": "acme_rules", "acme_sales": "docs.kit.semantic.acme_sales", "acme_uml": "acme_uml", "acme_uml_abstract": "acme_uml", "acme_uml_both": "acme_uml", "acme_uml_bound": "acme_uml", "acme_uml_clash": "acme_uml", "acme_uml_closed": "acme_uml", "acme_uml_counted": "acme_uml", "acme_uml_counted_audited": "acme_uml", "acme_uml_enum": "acme_uml", "acme_uml_named": "acme_uml", "acme_uml_one": "acme_uml", "acme_uml_positive": "acme_uml", "acme_uml_positive_audited": "acme_uml", "acme_uml_rated": "acme_uml", "acme_uml_required": "acme_uml", "acme_uml_same_enum": "acme_uml"}	semantic

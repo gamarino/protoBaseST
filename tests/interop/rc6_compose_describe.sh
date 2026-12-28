@@ -16,16 +16,20 @@
 #
 # The pinned counts: DESCRIBES describe records in the corpus, COMPARED of them compared, HELD_OUT_Q4 held out as
 # q4 (0 since gate answer Q4, decision P3-30; 30 before, the describes of the databases that list library_model or
-# erp_priced, which the composition reads from the stored catalog and now compares). A recorder that answers more
-# or fewer, or a corpus that compares or holds out another number, fails the run.
+# erp_priced, which the composition reads from the stored catalog and now compares), PENDING_WRITES not compared as
+# calls over uncommitted writes (phase 5, Task 17, decision P5-44: the describes of the corpus's pending group whose
+# transaction had staged writes the answer reads; no ref holds those writes, so rc6_semantic_replay.sh answers them
+# over protoBaseST transactions; 0 before Task 17, when DESCRIBES and COMPARED were 1646). A recorder that answers
+# more or fewer, or a corpus that compares or holds out another number, fails the run.
 # Prints 'compared N describes' and 'rc6 compose describe ok'. Exits 0 when every compared record is equal, 1
 # otherwise. Needs the rc6 venv (env_rc6.sh): exit 77 without it. The corpus takes about two minutes.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-DESCRIBES=1646
-COMPARED=1646
+DESCRIBES=1819
+COMPARED=1801
 HELD_OUT_Q4=0
+PENDING_WRITES=18
 HELD_OUT_KINDS="q4"
 SESSION_KEYS="notes,conflicts,migrations,key_level,reports,write_reports,not_computed"
 # shellcheck source=env_rc6.sh
@@ -45,10 +49,10 @@ fi
 
 mkdir -p "$TMP/replay"
 PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" -I - "$CORPUS" "$TMP/replay" "$DESCRIBES" "$SESSION_KEYS" "$COMPARED" \
-        "$HELD_OUT_Q4" "$HELD_OUT_KINDS" <<'PY' || fail "the describe records could not be selected"
+        "$HELD_OUT_Q4" "$HELD_OUT_KINDS" "$PENDING_WRITES" <<'PY' || fail "the describe records could not be selected"
 import collections, json, os, sys
 
-corpus, replay, pinned, session, pinned_compared, pinned_q4, kinds = sys.argv[1:]
+corpus, replay, pinned, session, pinned_compared, pinned_q4, kinds, pinned_pending = sys.argv[1:]
 session = set(session.split(","))
 kinds = set(kinds.split(","))
 files = sorted(os.path.join(root, "answers.jsonl") for root, _, names in os.walk(corpus) if "answers.jsonl" in names)
@@ -103,9 +107,11 @@ with open(os.path.join(replay, "counts.json"), "w", encoding="utf-8") as f:
     json.dump({"counts": counts, "excluded": excluded}, f)
 if counts["selected"] != int(pinned):
     sys.exit(f"the corpus holds {counts['selected']} describe records, and {pinned} are pinned")
-if counts["compared"] != int(pinned_compared) or counts["held_out_q4"] != int(pinned_q4):
-    sys.exit(f"the corpus compares {counts['compared']} describes and holds out {counts['held_out_q4']} as q4; "
-             f"{pinned_compared} and {pinned_q4} are pinned")
+if counts["compared"] != int(pinned_compared) or counts["held_out_q4"] != int(pinned_q4) \
+        or counts["pending"] != int(pinned_pending):
+    sys.exit(f"the corpus compares {counts['compared']} describes, holds out {counts['held_out_q4']} as q4 and"
+             f" {counts['pending']} over uncommitted writes; {pinned_compared}, {pinned_q4} and {pinned_pending} are"
+             f" pinned")
 PY
 
 differ=0
