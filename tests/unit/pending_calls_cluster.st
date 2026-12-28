@@ -1,7 +1,8 @@
 "EXPECT: ok 1"
 "Task 17's calls over uncommitted writes (tests/fixtures/pending_cases.json, task17_pending) in the cluster mode, each
  step compared with rc6's, the whole answer of every call over the transaction's staged writes included (phase 5,
- Task 17; the standalone mode is pending_calls.st). See _task17modes.st."
+ Task 17; the standalone run of the cases is the full corpus replay's, rc6_semantic_replay_part<i>.sh, through
+ tests/unit/_pendingreplay.st; pending_calls.st checks the cases only). See _task17modes.st."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_task17modes'.

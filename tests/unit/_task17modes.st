@@ -1,7 +1,8 @@
 "-- _task17modes.st: Task 17's calls over uncommitted writes in the group and cluster modes (phase 5, Task 17) --
 
 The cases of tests/fixtures/pending_cases.json run through the same interpreter as in the standalone mode
-(_entitycases.st; pending_calls.st) over a space in the group mode (a filler commit first in every round,
+(_entitycases.st; the standalone run is _pendingreplay.st under the full corpus replay) over a space in the group
+mode (a filler commit first in every round,
 _group_mode.st) or over node n0 of a three-node in-process cluster (CommitKit of _cluster_commit.st, every
 transaction through n0, on the held node clock of CommitKit heldClockOptions), with Task 15's runners
 (_task15modes.st MigrationGroupCases and MigrationClusterCases); every step's outcome, the whole answer of each call
