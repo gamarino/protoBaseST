@@ -17065,6 +17065,155 @@
   },
   {
    "group": "task15_names",
+   "name": "a_space_view_gives_a_retired_data_type_its_supertypes",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.sales.WebOrder",
+     "label": "web_type",
+     "supertypes": [
+      "acme.sales.Order"
+     ]
+    },
+    {
+     "op": "accept",
+     "id": "web_type",
+     "label": "web_ok"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "label": "company"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "label": "bob"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.WebOrder",
+     "with": [
+      [
+       "number",
+       2
+      ],
+      [
+       "date",
+       {
+        "date": "2026-01-01"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ],
+     "label": "web"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "space-view-read",
+     "target": "web",
+     "attr": "state"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "retire",
+     "subject": "acme.sales.WebOrder",
+     "label": "r_p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "r_p",
+     "label": "r"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "space-view-read",
+     "target": "web",
+     "attr": "state"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "entity-retired",
+     "type": "acme.sales.WebOrder"
+    },
+    {
+     "op": "view-read",
+     "target": "web",
+     "attr": "state"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task15_names",
    "name": "a_data_module_computed_attribute_over_a_float_field_is_refused",
    "database": "db",
    "module": "acme_sales",
@@ -24042,7 +24191,8 @@
       "agent": "ann"
      },
      "batch": 1,
-     "count_batches": true
+     "count_batches": true,
+     "count_pending": 20
     },
     {
      "op": "begin",

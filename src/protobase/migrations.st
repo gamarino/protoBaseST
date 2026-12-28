@@ -95,6 +95,14 @@ Import from: 'protobase/statements'.
 Object subclass: #PBMigrations.
 PBExpressionReader subclass: #PBConversionReader instanceVariableNames: 'moved entity model exists notes records'.
 
+"The cell names of a version of the type prefixes a migration's family lives under, strictly after a cursor, in name
+ order, read lazily and without a precondition (rc6 _snapshot_names: one cursor per prefix, merged). A cell name is
+ '<type>#<uuid>' and a type name holds no '#', so the names of two prefixes are two disjoint runs of the sorted names:
+ the merge is the runs in the order of '<prefix>#', each walked with PBDictionary >> keysAfter:do: (O(log n) to start,
+ O(1) a name) from max('<prefix>#', cursor) while the names start with '<prefix>#'. A walk left early (a non-local
+ return from the block, as a batch's selection that reached its limit) reads no more names than it gave."
+Object subclass: #PBFamilyNames instanceVariableNames: 'mutables prefixes after'.
+
 "=== records (DBObject _state, _from_state, _take_legacy, _carry) ====================================="
 
 "The type name of the record: its class's typeName."
@@ -1990,17 +1998,20 @@ PBMigrations class >> familyCells: aNames prefixes: aPrefixes
   ^ aNames select: [:name | aPrefixes includes: (self cellTypeName: name)].
 
 "_snapshot_names: the cells of aSnapshot of the type prefixes aPrefixes strictly after anAfter (all with nil), in
- name order, read without a precondition."
+ name order, read lazily and without a precondition: a PBFamilyNames (do:), so a batch that stops at its limit reads
+ only the names it consumed, and a whole backfill reads each name of the family once (fix round 1 of Task 15: the
+ names were sorted from the whole root at every batch)."
 PBMigrations class >> snapshotNames: aSnapshot prefixes: aPrefixes after: anAfterOrNil
-  | names |
-  names := (PBRegistry _sortByCodePoint: aSnapshot _root mutables keys asArray) select: [:name |
-    aPrefixes includes: (self cellTypeName: name)].
-  anAfterOrNil isNil ifTrue: [^ names].
-  ^ names select: [:name | name ~= anAfterOrNil and: [PBRegistry _codePoints: anAfterOrNil notAfter: name]].
+  ^ PBFamilyNames mutables: aSnapshot _root mutables prefixes: aPrefixes after: anAfterOrNil.
 
 "left_to_convert: the cells among aNames whose record (aReadBlock value: name) the migration statement anItem still
  converts, through aSession's catalog and migrations; at most aLimit (nil: no limit) of them."
 PBMigrations class >> leftToConvert: aSession item: anItem names: aNames read: aReadBlock limit: aLimit
+  ^ self leftToConvert: aSession item: anItem names: aNames read: aReadBlock limit: aLimit onPending: nil.
+
+"As leftToConvert:item:names:read:limit:, anOnPendingOrNil (a test seam, nil otherwise) evaluated with the cell name
+ each time pending is asked of a record: rc6 test_batches_visit_each_cell_once counts those calls per cell."
+PBMigrations class >> leftToConvert: aSession item: anItem names: aNames read: aReadBlock limit: aLimit onPending: anOnPendingOrNil
   | model typeName family target out entities schema |
   model := aSession _verified.
   typeName := self subjectType: (anItem at: 'subject') in: (model at: 'entities').
@@ -2010,16 +2021,18 @@ PBMigrations class >> leftToConvert: aSession item: anItem names: aNames read: a
   entities := PBEntityReader on: aSession.
   schema := entities schema.
   out := OrderedCollection new.
-  (self familyCells: aNames prefixes: family first) do: [:name | | record recordType found |
+  aNames do: [:name | | record recordType found |
+    (family first includes: (self cellTypeName: name)) ifTrue: [
     record := aReadBlock value: name.
     recordType := record isNil ifTrue: [nil] ifFalse: [self typeNameOf: record].
     (record notNil and: [family last includes: recordType]) ifTrue: [
       found := self migrationsOf: recordType in: model migrationItems: aSession _migrationItems.
       (found anySatisfy: [:m | self sameMigration: m as: target]) ifFalse: [found := found , { target }].
+      anOnPendingOrNil isNil ifFalse: [anOnPendingOrNil value: name].
       (self pending: record migrations: found target: target
           reader: (entities conversionReader: (PBMutableObject name: name) schema: schema)) ifTrue: [
         out add: name.
-        (aLimit notNil and: [out size >= aLimit]) ifTrue: [^ out asArray]]]].
+        (aLimit notNil and: [out size >= aLimit]) ifTrue: [^ out asArray]]]]].
   ^ out asArray.
 
 "check_nothing_left: refuse moving the migration statement anItem to complete while a record of the transaction's view
@@ -2041,6 +2054,9 @@ PBMigrations class >> checkNothingLeft: aSession item: anItem
  read through the transaction and written converted; then advance the migration's state by a replacement. Answers
  { converted. state. cursor }."
 PBMigrations class >> backfillBatch: aTransaction id: aStatementId batch: aBatch after: anAfterOrNil
+  ^ self backfillBatch: aTransaction id: aStatementId batch: aBatch after: anAfterOrNil onPending: nil.
+
+PBMigrations class >> backfillBatch: aTransaction id: aStatementId batch: aBatch after: anAfterOrNil onPending: anOnPendingOrNil
   | s items item state snapshot model typeName names chosen writer cursor new |
   s := aTransaction semanticSession.
   items := s _storedStatementItems , s _ownStatementItems.
@@ -2053,7 +2069,8 @@ PBMigrations class >> backfillBatch: aTransaction id: aStatementId batch: aBatch
   names := typeName isNil
     ifTrue: [#()]
     ifFalse: [self snapshotNames: snapshot prefixes: (self familyOf: typeName model: model) first after: anAfterOrNil].
-  chosen := self leftToConvert: s item: item names: names read: [:name | snapshot getMutable: name] limit: aBatch + 1.
+  chosen := self leftToConvert: s item: item names: names read: [:name | snapshot getMutable: name] limit: aBatch + 1
+    onPending: anOnPendingOrNil.
   writer := PBEntityWriter on: s.
   (chosen copyFrom: 1 to: (aBatch min: chosen size)) do: [:name | writer rewrite: (PBMutableObject name: name)].
   cursor := chosen size > aBatch
@@ -2062,7 +2079,7 @@ PBMigrations class >> backfillBatch: aTransaction id: aStatementId batch: aBatch
   new := 'backfilling'.
   (chosen size <= aBatch and: [anAfterOrNil isNil or: [(self leftToConvert: s item: item
       names: (PBRegistry _sortByCodePoint: aTransaction mutableNames asArray)
-      read: [:name | aTransaction getMutable: name] limit: nil) isEmpty]])
+      read: [:name | aTransaction getMutable: name] limit: nil onPending: anOnPendingOrNil) isEmpty]])
     ifTrue: [new := 'complete']
     ifFalse: [chosen size <= aBatch ifTrue: [cursor := nil]].
   new = state ifFalse: [| value |
@@ -2079,6 +2096,12 @@ PBMigrations class >> backfill: aDatabase id: aStatementId attributedTo: anAttri
   ^ self backfill: aDatabase id: aStatementId attributedTo: anAttribution batch: aBatch onBatch: nil beforeCommit: nil.
 
 PBMigrations class >> backfill: aDatabase id: aStatementId attributedTo: anAttribution batch: aBatch onBatch: anOnBatchOrNil beforeCommit: aBeforeCommitOrNil
+  ^ self backfill: aDatabase id: aStatementId attributedTo: anAttribution batch: aBatch onBatch: anOnBatchOrNil
+    beforeCommit: aBeforeCommitOrNil onPending: nil.
+
+"As backfill:id:attributedTo:batch:onBatch:beforeCommit:, anOnPendingOrNil (tests only) passed to every batch's
+ selections (leftToConvert:...onPending:)."
+PBMigrations class >> backfill: aDatabase id: aStatementId attributedTo: anAttribution batch: aBatch onBatch: anOnBatchOrNil beforeCommit: aBeforeCommitOrNil onPending: anOnPendingOrNil
   | current cursor total answer |
   (aBatch isInteger and: [(aBatch == true or: [aBatch == false]) not and: [aBatch >= 1]]) ifFalse: [
     ^ self _invalid: 'a backfill batch is a positive int, not ' , (PBStatements repr: aBatch)].
@@ -2091,7 +2114,7 @@ PBMigrations class >> backfill: aDatabase id: aStatementId attributedTo: anAttri
   total := 0.
   [true] whileTrue: [| result |
     result := aDatabase run: [:tr | | r |
-        r := self backfillBatch: tr id: aStatementId batch: aBatch after: cursor.
+        r := self backfillBatch: tr id: aStatementId batch: aBatch after: cursor onPending: anOnPendingOrNil.
         aBeforeCommitOrNil isNil ifFalse: [aBeforeCommitOrNil value].
         r]
       attributedTo: anAttribution.
@@ -2565,4 +2588,29 @@ PBMigrations class >> checkReaudited: aModel reaudited: aReaudited touched: aTou
         (kinds includes: recordType) ifTrue: [
           PBConstraints checkInvariant: pair last entity: (entities at: recordType) type: recordType record: touched last
             cell: touched first model: aModel reader: aReader]]]].
+  ^ self.
+
+"=== PBFamilyNames (Task 15 fix round 1) ==="
+
+PBFamilyNames class >> mutables: aDictionary prefixes: aPrefixes after: anAfterOrNil
+  ^ self new _setMutables: aDictionary prefixes: aPrefixes after: anAfterOrNil.
+
+PBFamilyNames >> _setMutables: aDictionary prefixes: aPrefixes after: anAfterOrNil
+  mutables := aDictionary.
+  prefixes := PBRegistry _sortByCodePoint: (aPrefixes asArray collect: [:p | p , '#']).
+  after := anAfterOrNil.
+  ^ self.
+
+"Evaluates aBlock with each name, in name order; a non-local return from aBlock ends the walk."
+PBFamilyNames >> do: aBlock
+  prefixes do: [:start |
+    self _run: start from: ((after notNil and: [PBRegistry _codePoints: start notAfter: after])
+      ifTrue: [after] ifFalse: [start]) do: aBlock].
+  ^ self.
+
+"The names starting with aStart strictly after aFrom, given to aBlock; the walk ends at the first name past the run."
+PBFamilyNames >> _run: aStart from: aFrom do: aBlock
+  mutables keysAfter: aFrom do: [:name |
+    (name beginsWith: aStart) ifFalse: [^ self].
+    aBlock value: name].
   ^ self.

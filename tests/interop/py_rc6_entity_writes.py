@@ -446,14 +446,27 @@ class Case:
                         self.db.run(lambda other: semantic(other).update(
                             self.entity(spec["target"]), **{n: self.value(v) for n, v in spec["with"]}))
                 options["_before_commit"] = before_commit
+            counts: dict = {}
+            original = migrations.pending
+            if "count_pending" in step:     # rc6 test_batches_visit_each_cell_once: pending's calls per cell
+                def counted(record, found, target, reader):
+                    name = getattr(reader, "entity", None).name
+                    counts[name] = counts.get(name, 0) + 1
+                    return original(record, found, target, reader)
+                migrations.pending = counted
             try:
                 answer = self.deep(migrations.backfill(self.db, self.sid(step["id"]),
                                                        attribution=step.get("attribution"), **options))
                 if "count_batches" in step:
                     answer = {**answer, "batches": len(seen)}
+                if "count_pending" in step:     # rc6's assertion: {max <= 4, sum <= 4 N, any call}
+                    answer = {**answer, "pending": [max(counts.values(), default=0) <= 4,
+                                                    sum(counts.values()) <= 4 * step["count_pending"], bool(counts)]}
                 return answer
             except _Interrupted:
                 return {"interrupted": len(seen)}
+            finally:
+                migrations.pending = original
         if op == "raw-new":                 # tr.new_mutable(name, like's record with_(with)), labelled (Task 15)
             tr.new_mutable(step["name"], tr.get_mutable(self.labels[step["like"]]).with_(
                 **{n: self.value(v) for n, v in step["with"]}))

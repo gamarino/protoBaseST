@@ -127,8 +127,7 @@ PBSemanticWriteGate class >> _featureRows
 PBSemanticWriteGate class >> enabledKeys
   ^ #(#installModule #setCatalogObject #create #update #link #unlink #maintainedAggregate #relate #unrelate #supersede
     #keys #periods #identity #lineage #endIndex #invariants #relationshipInvariants #versionBinding #invoke #note
-    #acceptPolicy #audit #warnedRules #auditedRules #proposeType #reclassify #dataTypes #proposeMigration #promote
-    #backfill #migrations #proposeExtension #dataExtensions).
+    #acceptPolicy #audit #warnedRules #auditedRules #proposeType #reclassify #dataTypes).
 
 "The statement kinds whose five operations are #enabled, with the task that ported every rc6 check behind them:
  Task 13 (check_statement's kind, subject, value, qualifier, evidence and reason checks, the defined-concept
@@ -143,7 +142,7 @@ PBSemanticWriteGate class >> enabledKeys
 PBSemanticWriteGate class >> enabledStatementKinds
   ^ #('definition' 'scope_note' 'example' 'history_note' 'editorial_note' 'pref_label' 'alt_label' 'hidden_label'
     'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin' 'verified_query' 'rule_level'
-    'rule_exception' 'data_type' 'migration' 'data_extension').
+    'rule_exception' 'data_type').
 
 "The table: { key. state. rc6 check. task } per key; the operations, then the statement pairs (operation by
  kind), then the features. A row is #refused until a task's enabling rule enables it (enabledKeys)."

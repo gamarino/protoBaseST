@@ -341,15 +341,16 @@ explicit.
   (`tests/fixtures/migration_cases.json`). They differ from rc6 in four places, none of them in what a write checks.
   *Another thread's write is refused:* as every semantic write since Task 13 (P5-32). *The dry run's spelling:*
   rc6's `dry_run(db, id, as_of=, sample=)` is `aDatabase dryRun: anId asOf: anEntryOrNil sample: n`. *Four rows check
-  a property rc6 observes with a Python hook:* rc6's `test_promotion_audit_runs_outside_the_root_lock` and
+  a property rc6 observes with a Python hook or hypothesis:* rc6's `test_promotion_audit_runs_outside_the_root_lock` and
   `test_the_audit_evaluates_outside_the_root_lock` spy on `rules.evaluate_rule` with `monkeypatch`; protoBaseST checks
   that the audit refuses with the space root held and that the commit audits outside it
-  (`tests/unit/promotion_write.st`). rc6's `test_batches_visit_each_cell_once` counts the calls of
-  `migrations.pending`; protoBaseST crosses the number of batches and records a backfill writes with rc6's,
-  which shows each batch resumes after the last cell it processed but does not count
-  the per-cell selections (`tests/unit/backfill_b.st`, as the property row below). rc6's property test `test_read_time_conversion_equals_backfill` draws its rows with
+  (`tests/unit/promotion_write.st`). rc6's property test `test_read_time_conversion_equals_backfill` draws its rows with
   hypothesis; protoBaseST crosses one fixed set of rows that holds its edges (negative, zero and large quantities,
-  empty and non-ASCII labels, updated records). *The schedule tests run actors:* rc6's threaded tests release
+  empty and non-ASCII labels, updated records) (`tests/unit/backfill_b.st`). rc6's
+  `test_batches_visit_each_cell_once` counts the calls of `migrations.pending` per cell with `monkeypatch`; it is
+  crossed with rc6's own bounds through a test-only block the backfill takes (`onPending:`), and protoBaseST counts
+  the calls of its backfill's selections, not those of the completing replacement's check_nothing_left, which rc6's
+  count includes. *The schedule tests run actors:* rc6's threaded tests release
   threads with a barrier; protoBaseST starts actors on one Future and retries each write up to 1000 times (the
   actors run in parallel, with no interpreter lock to serialise them), and checks rc6's end state, which no retry
   budget changes (`tests/unit/promotion_concurrency.st`).

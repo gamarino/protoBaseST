@@ -314,7 +314,7 @@ EntityCases >> migrationStep: op step: aStep tr: tr session: s
       elements: (self plain: (aStep at: 'elements'))
       entity: (self plain: (aStep at: 'entity' ifAbsent: [nil]))
       module: (aStep at: 'module' ifAbsent: [nil]))].
-  op = 'backfill' ifTrue: [| seen onBatch before stopped answer |
+  op = 'backfill' ifTrue: [| seen onBatch before stopped answer counts onPending |
     "PBMigrations backfill:id:attributedTo:batch:onBatch:beforeCommit: with the step's hooks: interrupt_after stops it
      after that many batches ({interrupted: batches}); concurrent_update updates the target in another transaction
      before the first batch commits."
@@ -339,13 +339,22 @@ EntityCases >> migrationStep: op step: aStep tr: tr session: s
         done := true.
         db run: [:other | other semanticSession update: (self entity: (spec at: 'target')) with: (self pairs: (spec at: 'with'))]]]]
       ifFalse: [nil]].
+    "count_pending: N, the times pending is asked of each cell's record (rc6 test_batches_visit_each_cell_once
+     counts the calls of migrations.pending per cell), answered as rc6 asserts them: { max <= 4. sum <= 4 N }."
+    counts := Dictionary new.
+    onPending := (aStep includesKey: 'count_pending')
+      ifTrue: [[:name | counts at: name put: (counts at: name ifAbsent: [0]) + 1]] ifFalse: [nil].
     answer := [PBMigrations backfill: db id: (self sid: (aStep at: 'id'))
         attributedTo: (self attributionOf: (aStep at: 'attribution' ifAbsent: [nil])) batch: (aStep at: 'batch' ifAbsent: [100])
-        onBatch: onBatch beforeCommit: before]
+        onBatch: onBatch beforeCommit: before onPending: onPending]
       on: Error do: [:e | (stopped and: [(e isKindOf: PBDBError) not]) ifTrue: [e return: #interrupted] ifFalse: [e pass]].
     answer == #interrupted ifTrue: [^ Dictionary new at: 'interrupted' put: seen; yourself].
     answer := self deep: answer.
     (aStep includesKey: 'count_batches') ifTrue: [answer at: 'batches' put: seen].
+    (aStep includesKey: 'count_pending') ifTrue: [
+      answer at: 'pending' put: { (counts values inject: 0 into: [:m :x | m max: x]) <= 4.
+        (counts values inject: 0 into: [:a :x | a + x]) <= (4 * (aStep at: 'count_pending')).
+        counts notEmpty }].
     ^ answer].
   op = 'stored-count' ifTrue: [
     "how many of the targets' records store the attribute (Task 15)"
