@@ -49,6 +49,12 @@ towards 0.7.0. Entries are per task, newest first.
   `tests/interop/py_rc6_task11_probes.py`); the two `test_semantic_diagnostics.py` rows move to Task 12. A write
   resolves the transaction's registry before its operation claims the transaction, as rc6's `_atomic` does.
   `PBMigrations >> _refuseUnported:` is removed: no install audit part is refused under its feature any more.
+  Fix round 1 changes three things:
+  - A semantic field-version binding is now atomic with its claim check, so another thread's operation can no longer erase it.
+  - An intent that answers its receiver, or a record of its type, answers the target's current version, as in rc6.
+  - `diagnose` over a transaction records no read.
+
+  Task 11's entity-write cases also run in the group and cluster modes: `tests/unit/semantic_task11_group_mode.st` and `semantic_task11_cluster_mode.st`.
 
 - **Relationship writes pass the write gate** (phase 5, Task 10; decision P5-33). `relate:with:`, `unrelate:with:`
   and `supersede:at:with:` of a transaction's session no longer answer the gate's `PBNotSupportedError` naming Task

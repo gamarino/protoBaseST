@@ -1,4 +1,4 @@
-"EXPECT: ok 96"
+"EXPECT: ok 100"
 "No user code under the space root (phase 4, Task 13; proto_db v2.0.0rc6 spec P-C, R24, R49, section 12 item
  3; ported from tests/unit/test_no_user_code_under_lock.py).
 
@@ -459,8 +459,10 @@ modes do: [:m | | held |
  test_user_code_entry_points_refuse_to_run_with_the_space_root_held, its intent and rule halves): an intent, invoked
  through the session or through a version, and the evaluation of an invariant or a rule (PBConstraints
  evaluateRule:..., checkInvariants:...) refuse to run with the space root held, before anything runs; the same intent
- outside the root runs."
-space := PBObjectSpace storage: (PBFileStorage path: (base / 'intents') pathString).
+ outside the root runs. In the three modes (Task 11 fix round 1): the confirmed order's commit, whose invariant
+ checks run before the round, commits in each."
+modes do: [:m |
+space := newSpace value: m key.
 [| order tx refused |
  db := space newDatabase: 'db'.
  db run: [:t | t installModule: 'acme_sales'].
@@ -472,17 +474,18 @@ space := PBObjectSpace storage: (PBFileStorage path: (base / 'intents') pathStri
  tx := db newTransaction.
  refused := [:aBlock | PBRootHeld during: [[aBlock value. 'no error']
    on: PBUnexpectedError do: [:e | e return: (e messageText includesSubstring: 'space root held')]]].
- c that: 'an intent invoked through the session, through a version, and a rule''s evaluation refuse to run with the space root held'
+ c that: 'an intent invoked through the session, through a version, and a rule''s evaluation refuse to run with the space root held [' , m key , ']'
    is: {
      refused value: [tx semanticSession invoke: 'confirm' on: order with: (PBCall selector: #value arguments: #())].
      refused value: [| v | v := (PBEntityReader on: tx semanticSession) versionAt: order name. v confirm value].
      refused value: [PBConstraints evaluateRule: nil record: nil reader: nil what: 'The rule ''r'''] }
    equals: #(true true true).
- c that: 'nothing ran under the root: the order is still open, and confirm runs outside it'
+ c that: 'nothing ran under the root: the order is still open, confirm runs outside it, and its commit checks the enforced invariants outside the root [' , m key , ']'
    is: { ((PBEntityReader on: tx semanticSession) versionAt: order name) state.
-     (tx semanticSession invoke: 'confirm' on: order with: (PBCall selector: #value arguments: #())) state }
-   equals: #('open' 'confirmed').
- tx abort]
-  ensure: [space close].
+     (tx semanticSession invoke: 'confirm' on: order with: (PBCall selector: #value arguments: #())) state.
+     [tx commit. true] on: PBUnexpectedError do: [:e | e return: e messageText].
+     ((PBEntityReader on: db newTransaction semanticSession) versionAt: order name) state }
+   equals: #('open' 'confirmed' true 'confirmed')]
+  ensure: [space close]].
 c report
 ] ensure: [base deleteAll].
