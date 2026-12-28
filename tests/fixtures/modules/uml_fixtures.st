@@ -3,7 +3,7 @@
 proto_db v2.0.0rc6 tests/unit/semantic_modules/acme_uml.py (the modules acme_uml, acme_uml_bound,
 acme_uml_required and acme_uml_counted) and acme_lifecycle.py (acme_lc and acme_lc_key), in the Smalltalk module spelling (S1, decision
 P2-1): the install rows of test_semantic_uml.py that phase 5, Task 8 ports (fix round 1). The other modules of those
-files are Task 16's. A test fixture, not shipped.
+files are Task 16's (the ones it writes over are added here). A test fixture, not shipped.
 
   acme_uml          acme.uml.Vehicle, its disjoint subtypes Car and Truck and abstract subtype Concept; Shape,
                     complete over Circle and Square; Team, whose members end holds 2 to 5 Players; Wheel; Ticket,
@@ -15,9 +15,15 @@ files are Task 16's. A test fixture, not shipped.
                     the same invariant at the level audited, installed over any data, then promoted (Task 15)
   acme_uml_rated    adds to acme.uml.Wheel the field rating (default 3) and the invariant rating >= 1 (Task 11)
   acme_uml_counted  adds to acme.uml.Team the maintained count roster and the structural invariant roster >= 2
+  acme_uml_counted_audited
+                    the same aggregate and invariant at the level audited, enforced false (Task 16)
+  acme_uml_one      adds to acme.uml.Player the end spare of cardinality one (Task 16)
+  acme_uml_named    adds to acme.uml.Vehicle the structural invariant named (name != ''; Task 16)
   acme_lc           acme.lc.Fruit, Item (a relationship without a key), Slot (keyed by basket and position),
                     Basket, Door (a lifecycle and the intent force_open), Gate
-  acme_lc_key       gives the stored relationship acme.lc.Item the key (basket, fruit)"
+  acme_lc_key       gives the stored relationship acme.lc.Item the key (basket, fruit)
+  acme_lc_key_again restates that key (depends on acme_lc_key; Task 16)
+  acme_lc_flow      gives the stored field acme.lc.Gate.state the lifecycle open -> shut (Task 16)"
 
 Import from: 'protobase'.
 
@@ -189,3 +195,58 @@ AcmeLcKeyModule class >> extensions ^ { AcmeLcItemKey }.
 PBExtension subclass: #AcmeLcItemKey.
 AcmeLcItemKey class >> extends ^ 'acme.lc.Item'.
 AcmeLcItemKey class >> entity ^ { 'key' -> #('basket' 'fruit') }.
+
+"=== the modules of the ER/UML write rows (phase 5, Task 16) ==="
+
+"acme_uml.py TeamCountedAudited: acme_uml_counted's aggregate and invariant, the invariant enforced false at the level
+ audited (installed over any data, then promoted)."
+PBModule subclass: #AcmeUmlCountedAuditedModule.
+AcmeUmlCountedAuditedModule class >> moduleName ^ 'acme_uml_counted_audited'.
+AcmeUmlCountedAuditedModule class >> depends ^ #('acme_uml').
+AcmeUmlCountedAuditedModule class >> extensions ^ { AcmeUmlTeamCountedAudited }.
+PBExtension subclass: #AcmeUmlTeamCountedAudited.
+AcmeUmlTeamCountedAudited class >> extends ^ 'acme.uml.Team'.
+AcmeUmlTeamCountedAudited class >> descriptors
+  ^ { PBAggregateDescriptor named: 'roster' with: { 'over' -> 'members'. 'count' -> true. 'maintained' -> true }.
+      PBInvariant expression: 'roster >= 2' with: { 'name' -> 'staffed'. 'meaning' -> 'A team has at least two players'.
+        'enforced' -> false. 'level' -> 'audited' } }.
+
+"acme_uml.py PlayerSpare: an end of cardinality one."
+PBModule subclass: #AcmeUmlOneModule.
+AcmeUmlOneModule class >> moduleName ^ 'acme_uml_one'.
+AcmeUmlOneModule class >> depends ^ #('acme_uml').
+AcmeUmlOneModule class >> extensions ^ { AcmeUmlPlayerSpare }.
+PBExtension subclass: #AcmeUmlPlayerSpare.
+AcmeUmlPlayerSpare class >> extends ^ 'acme.uml.Player'.
+AcmeUmlPlayerSpare class >> descriptors
+  ^ { PBRelationDescriptor named: 'spare' target: 'acme.uml.Wheel' with: { 'cardinality' -> 'one' } }.
+
+"acme_uml.py VehicleNamed: a structural invariant on the supertype, audited over its subtypes' entities."
+PBModule subclass: #AcmeUmlNamedModule.
+AcmeUmlNamedModule class >> moduleName ^ 'acme_uml_named'.
+AcmeUmlNamedModule class >> depends ^ #('acme_uml').
+AcmeUmlNamedModule class >> extensions ^ { AcmeUmlVehicleNamed }.
+PBExtension subclass: #AcmeUmlVehicleNamed.
+AcmeUmlVehicleNamed class >> extends ^ 'acme.uml.Vehicle'.
+AcmeUmlVehicleNamed class >> descriptors
+  ^ { PBInvariant expression: 'name != ''''' with: { 'name' -> 'named'. 'meaning' -> 'A vehicle has a name' } }.
+
+"acme_lifecycle.py ItemKeyAgain: the key of acme_lc_key restated by a later module."
+PBModule subclass: #AcmeLcKeyAgainModule.
+AcmeLcKeyAgainModule class >> moduleName ^ 'acme_lc_key_again'.
+AcmeLcKeyAgainModule class >> depends ^ #('acme_lc_key').
+AcmeLcKeyAgainModule class >> extensions ^ { AcmeLcItemKeyAgain }.
+PBExtension subclass: #AcmeLcItemKeyAgain.
+AcmeLcItemKeyAgain class >> extends ^ 'acme.lc.Item'.
+AcmeLcItemKeyAgain class >> entity ^ { 'key' -> #('basket' 'fruit') }.
+
+"acme_lifecycle.py GateFlow: the stored field acme.lc.Gate.state given a lifecycle."
+PBModule subclass: #AcmeLcFlowModule.
+AcmeLcFlowModule class >> moduleName ^ 'acme_lc_flow'.
+AcmeLcFlowModule class >> depends ^ #('acme_lc').
+AcmeLcFlowModule class >> extensions ^ { AcmeLcGateFlow }.
+PBExtension subclass: #AcmeLcGateFlow.
+AcmeLcGateFlow class >> extends ^ 'acme.lc.Gate'.
+AcmeLcGateFlow class >> descriptors
+  ^ { PBFieldDescriptor named: 'state' type: (PBEnum values: #('open' 'shut'))
+        with: { 'transitions' -> { 'open' -> #('shut') } } }.

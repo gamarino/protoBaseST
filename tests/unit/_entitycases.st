@@ -28,7 +28,13 @@ Import from: 'protobase/modules/acme_delivery'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
 
-Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls marks path held'.
+Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls marks path held'
+  classVariableNames: 'Patched'.
+
+"The name of the rc6 patch the running step applies (a step's 'patched', Task 16), nil outside one: a test that
+ transcribes an rc6 mock (tests/unit/uml_writes.st, rc6 key_token) redefines the engine method to consult it."
+EntityCases class >> patched
+  ^ Patched.
 
 EntityCases class >> json
   ^ (Import from: 'json') JSON.
@@ -54,7 +60,7 @@ EntityCases class >> run: aCasesPath group: aGroup in: aDirectory
 EntityCases class >> run: aCasesPath cases: aCases in: aDirectory
   ^ (aCases collect: [:case | | runner outcomes path |
     path := aDirectory , '/' , (case at: 'name').
-    runner := ((case includesKey: 'earlier') or: [case includesKey: 'seed_steps'])
+    runner := ((case includesKey: 'earlier') or: [(case includesKey: 'seed_steps') or: [(case at: 'erp' ifAbsent: [false]) == true]])
       ifTrue: [self new _seed: aCasesPath case: (case at: 'name') directory: path
         database: (case at: 'database' ifAbsent: ['ew'])]
       ifFalse: [((self new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
@@ -69,7 +75,7 @@ EntityCases class >> run: aCasesPath cases: aCases in: aDirectory
 EntityCases class >> prepared: aCasesPath case: aName in: aPath
   | case runner |
   case := ((self json parse: aCasesPath asFileReference contents) at: 'cases') detect: [:each | (each at: 'name') = aName].
-  runner := ((case includesKey: 'earlier') or: [case includesKey: 'seed_steps'])
+  runner := ((case includesKey: 'earlier') or: [(case includesKey: 'seed_steps') or: [(case at: 'erp' ifAbsent: [false]) == true]])
     ifTrue: [self new _seed: aCasesPath case: aName directory: aPath database: (case at: 'database' ifAbsent: ['ew'])]
     ifFalse: [((self new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
       _setDirectory: aPath
@@ -196,6 +202,7 @@ EntityCases >> _seed: aCasesPath case: aName directory: aPath database: aDatabas
   | done |
   done := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_writes.sh'. 'seed'. aCasesPath. aName. aPath }.
   done exitCode = 0 ifFalse: [^ Error signal: 'rc6 could not seed the case ' , aName , ': ' , done errorOutput].
+  path := aPath.
   space := PBObjectSpace storage: (PBFileStorage path: aPath).
   db := space openDatabase: aDatabaseName.
   ^ self _setSteps.
@@ -567,7 +574,9 @@ EntityCases >> statementStep: op step: aStep tr: tr session: s
     (aStep includesKey: 'key') ifFalse: [^ found notNil].
     ^ found isNil ifTrue: [nil] ifFalse: [self deep: (found at: (aStep at: 'key') ifAbsent: [nil])]].
   op = 'note' ifTrue: [
-    s note: (self entity: (aStep at: 'target')) named: (aStep at: 'name') value: (self value: (aStep at: 'value')).
+    "of an atom without identity by its 'version' label (Task 16)"
+    s note: ((aStep includesKey: 'version') ifTrue: [versions at: (aStep at: 'version')] ifFalse: [self entity: (aStep at: 'target')])
+      named: (aStep at: 'name') value: (self value: (aStep at: 'value')).
     ^ nil].
   op = 'notes' ifTrue: [| out |
     out := Dictionary new.
@@ -712,6 +721,8 @@ EntityCases >> value: aSpec
   "{name_of: label}: that labelled cell's name, a text (Task 15)."
   (aSpec includesKey: 'name_of') ifTrue: [^ self cellOf: (aSpec at: 'name_of')].
   (aSpec includesKey: 'float') ifTrue: [^ (aSpec at: 'float') asNumber asFloat].
+  "{tuple: [values]}: an Array of those values (Task 16)."
+  (aSpec includesKey: 'tuple') ifTrue: [^ ((aSpec at: 'tuple') collect: [:each | self value: each]) asArray].
   ^ PBSemanticJson fromJson: aSpec kind: 'record'.
 
 EntityCases >> entity: aSpec
@@ -990,7 +1001,9 @@ EntityCases >> step: aStep
     reader := PBEntityReader on: s.
     members := reader attribute: (aStep at: 'end') of: (reader versionAt: (self cellOf: (aStep at: 'target'))).
     found := (members isNil ifTrue: [#()] ifFalse: [members asArray]) select: [:atom |
-      (reader attribute: (aStep at: 'attr') of: atom) = (self value: (aStep at: 'equals'))].
+      (aStep includesKey: 'attr') not or: [(reader attribute: (aStep at: 'attr') of: atom) = (self value: (aStep at: 'equals'))]].
+    "without 'attr': the first atom the end yields (Task 16)"
+    ((aStep includesKey: 'attr') not and: [found notEmpty]) ifTrue: [found := { found first }].
     versions at: (aStep at: 'version') put: found first.
     ^ found size].
   (op = 'module-record' or: [op = 'field-record']) ifTrue: [| stored record marker get |
@@ -1045,10 +1058,20 @@ EntityCases >> step: aStep
     ifNil: [^ nil].
   (self migrationStep: op step: aStep tr: tr session: s) ifNotNil: [:answer | answer == #none ifFalse: [^ answer]]
     ifNil: [^ nil].
+  (self umlStep: op step: aStep tr: tr session: s) ifNotNil: [:answer | answer == #none ifFalse: [^ answer]]
+    ifNil: [^ nil].
   op = 'units' ifTrue: [
     ^ ((tr _readLog preconditions collect: [:p | self unitForm: p key]) asArray
       asSortedCollection: [:x :y | (self class canonical: x) <= (self class canonical: y)]) asArray].
   ^ Error signal: 'unknown step ' , op.
+
+"aStep's answer, under the rc6 patch its 'patched' names (Task 16): Patched holds the name while it runs."
+EntityCases >> _patchedStep: aStep
+  | answer |
+  (aStep includesKey: 'patched') ifFalse: [^ self step: aStep].
+  Patched := aStep at: 'patched'.
+  [answer := self step: aStep] ensure: [Patched := nil].
+  ^ answer.
 
 EntityCases >> run: aSteps
   ^ (aSteps collect: [:aStep |
@@ -1059,7 +1082,7 @@ EntityCases >> run: aSteps
 "The outcome of aStep: its answer, or the refusal a PBDBError gives (anything else is not an outcome rc6 can give, and
  run: answers it as an error that no rc6 outcome equals)."
 EntityCases >> _outcomeOf: aStep
-  ^ [Dictionary new at: 'answer' put: (self step: aStep); yourself]
+  ^ [Dictionary new at: 'answer' put: (self _patchedStep: aStep); yourself]
       on: PBDBError do: [:e | | out refusal |
         refusal := Dictionary new
           at: 'class' put: (Rc6Refusal counterpartOf: e class);
@@ -1079,6 +1102,103 @@ EntityCases >> _outcomeOf: aStep
             (aStep at: 'forms' ifAbsent: [false]) == true ifTrue: [| forms |
               "the values the error carries, by their forms (a step that asks for them)"
               forms := Dictionary new.
-              e values keysAndValuesDo: [:k :v | forms at: k asString put: (self form: v)].
+              "(a cell name a value holds written '<label>', Task 16)"
+              e values keysAndValuesDo: [:k :v | forms at: k asString
+                put: ((v isString and: [v isSymbol not]) ifTrue: [self text: v] ifFalse: [self form: v])].
               (out at: 'constraint') at: 'forms' put: forms]].
         e return: out].
+
+"=== the ER/UML steps (phase 5, Task 16; tests/fixtures/uml_cases.json) ==="
+
+"The ER/UML steps (Task 16; the case file's 'about' says what each answers), or #none for any other op."
+EntityCases >> umlStep: op step: aStep tr: tr session: s
+  op = 'label-where' ifTrue: [| reader found prefix |
+    reader := PBEntityReader on: s.
+    prefix := (aStep at: 'type') , '#'.
+    found := ((tr mutableNames asArray select: [:name | name beginsWith: prefix])
+      asSortedCollection: [:x :y | x <= y]) asArray select: [:name |
+        (reader attribute: (aStep at: 'attr') of: (reader versionAt: name)) = (self value: (aStep at: 'equals'))].
+    found size = 1 ifTrue: [labels add: (aStep at: 'label') -> found first].
+    ^ found size].
+  op = 'linked' ifTrue: [| out |
+    "the cells linked through each stored end of the record, by end, sorted (rc6 linked_cells)"
+    out := Dictionary new.
+    (tr getMutable: (self cellOf: (aStep at: 'target'))) state keysAndValuesDo: [:name :value |
+      (value isClassObject not and: [value isKindOf: PBMutableObject])
+        ifTrue: [out at: name put: { self labelOf: value name }]
+        ifFalse: [(value isClassObject not and: [value isKindOf: PBIndexedCollection]) ifTrue: [| cells |
+          cells := OrderedCollection new.
+          value do: [:e | (e isClassObject not and: [e isKindOf: PBMutableObject]) ifTrue: [cells add: (self labelOf: e name)]].
+          out at: name put: (cells asArray asSortedCollection: [:x :y | x <= y]) asArray]]].
+    ^ out].
+  op = 'update-members' ifTrue: [| tree listed count |
+    "each member of the end whose attr is not 'unless' updated to 'set'"
+    tree := Dictionary new.
+    tree at: 'from' put: { 'via'. { 'cell'. self cellOf: (aStep at: 'target') }. aStep at: 'end' };
+      at: 'select' put: { aStep at: 'attr' }.
+    listed := s query: tree members: true.
+    count := 0.
+    (listed at: 'rows') with: (listed at: 'members') do: [:row :member |
+      (row at: (aStep at: 'attr')) = (aStep at: 'unless') ifFalse: [
+        s update: member with: { (aStep at: 'attr') -> (self value: (aStep at: 'set')) }.
+        count := count + 1]].
+    ^ count].
+  op = 'diagnosed-query' ifTrue: [| answer found |
+    "a query's rows and the { code. severity } of its diagnostics (nil: none)"
+    answer := s query: (self query: aStep).
+    found := answer at: 'diagnostics' ifAbsent: [nil].
+    ^ Dictionary new
+      at: 'rows' put: ((answer at: 'rows') collect: [:row | self form: row]) asArray;
+      at: 'diagnostics' put: (found isNil ifTrue: [nil] ifFalse: [(found collect: [:d | { d at: 'code'. d at: 'severity' }]) asArray]);
+      yourself].
+  op = 'entity-key' ifTrue: [
+    ^ self deep: (((s catalog at: 'entities') at: (aStep at: 'type')) at: (aStep at: 'key') ifAbsent: [nil])].
+  op = 'enumeration' ifTrue: [| table |
+    table := (aStep at: 'code' ifAbsent: [false]) == true ifTrue: ['code_enumerations'] ifFalse: ['enumerations'].
+    ^ self deep: (((s catalog at: table) at: (aStep at: 'name')) at: (aStep at: 'key') ifAbsent: [nil])].
+  op = 'describe-enumeration' ifTrue: [
+    ^ self deep: ((s describeEnumeration: (aStep at: 'name')) at: (aStep at: 'key') ifAbsent: [nil])].
+  op = 'links' ifTrue: [| state |
+    "{ predecessors. successors } the record stores"
+    state := (tr getMutable: (self cellOf: (aStep at: 'target'))) state.
+    ^ #('~predecessors' '~successors') collect: [:key |
+      ((state at: key ifAbsent: [#()]) asArray collect: [:h | self form: h]) asArray]].
+  op = 'reopen' ifTrue: [| name |
+    "the file space closed and opened again (every transaction of the case has ended)"
+    name := db name.
+    space close.
+    space := self _reopen: path.
+    db := space openDatabase: name.
+    txs := Dictionary new.
+    ^ nil].
+  op = 'read-at-date' ifTrue: [| session reader value |
+    "an attribute path of the target read by a session of the current version at the date valid_at"
+    session := self _currentSession validAt: (self value: (aStep at: 'valid_at')).
+    reader := PBEntityReader on: session.
+    value := reader versionAt: (self cellOf: (aStep at: 'target')).
+    (aStep at: 'path') do: [:name | value := reader attribute: name of: value].
+    ^ self form: value].
+  op = 'raw-add-atom' ifTrue: [| cell record collection atom |
+    "an engine write: the end's first atom, with the changes, added to the end (rc6 record.with_)"
+    cell := self cellOf: (aStep at: 'target').
+    record := tr getMutable: cell.
+    collection := record _stateAt: (aStep at: 'end') ifAbsent: [nil].
+    atom := nil.
+    collection do: [:e | atom isNil ifTrue: [atom := e]].
+    tr setMutable: cell value: (self raw: record with: { (aStep at: 'end') ->
+      (collection add: (self raw: atom with: (self pairs: (aStep at: 'with')))) }).
+    ^ nil].
+  op = 'raw-elements' ifTrue: [| out |
+    "the elements of the end the record stores, sorted: a handle's form, or an entry's {member, key} forms"
+    out := OrderedCollection new.
+    ((tr getMutable: (self cellOf: (aStep at: 'target'))) _stateAt: (aStep at: 'end') ifAbsent: [#()]) do: [:e |
+      (e isClassObject not and: [e isKindOf: PBMutableObject])
+        ifTrue: [out add: (self form: e)]
+        ifFalse: [out add: (Dictionary new
+          at: 'member' put: (self form: (e _stateAt: 'member' ifAbsent: [nil]));
+          at: 'key' put: (self form: (e _stateAt: 'key' ifAbsent: [nil])); yourself)]].
+    ^ (out asArray asSortedCollection: [:x :y | (self class canonical: x) <= (self class canonical: y)]) asArray].
+  op = 'cell-exists' ifTrue: [^ tr mutableNames asArray includes: (self cellOf: (aStep at: 'target'))].
+  op = 'cells-named' ifTrue: [
+    ^ (tr mutableNames asArray select: [:name | name beginsWith: (aStep at: 'prefix')]) size].
+  ^ #none.

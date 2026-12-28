@@ -44,6 +44,10 @@ pointers it was verified from (PBSemanticStore, decision P3-18); never a refusal
       on each attribute a qualified defined concept composed (D101). A type the catalog does not describe is
       PBValidationError. Qualifiers are a map from a non-empty String to a value (PBValidationError 'qualifiers
       is a map from a non-empty str to a value, not ...' otherwise); nil or an empty map is the unqualified view
+  aSession describeEnumeration: aName
+      the named enumeration aName of the version (session.py describe_enumeration :509, D84): {name, values,
+      enforced, meaning?, level, fields}, level structural for an enforced enumeration and described otherwise
+      (PBComposition describeEnumeration:in:); an unknown name is PBValidationError (phase 5, Task 16)
   aSession statementView: aMapOrNil    {notes, conflicts, hidden_labels} of the statements in force in that view
   aSession verifiedQueriesOf: aTypeName
       the verified_query statements in force about the type, in commit order: {id, question, tree,
@@ -279,6 +283,11 @@ PBSemanticSession >> catalog
 PBSemanticSession >> describe: aTypeName
   ^ self _reading: [
   ^ self describe: aTypeName qualifiers: nil.]
+
+"The named enumeration aName of the version (session.py describe_enumeration :509, D84)."
+PBSemanticSession >> describeEnumeration: aName
+  ^ self _reading: [
+  ^ PBComposition describeEnumeration: aName in: self _verified.]
 
 PBSemanticSession >> describe: aTypeName qualifiers: aQualifiers
   ^ self _reading: [

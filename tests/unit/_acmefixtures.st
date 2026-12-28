@@ -98,7 +98,9 @@ The modules the cases of group task11_rows list (phase 5, Task 11; tests/unit/se
                        Customer.note, Product.weight (decimal) and Product.ratio (float)
   AcmeCreditCapFixture acme_credit_cap (acme_credit_cap.py): the enforced invariant credit_limit <= 500
   AcmeInformativeFixture
-                       acme_informative (acme_constraints.py): the invariant credit_margin, not enforced"
+                       acme_informative (acme_constraints.py): the invariant credit_margin, not enforced
+  AcmeFavouritesFixture
+                       acme_favourites (acme_constraints.py): Customer.favourites, an end 1..* (Task 16)"
 
 Import from: 'protobase'.
 
@@ -1301,3 +1303,16 @@ AcmeInformativeMargin class >> descriptors
         with: { 'name' -> 'credit_margin'. 'enforced' -> false.
                 'meaning' -> 'A customer should keep a margin of 50 below its credit limit'.
                 'message' -> '{customer} is {excess} into its margin' } }.
+
+"=== acme_favourites (acme_constraints.py; phase 5, Task 16) ==="
+
+PBModule subclass: #AcmeFavouritesFixture.
+AcmeFavouritesFixture class >> moduleName ^ 'acme_favourites'.
+AcmeFavouritesFixture class >> depends ^ #('acme_sales').
+AcmeFavouritesFixture class >> extensions ^ { AcmeFavouritesCustomer }.
+
+"acme_constraints.py class CustomerFavourites(Extension): a 1..* end."
+PBExtension subclass: #AcmeFavouritesCustomer.
+AcmeFavouritesCustomer class >> extends ^ 'acme.sales.Customer'.
+AcmeFavouritesCustomer class >> descriptors
+  ^ { PBRelationDescriptor named: 'favourites' target: 'acme.catalog.Product' with: { 'cardinality' -> '1..*' } }.

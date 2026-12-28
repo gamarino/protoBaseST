@@ -146,11 +146,25 @@ def _built(storage, module, database, source, earlier, accept_policy=None):
 
 class Case:
     def __init__(self, name: str, module: str = "ew_base", database: str = "ew", source: str = None,
-                 earlier: list = None, policy: str = None, storage=None):
+                 earlier: list = None, policy: str = None, storage=None, erp: bool = False, file: bool = False):
         self.name = name
         self.calls: list = []           # what the case's acceptance policy saw (Task 13)
-        self.space, self.db = _built(MemoryStorage() if storage is None else storage, module, database, source,
-                                     earlier, self._policy(policy))
+        self.path = None                # the directory of a file space (a case with "erp" or "file"; Task 16)
+        self.mapping = None if source is None else _load_rc6_module(source)
+        self.database = database
+        if erp:                         # rc6's erp_db fixture: erp_experiment.build, then the database opened
+            from docs.kit.semantic import erp_experiment
+            self.path = _work_dir("rc6-erp")
+            erp_experiment.build(self.path)
+            self.mapping = erp_experiment.MAPPING
+            self.space = ObjectSpace(FileStorage(self.path), modules_mapping=self.mapping)
+            self.db = self.space.open_database(erp_experiment.DATABASE)
+        else:
+            if file and storage is None:    # a file space, so that a reopen step reads it back (Task 16)
+                self.path = _work_dir("rc6-file")
+                storage = FileStorage(self.path)
+            self.space, self.db = _built(MemoryStorage() if storage is None else storage, module, database, source,
+                                         earlier, self._policy(policy))
         self.txs: dict = {}
         self.labels: dict = {}          # label -> cell name
         self.versions: dict = {}        # label -> a version relate answered (an atom without identity has no cell)
@@ -211,6 +225,8 @@ class Case:
                 return UNKNOWN
             if spec == {"no_value": True}:
                 return NO_VALUE
+            if "tuple" in spec:             # a tuple of values (Task 16)
+                return tuple(self.value(each) for each in spec["tuple"])
             raise ValueError(f"unknown value form {spec!r}")
         return spec
 
@@ -593,8 +609,9 @@ class Case:
             if "key" not in step:
                 return found is not None
             return None if found is None else self.deep(found.get(step["key"]))
-        if op == "note":
-            s.note(self.entity(step["target"]), step["name"], self.value(step["value"]))
+        if op == "note":                    # of an atom without identity by its "version" label (Task 16)
+            target = self.versions[step["version"]] if "version" in step else self.entity(step["target"])
+            s.note(target, step["name"], self.value(step["value"]))
             return None
         if op == "notes":
             return {name: self.note_form(v) for name, v in sorted(s.notes(self.entity(step["target"])).items())}
@@ -649,6 +666,89 @@ class Case:
                 return current._objects.has(step["name"])
             finally:
                 current.abort()
+        return self.uml_step(op, step, tr, s)
+
+    def uml_step(self, op: str, step: dict, tr, s):
+        """The steps of the ER/UML cases of phase 5, Task 16 (tests/fixtures/uml_cases.json), or NotImplemented."""
+        if op == "label-where":             # the one cell named for "type" whose "attr" equals "equals", labelled
+            prefix = step["type"] + "#"
+            found = [name for name in sorted(tr.mutable_names()) if name.startswith(prefix)
+                     and getattr(s.get(MutableObject(name)), step["attr"]) == self.value(step["equals"])]
+            if len(found) == 1:
+                self.labels[step["label"]] = found[0]
+            return len(found)
+        if op == "linked":                  # the cells linked through each stored end of the record (rc6 linked_cells)
+            out = {}
+            for name, value in tr.get_mutable(self.labels[step["target"]])._state().items():
+                if isinstance(value, MutableObject):
+                    out[name] = [self.label_of(value.name)]
+                elif hasattr(value, "elements"):
+                    out[name] = sorted(self.label_of(e.name) for e in value.elements() if isinstance(e, MutableObject))
+            return out
+        if op == "update-members":          # every member of the end whose attr is not "unless" updated to "set"
+            listed = s.query({"from": ["via", ["cell", self.labels[step["target"]]], step["end"]],
+                              "select": [step["attr"]]}, members=True)
+            count = 0
+            for row, member in zip(listed["rows"], listed["members"]):
+                if row[step["attr"]] != step["unless"]:
+                    s.update(member, **{step["attr"]: self.value(step["set"])})
+                    count += 1
+            return count
+        if op == "diagnosed-query":         # a query's rows and the [code, severity] of its diagnostics (null: none)
+            query = {key: value for key, value in step.items() if key not in ("op", "tx")}
+            if query["from"][0] == "via":
+                query["from"] = ["via", ["cell", self.labels[query["from"][1]]], *query["from"][2:]]
+            answer = s.query(query)
+            found = answer.get("diagnostics")
+            return {"rows": [self.form(row) for row in answer["rows"]],
+                    "diagnostics": None if found is None else [[d["code"], d["severity"]] for d in found]}
+        if op == "entity-key":              # a key of the catalog's entity (null when absent)
+            return self.deep(s.catalog()["entities"][step["type"]].get(step["key"]))
+        if op == "enumeration":             # a key of a catalog enumeration (its code layer with "code")
+            table = "code_enumerations" if step.get("code") else "enumerations"
+            return self.deep(s.catalog()[table][step["name"]].get(step["key"]))
+        if op == "describe-enumeration":    # a key of describe_enumeration
+            return self.deep(s.describe_enumeration(step["name"]).get(step["key"]))
+        if op == "links":                   # [predecessors, successors] the record stores (rc6 test_semantic_lineage links)
+            state = tr.get_mutable(self.labels[step["target"]])._state()
+            return [[self.form(h) for h in state.get(key, ())] for key in ("~predecessors", "~successors")]
+        if op == "reopen":                  # the file space closed and opened again (every transaction ended)
+            self.space.close()
+            self.space = ObjectSpace(FileStorage(self.path), modules_mapping=self.mapping)
+            self.db = self.space.open_database(self.database)
+            self.txs = {}
+            return None
+        if op == "read-at-date":            # an attribute path of the target read by a session at the date "valid_at"
+            ref = self.db.new_transaction()
+            try:
+                at = ref.snapshot_ref
+            finally:
+                ref.abort()
+            value = semantic(self.db.snapshot_at(at), valid_at=self.value(step["valid_at"])).get(
+                self.entity(step["target"]))
+            for name in step["path"]:
+                value = getattr(value, name)
+            return self.form(value)
+        if op == "raw-add-atom":            # an engine write: the end's first atom, with_ "with", added to the end
+            cell = self.labels[step["target"]]
+            record = tr.get_mutable(cell)
+            collection = getattr(record, step["end"])
+            atom = next(iter(collection.elements()))
+            changes = {name: self.value(v) for name, v in step["with"]}
+            tr.set_mutable(cell, record.with_(**{step["end"]: collection.add(atom.with_(**changes))}))
+            return None
+        if op == "raw-elements":            # the elements of the end the record stores: a handle's form, or an
+            out = []                        # entry's {"member", "key"} forms
+            for e in getattr(tr.get_mutable(self.labels[step["target"]]), step["end"]).elements():
+                if isinstance(e, MutableObject):
+                    out.append(self.form(e))
+                else:
+                    out.append({"member": self.form(e.member), "key": self.form(e.key)})
+            return sorted(out, key=lambda form: json.dumps(form, sort_keys=True))
+        if op == "cell-exists":             # whether the transaction's version holds the labelled cell
+            return self.labels[step["target"]] in tr.mutable_names()
+        if op == "cells-named":             # how many cells of the transaction's version are named with the prefix
+            return sum(1 for name in tr.mutable_names() if name.startswith(step["prefix"]))
         return NotImplemented
 
     def step(self, step: dict):
@@ -819,7 +919,9 @@ class Case:
             return element.get(step["key"])
         if op == "pick-atom":               # the atom of the end whose attribute equals the value, kept as "version"
             found = [atom for atom in getattr(s.get(self.entity(step["target"])), step["end"]) or ()
-                     if getattr(atom, step["attr"]) == self.value(step["equals"])]
+                     if "attr" not in step or getattr(atom, step["attr"]) == self.value(step["equals"])]
+            if "attr" not in step:          # without "attr": the first atom the end yields (Task 16)
+                found = found[:1]
             self.versions[step["version"]] = found[0]
             return len(found)
         if op in ("module-record", "field-record"):
@@ -883,7 +985,9 @@ class Case:
                                              "values": sorted(error.values)}
                     if step.get("forms"):
                         # the values the error carries, by their forms (a step that asks for them)
-                        outcome["constraint"]["forms"] = {name: self.form(v) for name, v in error.values.items()}
+                        # (a cell name a value holds written '<label>', Task 16)
+                        outcome["constraint"]["forms"] = {name: self.text(v) if isinstance(v, str) else self.form(v)
+                                                          for name, v in error.values.items()}
                 outcomes.append(outcome)
         return outcomes
 
@@ -930,13 +1034,28 @@ def _patched(name: str):
     if name == "data_extension_unmarked":   # rc6 accepted_by_an_earlier_writer: no value_types_enforced (Task 15)
         from proto_db.semantic import session
         return mock.patch.object(session._statements, "mark_data_extension", lambda value: value)
+    if name == "key_token":             # rc6 test_an_end_the_commit_did_not_change_is_not_recounted (Task 16): a
+        from proto_db.errors import ProtoValidationError     # call of key_token refuses the step (the test's mock
+        from proto_db.semantic import constraints            # raises AssertionError, which no outcome can carry)
+        return mock.patch.object(constraints, "key_token", side_effect=ProtoValidationError("recounted"))
     raise ValueError(f"no such patch: {name}")
+
+
+def _work_dir(prefix: str) -> str:
+    """A new directory for a file space rc6 writes (Task 16): under $WORK/scratch when WORK is set, else under
+    tests/interop/out; never removed (the run's cleanup is the maintainer's)."""
+    import tempfile
+    work = os.environ.get("WORK")
+    base = os.path.join(work, "scratch") if work else os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
+    os.makedirs(base, exist_ok=True)
+    return tempfile.mkdtemp(prefix=prefix + ".", dir=base)
 
 
 def _seeded(case: dict) -> Case:
     """The case's runner after its 'seed_steps' ran (their outcomes are the seed's, never compared)."""
     runner = Case(case["name"], case.get("module", "ew_base"), case.get("database", "ew"),
-                  case.get("source"), case.get("earlier"), case.get("policy"))
+                  case.get("source"), case.get("earlier"), case.get("policy"), erp=case.get("erp", False),
+                  file=case.get("file", False))
     for outcome in runner.run(case.get("seed_steps", ())):
         if "refusal" in outcome:
             raise SystemExit(f"the seed of {case['name']} was refused: {outcome}")
@@ -959,6 +1078,10 @@ def seed(cases_path: str, name: str, directory: str) -> int:
     (its 'earlier' installs), for protoBaseST to open and run the case's steps over (Task 11)."""
     with open(cases_path, encoding="utf-8") as handle:
         case = next(c for c in json.load(handle)["cases"] if c["name"] == name)
+    if case.get("erp"):                 # Task 16: rc6's erp_db, the space erp_experiment.build writes
+        from docs.kit.semantic import erp_experiment
+        erp_experiment.build(directory)
+        return 0
     if "seed_steps" in case:            # Task 13: what an earlier writer wrote with one check off
         runner = Case(case["name"], case.get("module", "ew_base"), case.get("database", "ew"), case.get("source"),
                       case.get("earlier"), storage=FileStorage(directory))
