@@ -15,10 +15,12 @@ commit's checks PBConstraints checkCommit:, and the all-or-nothing operation PBT
 Each is one semantic operation of the session's transaction (PBTransaction >> _semanticOperation:): a refusal leaves
 the transaction as it was. The session (semsession.st, S5-W) gates each write first (PBSemanticWriteGate): the
 features a write reaches that a later task ports are refused before the writer runs, so the parts of rc6's operations
-that serve them are not here, and each place they would be is named: the abstract and complete types (Task 16,
-_check_instantiable), enforced enumerations and lifecycles (Task 16, _check_enumeration and _check_transition), the
-version binding (Task 10, _bound), the end indexes and maintained keys (Task 10, _EndIndex, _rekey), the invariants
-of the operation (Task 11, _check_operation). The migrations' storage keys and aliases (rc6 Schema.keys and
+that serve them are not here, and each place they would be is named: the version binding (Task 10, _bound), the
+end indexes and maintained keys (Task 10, _EndIndex, _rekey), the invariants of the operation (Task 11,
+_check_operation). The ER/UML additions of D84 are checked here (phase 5, Task 16; PBConstraints): an abstract or
+complete type (_check_instantiable, at create, relate and reclassify), a disjoint one (_check_not_disjoint, at
+reclassify), an enforced enumeration (_check_enumeration, at create and update) and a lifecycle (_check_transition,
+at update); a bound is the commit's (PBConstraints checkBound:...). The migrations' storage keys and aliases (rc6 Schema.keys and
 written_name) are Task 15's: a write names an element by its current name or an alias and stores it under its
 storage key (_keys:fields:).
 
@@ -499,7 +501,7 @@ PBEntityWriter >> _fields: aTypeName given: aPairs where: aWhere
       PBConstraints checkAbsence: value element: element type: aTypeName where: aWhere.
       value := PBConstraints checkValueType: value element: element type: aTypeName model: self model
         where: aWhere cell: nil.
-      "rc6 _check_enumeration: a no-op unless the enumeration is enforced, which the gate refuses (Task 16)."
+      PBConstraints checkEnumeration: value element: element type: aTypeName model: self model where: aWhere cell: nil.
       fields add: name -> value].
     kind = 'computed_stored' ifTrue: [
       ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: name) , ' of ' , (PBStatements repr: aTypeName)
@@ -645,8 +647,8 @@ PBEntityWriter >> _create: aTypeName given: aPairs
   (entity includesKey: 'roles') ifTrue: [
     ^ PBValidationError signal: where , ': ' , (PBStatements repr: aTypeName)
       , ' is a relationship; its atoms are created with relate'].
-  "rc6 _check_instantiable refuses an abstract or a complete type: the gate refuses both (Task 16). rc6
-   _semantic_class needs the type's class in the process: protoBaseST needs none (decision P5-32)."
+  PBConstraints checkInstantiable: aTypeName entity: entity model: self model where: where.
+  "rc6 _semantic_class needs the type's class in the process: protoBaseST needs none (decision P5-32)."
   split := self _fields: aTypeName given: aPairs where: where.
   links := split last collect: [:each | | element |
     element := self _role: aTypeName name: each first where: where.
@@ -710,7 +712,11 @@ PBEntityWriter >> _update: aHandleOrVersion changes: aPairs
     PBConstraints checkAbsence: value element: element type: typeName where: where.
     value := PBConstraints checkValueType: value element: element type: typeName model: self model
       where: where cell: handle name.
-    "rc6 _check_enumeration and _check_transition: the gate refuses an enforced enumeration and a lifecycle (Task 16)."
+    PBConstraints checkEnumeration: value element: element type: typeName model: self model where: where
+      cell: handle name.
+    (PBStatements _truthy: (element at: 'transitions' ifAbsent: [nil])) ifTrue: [
+      PBConstraints checkTransition: (self _evaluate: { 'attr'. name } on: old) to: value element: element
+        type: typeName where: where cell: handle name].
     changes at: i put: name -> value].
   changes isEmpty ifTrue: [^ nil].
   missing := PBConstraints requiredMissing: (self _elementsOf: typeName)
@@ -747,8 +753,8 @@ PBEntityWriter >> _update: aHandleOrVersion changes: aPairs
  the record holds only what aTypeName declares, and every required field of it (a default does not count: a
  reclassification keeps only what the record stores); each end of the current type with an inverse links a type
  aTypeName is; a link without an inverse into the entity whose declared target the current type satisfies and
- aTypeName does not refuses it (_checkInbound:...). The same type writes nothing. rc6 _check_instantiable and
- _check_not_disjoint refuse an abstract, complete or disjoint type: the gate refuses those features (Task 16)."
+ aTypeName does not refuses it (_checkInbound:...). The same type writes nothing. An abstract or complete aTypeName, and one disjoint with a type of the current
+ type's linearization, are refused (rc6 _check_instantiable and _check_not_disjoint; phase 5, Task 16)."
 PBEntityWriter >> reclassify: aHandleOrVersion as: aTypeName
   ^ self _atomic: [self _reclassify: aHandleOrVersion as: aTypeName].
 
@@ -769,6 +775,8 @@ PBEntityWriter >> _reclassify: aHandleOrVersion as: aTypeName
     ^ PBValidationError signal: where , ': the cell is named for ' , (PBStatements repr: cellType)
       , ', and holds an entity of that type or one of its subtypes; ' , (PBStatements repr: aTypeName) , ' is not one'].
   aTypeName = current ifTrue: [^ nil].
+  PBConstraints checkInstantiable: aTypeName entity: entity model: self model where: where.
+  PBConstraints checkNotDisjoint: current to: aTypeName model: self model where: where.
   declared := Set new.
   (self _elementsOf: aTypeName) do: [:element |
     declared add: (PBEndIndex storageKey: schema type: aTypeName name: (element at: 'name'))].
@@ -901,8 +909,8 @@ PBEntityWriter >> _link: aSource role: aRole target: aTarget add: isAdd
  :1877, _unrelate_identified :1953, _atom_ends :1989; lineage_links :1075, with_links :1082. A relationship atom
  without identity is a record held in the ends of its roles' targets (the inverse end of each role); an atom of an
  identified relationship (D108) lives in a cell of its own, which the ends hold the handle of. What the gate refuses
- is not here, and each place it would be is named: the invariants of an atom (check_atom, Task 11), an abstract or a
- complete relationship (_check_instantiable, Task 16), a role bound by version (_bound, #versionBinding)."
+ is not here, and each place it would be is named: the invariants of an atom (check_atom, Task 11), a role bound by
+ version (_bound, #versionBinding). An abstract or complete relationship is refused (_check_instantiable, Task 16)."
 
 "Create an atom of the relationship aTypeName with every role and its fields aPairs (Associations, in order), add it
  to the end at each role's inverse, and answer its version (rc6 Operations.relate): an identified atom's version has
@@ -917,8 +925,8 @@ PBEntityWriter >> _relate: aTypeName given: aPairs
   (entity includesKey: 'roles') ifFalse: [
     ^ PBValidationError signal: where , ': ' , (PBStatements repr: aTypeName)
       , ' is not a relationship; create it with create'].
-  "rc6 _check_instantiable refuses an abstract or a complete type: the gate refuses both (Task 16). rc6
-   _semantic_class needs the type's class in the process: protoBaseST needs none (decision P5-32)."
+  PBConstraints checkInstantiable: aTypeName entity: entity model: self model where: where.
+  "rc6 _semantic_class needs the type's class in the process: protoBaseST needs none (decision P5-32)."
   split := self _fields: aTypeName given: aPairs where: where.
   fields := split first.
   linked := split last.

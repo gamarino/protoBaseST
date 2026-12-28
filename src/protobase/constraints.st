@@ -276,8 +276,8 @@ PBConstraints class >> checkCommit: aTransaction
 
 "_check_cardinality over the record aRecord of the cell aCellName, when it is a record of an entity type of aModel
  whose atoms are not kept in ends: every role 'one' holds a value, every role '1..*' a non-empty List or Set; '0..1'
- and 'many' hold anything; a bound (n..m) is Task 16's, and the write gate refuses it. PBConstraintError with rc6's
- text otherwise."
+ and 'many' hold anything; a bound (n..m or n..*, D84) the number of members checkBound:... counts (phase 5,
+ Task 16). PBConstraintError with rc6's text otherwise."
 PBConstraints class >> checkCardinality: aRecord cell: aCellName model: aModel reader: aReader
   | typeName entity |
   typeName := PBMigrations typeNameOf: aRecord.
@@ -290,6 +290,9 @@ PBConstraints class >> checkCardinality: aRecord cell: aCellName model: aModel r
       name := element at: 'name'.
       value := aRecord _stateAt: name ifAbsent: [PBMissing default].
       holds := true.
+      (#('one' '1..*' '0..1' 'many') includes: cardinality) ifFalse: [
+        self checkBound: cardinality name: name type: typeName cell: aCellName record: aRecord value: value
+          model: aModel reader: aReader].
       cardinality = 'one' ifTrue: [
         holds := value ~~ PBMissing default and: [value notNil].
         what := 'exactly one'].
@@ -306,6 +309,103 @@ PBConstraints class >> checkCardinality: aRecord cell: aCellName model: aModel r
           meaning: 'Every ' , typeName , ' has ' , what , ' ' , name
           entity: aCellName
           values: { name -> PBMissing default }) signal]]].
+
+"_check_bound (constraints.py :519, D84): the bound aCardinality (n..m or n..*) of the end aName on aRecord of the
+ cell aCellName: the number of members of its collection (none when it holds no List or Set) from n to m, else
+ PBConstraintError naming the end and the bounds."
+PBConstraints class >> checkBound: aCardinality name: aName type: aTypeName cell: aCellName record: aRecord value: aValue model: aModel reader: aReader
+  | bounds lower upper count allowed |
+  bounds := PBDeclarationChecks boundsOf: aCardinality.
+  lower := bounds first.
+  upper := bounds last.
+  count := (aValue isClassObject not and: [(aValue isKindOf: PBList) or: [aValue isKindOf: PBSet]])
+    ifTrue: [aValue count] ifFalse: [0].
+  (lower <= count and: [upper isNil or: [count <= upper]]) ifTrue: [^ self].
+  allowed := upper isNil
+    ifTrue: ['at least ' , lower printString]
+    ifFalse: ['from ' , lower printString , ' to ' , upper printString].
+  ^ (PBConstraintError
+    text: 'The ' , (self shortName: aTypeName) , ' '
+      , (self keyText: aRecord cell: aCellName model: aModel reader: aReader depth: 0) , ' has ' , count printString
+      , ' ' , aName , '; ' , aTypeName , '.' , aName , ' holds ' , allowed , ' (cardinality ' , aCardinality , ')'
+    constraint: aTypeName , '.' , aName , '.cardinality'
+    meaning: 'Every ' , aTypeName , ' has ' , allowed , ' ' , aName
+    entity: aCellName
+    values: { aName -> count }) signal.
+
+"=== the ER/UML additions of a write (entities.py :2882-2950, D84; phase 5, Task 16) ==="
+
+"_check_instantiable: an entity whose type is aTypeName itself when its composed entity anEntity is abstract or
+ complete is PBValidationError naming the subtypes an entity may be of instead."
+PBConstraints class >> checkInstantiable: aTypeName entity: anEntity model: aModel where: aWhere
+  #( #('abstract' 'no entity is of the type itself') #('complete' 'every entity is of one of its subtypes') )
+    do: [:pair | (PBStatements _truthy: (anEntity at: pair first ifAbsent: [nil])) ifTrue: [| below |
+      below := ((PBComposition subtypesOf: aTypeName in: aModel) asArray reject: [:name | name = aTypeName])
+        asSortedCollection: [:x :y | x <= y].
+      ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: aTypeName) , ' is ' , pair first , ': '
+        , pair last , '; an entity is of one of its subtypes ' , (self pyNames: below asArray)]].
+
+"_check_not_disjoint: a reclassification from aCurrent to aTypeName when a type of one's linearization is disjoint
+ with a type of the other's is PBValidationError (the entity would be, over its history, of two disjoint types)."
+PBConstraints class >> checkNotDisjoint: aCurrent to: aTypeName model: aModel where: aWhere
+  | entities targets |
+  entities := aModel at: 'entities'.
+  targets := (PBComposition linearizationOf: aTypeName in: aModel) asSet.
+  (PBComposition linearizationOf: aCurrent in: aModel) do: [:node | | clash |
+    clash := (((entities at: node) at: 'disjoint_with' ifAbsent: [#()]) asArray select: [:name | targets includes: name])
+      asSortedCollection: [:x :y | x <= y].
+    clash isEmpty ifFalse: [
+      ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: node) , ' and ' , (PBStatements repr: clash first)
+        , ' are disjoint: no entity of one becomes one of the other']].
+
+"_check_enumeration: aValue as the value of the field anElement of aTypeName, when the field names an enforced
+ enumeration that does not declare it, is PBConstraintError named <type>.<field>.enumeration. nil clears the field,
+ PBUnknown and PBNoValue are D83's opt-in; an enumeration that is not enforced is never checked (level described). A
+ name the catalog does not declare is PBCorruptionError (composition makes it impossible: fail closed)."
+PBConstraints class >> checkEnumeration: aValue element: anElement type: aTypeName model: aModel where: aWhere cell: aCellOrNil
+  | name found values |
+  name := anElement at: 'enumeration' ifAbsent: [nil].
+  (name isNil or: [aValue isNil or: [aValue == PBUnknown default or: [aValue == PBNoValue default]]]) ifTrue: [^ self].
+  found := (aModel at: 'enumerations' ifAbsent: [Dictionary new]) at: name ifAbsent: [nil].
+  found isNil ifTrue: [
+    ^ PBCorruptionError signal: aWhere , ': ' , aTypeName , '.' , (anElement at: 'name') , ' names the enumeration '
+      , (PBStatements repr: name) , ', which the semantic catalog does not declare'].
+  (PBStatements _truthy: (found at: 'enforced' ifAbsent: [nil])) ifFalse: [^ self].
+  values := (found at: 'values') asArray.
+  ((aValue isString and: [aValue isSymbol not]) and: [values includes: aValue]) ifTrue: [^ self].
+  ^ (PBConstraintError
+    text: aWhere , ': ' , (PBStatements repr: aValue) , ' is not a value of the enforced enumeration '
+      , (PBStatements repr: name) , ' of ' , aTypeName , '.' , (anElement at: 'name') , ': ' , (self pyNames: values)
+    constraint: aTypeName , '.' , (anElement at: 'name') , '.enumeration'
+    meaning: (((found at: 'meaning' ifAbsent: [nil]) ifNil: ['']) isEmpty
+      ifTrue: ['A value of ' , name] ifFalse: [found at: 'meaning'])
+    entity: aCellOrNil
+    values: { (anElement at: 'name') -> aValue }) signal.
+
+"_check_transition: the update of the field anElement of aTypeName from anOld (its current value, the default when
+ it holds none) to aNew, when anOld is a state of its lifecycle (a declared value) and aNew is not one of the states
+ anOld moves to, is PBConstraintError named <type>.<field>.transitions. A state that is not a key of the lifecycle is
+ final; writing the current value again is no transition; a field without a state takes any value."
+PBConstraints class >> checkTransition: anOld to: aNew element: anElement type: aTypeName where: aWhere cell: aCellName
+  | isText allowed name shown successors |
+  isText := [:v | v isString and: [v isSymbol not]].
+  ((isText value: anOld) and: [((anElement at: 'values' ifAbsent: [#()]) asArray includes: anOld)]) ifFalse: [^ self].
+  ((isText value: aNew) and: [aNew = anOld]) ifTrue: [^ self].
+  allowed := ((anElement at: 'transitions') at: anOld ifAbsent: [#()]) asArray.
+  ((isText value: aNew) and: [allowed includes: aNew]) ifTrue: [^ self].
+  name := anElement at: 'name'.
+  shown := aNew isNil ifTrue: ['nil'] ifFalse: [
+    (isText value: aNew) ifTrue: [aNew] ifFalse: [PBExpressionEvaluator describeOperand: aNew]].
+  successors := allowed isEmpty
+    ifTrue: ['none, ' , anOld , ' is a final state']
+    ifFalse: [allowed inject: '' into: [:acc :each | acc isEmpty ifTrue: [each] ifFalse: [acc , ', ' , each]]].
+  ^ (PBConstraintError
+    text: aWhere , ': ' , anOld , ' -> ' , shown , ' is not a transition of the lifecycle of ' , aTypeName , '.' , name
+      , ' (from ' , anOld , ': ' , successors , ')'
+    constraint: aTypeName , '.' , name , '.transitions'
+    meaning: 'The lifecycle of ' , aTypeName , '.' , name
+    entity: aCellName
+    values: { name -> aNew }) signal.
 
 "_key_text (constraints.py :845): how a message names the entity aRecord of the cell aCellNameOrNil: its type's key
  (the composed entity's key), each part rendered by valueText:, joined by ', '; the cell name (or the type name) when

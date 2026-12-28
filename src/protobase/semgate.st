@@ -25,7 +25,8 @@
  #auditedRules, and the statement pairs of verified_query, rule_level and rule_exception; Task 14 #proposeType,
  #reclassify, the feature #dataTypes and the statement pairs of data_type; Task 15 #proposeMigration, #promote,
  #backfill, #proposeExtension, the features #migrations and #dataExtensions and the statement pairs of migration
- and data_extension), and the table test
+ and data_extension; Task 16 the D84 features #abstract, #complete, #disjoint, #bounds, #enumerations and
+ #transitions), and the table test
  (tests/unit/semantic_write_gate.st) pins it against an independent list. The table is a constant: no state is
  kept anywhere (no mutable process-wide state); a test that needs an enabled key builds its own copy
  (table:enabling:) and passes it to the check:...table: seams."
@@ -121,14 +122,19 @@ PBSemanticWriteGate class >> _featureRows
  data_type statement declares, and the elements such statements declare; tests/unit/data_types_write.st). Task 15
  enabled #proposeMigration, #promote, #backfill, #proposeExtension and the features #migrations and #dataExtensions
  (declared, check_declarable, promote, backfill_batch, audit_transaction, check_tightened, check_reaudited and
- check_free_name; a tighten that reaches a feature of Task 16 refuses under that feature's key; decision P5-42;
+ check_free_name; a tighten that reached a feature of Task 16 refused under that feature's key until Task 16; P5-42;
  tests/unit/migrations_write.st, tests/unit/backfill.st, tests/unit/promotion_write.st,
- tests/unit/concept_audit_write.st, tests/unit/data_modules_write.st, tests/unit/promotion_concurrency.st)."
+ tests/unit/concept_audit_write.st, tests/unit/data_modules_write.st, tests/unit/promotion_concurrency.st). Task 16
+ enabled the D84 features #abstract, #complete, #disjoint, #bounds, #enumerations and #transitions (_check_instantiable,
+ _check_not_disjoint, _check_bound, _check_enumeration and _check_transition on writes; the audits of check_promotable
+ and the refusals of check_tightened for a tighten of each; tests/unit/uml_writes.st, uml_writes_erp_1.st,
+ uml_writes_erp_2.st, uml_writes_keys.st, uml_writes_rows.st)."
 PBSemanticWriteGate class >> enabledKeys
   ^ #(#installModule #setCatalogObject #create #update #link #unlink #maintainedAggregate #relate #unrelate #supersede
     #keys #periods #identity #lineage #endIndex #invariants #relationshipInvariants #versionBinding #invoke #note
     #acceptPolicy #audit #warnedRules #auditedRules #proposeType #reclassify #dataTypes #proposeMigration #promote
-    #backfill #migrations #proposeExtension #dataExtensions).
+    #backfill #migrations #proposeExtension #dataExtensions #abstract #complete #disjoint #bounds #enumerations
+    #transitions).
 
 "The statement kinds whose five operations are #enabled, with the task that ported every rc6 check behind them:
  Task 13 (check_statement's kind, subject, value, qualifier, evidence and reason checks, the defined-concept

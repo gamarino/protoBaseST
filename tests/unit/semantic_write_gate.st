@@ -90,13 +90,14 @@ c that: 'the gate text names the rc6 check and the task that ports it (F21)'
 c that: 'the gate text of a key left refused at release gives its reason instead (F21, Task 19)'
   is: (PBNotSupportedError semanticGateText: 'a check' task: 'it is a deviation (docs/deviations.md)')
   equals: 'This write is checked by the semantic layer in proto_db (a check); protoBaseST refuses it: it is a deviation (docs/deviations.md)'.
-c that: 'every key of the table is enabled but the features of Task 16: the operations Tasks 7, 9, 10, 11, 12, 13, 14 and 15 enabled (installModule, setCatalogObject; create, update, link, unlink; relate, unrelate, supersede; invoke; audit; note, acceptPolicy; reclassify, proposeType; proposeExtension, proposeMigration, promote, backfill), the features Tasks 9, 10, 11, 12, 14 and 15 enabled (maintainedAggregate; keys, periods, identity, lineage, endIndex; invariants, relationshipInvariants, versionBinding; warnedRules, auditedRules; dataTypes; migrations, dataExtensions) and the five statement operations of every kind'
+c that: 'every key of the table is enabled: the operations Tasks 7, 9, 10, 11, 12, 13, 14 and 15 enabled (installModule, setCatalogObject; create, update, link, unlink; relate, unrelate, supersede; invoke; audit; note, acceptPolicy; reclassify, proposeType; proposeExtension, proposeMigration, promote, backfill), the features Tasks 9, 10, 11, 12, 14, 15 and 16 enabled (maintainedAggregate; keys, periods, identity, lineage, endIndex; invariants, relationshipInvariants, versionBinding; warnedRules, auditedRules; dataTypes; migrations, dataExtensions; abstract, complete, disjoint, bounds, enumerations, transitions) and the five statement operations of every kind'
   is: (((table reject: [:row | (row at: 2) == #refused]) collect: [:row | PBSemanticWriteGate keyName: row first]) asArray
     asSortedCollection: [:x :y | x <= y]) asArray
   equals: (((opTasks select: [:a | #(7 9 10 11 12 13 14 15) includes: a value]) collect: [:a | a key]) asArray
     , #('feature maintainedAggregate' 'feature keys' 'feature periods' 'feature identity' 'feature lineage' 'feature endIndex'
       'feature invariants' 'feature relationshipInvariants' 'feature versionBinding' 'feature warnedRules' 'feature auditedRules'
-      'feature dataTypes' 'feature migrations' 'feature dataExtensions')
+      'feature dataTypes' 'feature migrations' 'feature dataExtensions' 'feature abstract' 'feature complete'
+      'feature disjoint' 'feature bounds' 'feature enumerations' 'feature transitions')
     , ((statementOps inject: OrderedCollection new into: [:all :op |
       all addAll: ((task13Kinds , #('verified_query' 'rule_level' 'rule_exception' 'data_type' 'migration' 'data_extension')) collect: [:k | op , ' ' , k]); yourself]) asArray)
     asSortedCollection: [:x :y | x <= y]) asArray.

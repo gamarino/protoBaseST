@@ -10,13 +10,14 @@
  parameter, all in one check). The group and cluster modes are uml_modes_*.st (_task16modes.st).
  rc6 test_an_end_the_commit_did_not_change_is_not_recounted patches constraints.key_token to raise (mock.patch); its
  commit step names the patch ('patched': 'key_token'), and protoBaseST transcribes it the way root_format7.st patches
- a method: PBConstraints class >> keyToken:relationship:key:atom:reader: is redefined below to refuse while
- EntityCases patched is 'key_token' (the step's dynamic extent), and restored, with its body as constraints.st
- states it, after the cases ran. The case control_an_end_the_commit_changed_is_recounted_under_the_patch shows the
- patch biting on both sides."
+ a method: importing _keytokenpatch.st redefines PBConstraints class >> keyToken:relationship:key:atom:reader: to
+ refuse while EntityCases patched is 'key_token' (the step's dynamic extent); the method is restored, with its body
+ as constraints.st states it, after the cases ran. The case control_an_end_the_commit_changed_is_recounted_under_the_patch
+ shows the patch biting on both sides, and, run again after the restore, that it is gone."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_entitycases'.
+Import from: '_keytokenpatch'.
 
 | c scratch tree cases mine theirs caseOf check part |
 c := Check new.
@@ -38,24 +39,6 @@ caseOf := [:name | | a b |
 check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].
 
-
-"=== the patch of key_token (rc6 mock.patch.object(constraints, 'key_token', side_effect=...)) ==="
-PBConstraints class >> keyToken: aModel relationship: aRelationship key: aKey atom: anAtom reader: aReader
-  | entity token |
-  EntityCases patched = 'key_token' ifTrue: [^ PBValidationError signal: 'recounted'].
-  entity := (aModel at: 'entities') at: aRelationship.
-  token := OrderedCollection new.
-  aKey do: [:name | | value element |
-    value := PBExpressionEvaluator evaluate: { 'attr'. name } element: anAtom reader: aReader.
-    (self _absent: value) ifTrue: [^ nil].
-    element := self declared: entity name: name.
-    (element notNil and: [element includesKey: 'target'])
-      ifTrue: [| cell |
-        cell := self roleCell: value.
-        cell isNil ifTrue: [^ nil].
-        token addLast: { #cell. cell }]
-      ifFalse: [token addLast: { #value. PBKeys exactToken: value }]].
-  ^ token asArray.
 
 "=== task16_keys (crossed) ==="
 mine := EntityCases run: cases group: 'task16_keys' in: tree.
@@ -123,7 +106,8 @@ PBConstraints class >> keyToken: aModel relationship: aRelationship key: aKey at
         token addLast: { #cell. cell }]
       ifFalse: [token addLast: { #value. PBKeys exactToken: value }]].
   ^ token asArray.
-c that: 'the patched method is restored (no patch, no refusal)'
-  is: ([PBConstraints keyToken: (Dictionary new at: 'entities' put: (Dictionary new at: 'x.R' put: Dictionary new; yourself); yourself)
-    relationship: 'x.R' key: #() atom: nil reader: nil] on: PBValidationError do: [:e | e return: e messageText]) equals: #().
+c that: 'the patch is gone once constraints.st''s body is back: the control case''s commit under the patch name commits'
+  is: (((EntityCases run: cases group: 'task16_keys' in: tree , '/restored'
+      only: #('control_an_end_the_commit_changed_is_recounted_under_the_patch')) first last) last)
+  equals: (EntityCases canonical: (Dictionary new at: 'answer' put: 'committed'; yourself)).
 c report displayNl.

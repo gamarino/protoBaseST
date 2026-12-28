@@ -1746,7 +1746,6 @@ PBMigrations class >> enumerationFields: aModel name: aName
 PBMigrations class >> _checkTighten: aSubject collection: aCollection element: anElement change: aChange entity: anEntity model: aModel
   | tighter key keys before after narrower name found reason marked |
   tighter := 'a tighten states a tighter element'.
-  self _gateTighten: aChange collection: aCollection element: anElement.
   keys := (PBStatements _keysOf: aChange) asArray.
   aCollection isNil ifTrue: [
     key := keys size = 1 ifTrue: [keys first] ifFalse: [nil].
@@ -2268,52 +2267,88 @@ PBMigrations class >> auditValueType: aSession label: aLabel type: aTypeName ele
   ^ PBRules _report: aLabel kind: 'audit' version: snapshot version checked: found last size
     conforming: found last size - violators size exempted: 0 violators: (PBRules _sample: violators asArray).
 
-"The D84 features a tighten states (a type abstract or complete, a narrower bound, an enumeration enforced) are
- phase 5, Task 16's: the write gate refuses them (PBSemanticWriteGate feature rows) until that task ports their
- checks. aChange is the tighten's change, anElement the element (nil for a type)."
-PBMigrations class >> _gateTighten: aChange collection: aCollection element: anElement
-  | gate feature |
-  gate := Smalltalk at: #PBSemanticWriteGate.
-  feature := nil.
-  (aChange includesKey: 'abstract') ifTrue: [feature := #abstract].
-  (aChange includesKey: 'complete') ifTrue: [feature := #complete].
-  (aCollection notNil and: [aChange includesKey: 'cardinality']) ifTrue: [feature := #bounds].
-  ((aChange includesKey: 'enforced') and: [aCollection = 'attributes' and: [anElement includesKey: 'enumeration']])
-    ifTrue: [feature := #enumerations].
-  feature isNil ifFalse: [gate checkFeature: feature].
-  ^ self.
+"_bound_tree (D84): the end aName holds a number of members within the bound aCardinality (n..m or n..*)."
+PBMigrations class >> boundTree: aName cardinality: aCardinality
+  | bounds tree |
+  bounds := PBDeclarationChecks boundsOf: aCardinality.
+  tree := { '>='. { 'count'. aName }. { 'const'. bounds first } }.
+  ^ bounds last isNil ifTrue: [tree] ifFalse: [{ 'and'. tree. { '<='. { 'count'. aName }. { 'const'. bounds last } } }].
+
+"member_tree (D83, D84): the field aName holds one of aValues, or nothing, nil, unknown or no value."
+PBMigrations class >> memberTree: aName values: aValues
+  | attr |
+  attr := { 'attr'. aName }.
+  ^ { 'or'. { 'is_missing'. attr }. { '=='. attr. { 'const'. nil } }. { 'is_unknown'. attr }. { 'has_no_value'. attr }.
+    { 'in'. attr. { 'const'. aValues asArray } } }.
+
+"rules.py audit_direct (D84): the report (named aLabel) of the entity is not of aTypeName itself over every entity of
+ the type or a subtype in the version aSession's transaction read, through the composition aModel: the audit that
+ making a type abstract or complete needs, whose violators are the entities of the type itself; then the family read
+ through the transaction. Nothing is written."
+PBMigrations class >> auditDirect: aSession label: aLabel type: aTypeName model: aModel
+  | snapshot found violators |
+  snapshot := (PBRules unrecorded: aSession) snapshot.
+  found := self familyRecords: aModel type: aTypeName transaction: snapshot.
+  violators := (found last select: [:pair | (self typeNameOf: pair last) = aTypeName]) collect: [:pair | pair first].
+  self readThrough: aSession _writingTransaction names: found first.
+  ^ PBRules _report: aLabel kind: 'audit' version: snapshot version checked: found last size
+    conforming: found last size - violators size exempted: 0 violators: (PBRules _sample: violators asArray).
 
 "check_promotable: the audit of the tighten of aSubject to aTo when aSubject is not a rule, through aModel (the
- composition the transaction will commit): a field made required, a field's value type enforced, a relationship's key
- enforced (a type abstract or complete, a narrower bound and an enumeration enforced are Task 16's, refused by the
- gate when the tighten is declared). PBValidationError naming the number of violators when it is not zero; else the
- report."
+ composition the transaction will commit): a relationship's key enforced, a type made abstract or complete (its
+ direct instances, auditDirect:...), an end's narrower bound (boundTree:cardinality:), a field's value type
+ enforced, an enumeration enforced (memberTree:values: over every field that declares it, the reports summed), a
+ field made required. PBValidationError naming the number of violators when it is not zero; else the report."
 PBMigrations class >> checkPromotable: aSession subject: aSubject to: aTo model: aModel
   | found typeName collection element report what hint violators |
   hint := ''.
+  report := nil.
   found := self elementOf: aSubject in: (aModel at: 'entities') constraints: true.
   (found isNil or: [(#('constraints' 'attributes' nil) includes: (found at: 2)) not]) ifTrue: [
     ^ self _invalid: 'a promotion takes an operational rule (''Type.constraint''), a field (''Type.attr''), an end '
       , '(''Type.end'') or a type, not ' , (PBStatements repr: aSubject)].
   typeName := found first. collection := found at: 2. element := found last.
-  self _gateTighten: aTo collection: collection element: element.
-  (collection isNil and: [PBStatements _truthy: (aTo at: 'key_enforced' ifAbsent: [nil])])
-    ifTrue: [| result |
-      result := PBRules keyAuditOver: (PBRules unrecorded: aSession) rule: typeName , '.key'.
-      self readThrough: aSession _writingTransaction names: result last.
-      report := result first.
-      what := 'key of the relationship']
-    ifFalse: [
-      (PBStatements _pyEqual: aTo to: (PBItemMap new at: 'value_type_enforced' put: true; yourself))
-        ifTrue: [
-          report := self auditValueType: aSession label: aSubject , '.value_type' type: typeName element: element
-            model: aModel.
-          what := 'value type of the field'.
-          hint := '; ' , (self _rewrite: element)]
-        ifFalse: [
-          report := self auditExpression: aSession label: aSubject type: typeName
-            tree: (self requiredTree: (element at: 'name')) model: aModel.
-          what := 'field']].
+  (collection isNil and: [PBStatements _truthy: (aTo at: 'key_enforced' ifAbsent: [nil])]) ifTrue: [| result |
+    result := PBRules keyAuditOver: (PBRules unrecorded: aSession) rule: typeName , '.key'.
+    self readThrough: aSession _writingTransaction names: result last.
+    report := result first.
+    what := 'key of the relationship'].
+  (report isNil and: [collection isNil]) ifTrue: [
+    report := self auditDirect: aSession label: aSubject type: typeName model: aModel.
+    what := 'type'].
+  (report isNil and: [aTo includesKey: 'cardinality']) ifTrue: [
+    report := self auditExpression: aSession label: aSubject type: typeName
+      tree: (self boundTree: (element at: 'name') cardinality: (aTo at: 'cardinality')) model: aModel.
+    what := 'end'].
+  (report isNil and: [PBStatements _pyEqual: aTo to: (PBItemMap new at: 'value_type_enforced' put: true; yourself)])
+    ifTrue: [
+      report := self auditValueType: aSession label: aSubject , '.value_type' type: typeName element: element
+        model: aModel.
+      what := 'value type of the field'.
+      hint := '; ' , (self _rewrite: element)].
+  (report isNil and: [collection = 'attributes'
+      and: [(PBStatements _pyEqual: aTo to: (PBItemMap new at: 'enforced' put: true; yourself))
+      and: [element includesKey: 'enumeration']]]) ifTrue: [| name values |
+    name := element at: 'enumeration'.
+    values := ((aModel at: 'enumerations') at: name) at: 'values'.
+    (self enumerationFields: aModel name: name) do: [:pair | | part |
+      part := self auditExpression: aSession label: pair first , '.' , (pair last at: 'name') , '.enumeration'
+        type: pair first tree: (self memberTree: (pair last at: 'name') values: values) model: aModel.
+      report isNil
+        ifTrue: [report := part]
+        ifFalse: [| merged |
+          merged := PBItemMap new.
+          report keysAndValuesDo: [:k :v | merged at: k put: v].
+          merged at: 'checked' put: (report at: 'checked') + (part at: 'checked');
+            at: 'conforming' put: (report at: 'conforming') + (part at: 'conforming');
+            at: 'violators' put: (PBRules _sample: ((report at: 'violators') asArray , (part at: 'violators') asArray)).
+          report := merged]].
+    report at: 'rule' put: aSubject.
+    what := 'enumeration of the field'].
+  report isNil ifTrue: [
+    report := self auditExpression: aSession label: aSubject type: typeName
+      tree: (self requiredTree: (element at: 'name')) model: aModel.
+    what := 'field'].
   violators := (report at: 'checked') - (report at: 'conforming').
   violators > 0 ifTrue: [
     ^ PBValidationError signal: 'The ' , what , ' ' , (PBStatements repr: aSubject) , ' cannot be promoted: at version '
@@ -2512,8 +2547,9 @@ PBMigrations class >> _enforcedEnumeration: aModel item: anItem
 
 "check_tightened: at commit, the entities aTouched ({ cell. record } the commit writes) of the type family of each
  tighten this transaction accepts must satisfy it (the promotion audit read the version the transaction started
- from). PBConstraintError naming Type.attr.required, Type.attr.value_type, or (Task 16's features, which the gate
- refuses before they reach here) the type's flag or an end's bound."
+ from). PBConstraintError naming Type.attr.required, Type.attr.value_type, Type.attr.enumeration (an enumeration
+ enforced, every field that names it: checkMembers:...), Type.abstract or Type.complete (an entity of the type
+ itself) or Type.end.cardinality (an end outside the narrower bound; phase 5, Task 16)."
 PBMigrations class >> checkTightened: aSession touched: aTouched
   | tightened entities model schema reader |
   tightened := aSession _ownStatementItems select: [:item | self _isAcceptedTighten: item].
@@ -2530,9 +2566,11 @@ PBMigrations class >> checkTightened: aSession touched: aTouched
         dot := self _last: $. in: (item at: 'subject').
         typeName := (item at: 'subject') copyFrom: 1 to: dot - 1.
         name := (item at: 'subject') copyFrom: dot + 1 to: (item at: 'subject') size].
-    (self _enforcedEnumeration: model item: item) isNil ifFalse: [
-      (Smalltalk at: #PBSemanticWriteGate) checkFeature: #enumerations].
-    kinds := (PBComposition subtypesOf: typeName in: model) asSet add: typeName; yourself.
+    kinds := (self _enforcedEnumeration: model item: item) isNil
+      ifTrue: [(PBComposition subtypesOf: typeName in: model) asSet add: typeName; yourself]
+      ifFalse: [self checkMembers: model name: (self _enforcedEnumeration: model item: item) touched: aTouched
+        reader: reader.
+        Set new].
     aTouched do: [:pair | | recordType record |
       record := pair last.
       recordType := self typeNameOf: record.
@@ -2540,9 +2578,14 @@ PBMigrations class >> checkTightened: aSession touched: aTouched
         name isNil
           ifTrue: [
             (PBStatements _truthy: (change at: 'key_enforced' ifAbsent: [nil])) ifFalse: [
-              recordType = typeName ifTrue: [
-                (Smalltalk at: #PBSemanticWriteGate) checkFeature:
-                  ((PBStatements _truthy: (change at: 'abstract' ifAbsent: [nil])) ifTrue: [#abstract] ifFalse: [#complete])]]]
+              recordType = typeName ifTrue: [| key |
+                key := (PBStatements _truthy: (change at: 'abstract' ifAbsent: [nil])) ifTrue: ['abstract'] ifFalse: ['complete'].
+                ^ (PBConstraintError
+                  text: 'The ' , recordType , ' ' , pair first , ' is of the type itself, which this transaction made ' , key
+                  constraint: typeName , '.' , key
+                  meaning: 'Every ' , typeName , ' is of one of its subtypes'
+                  entity: pair first
+                  values: #()) signal]]]
           ifFalse: [
             ((PBStatements _truthy: (change at: 'value_type_enforced' ifAbsent: [nil]))
                 and: [(PBStatements _truthy: (((item at: 'value') at: 'from') at: 'value_type_enforced' ifAbsent: [nil])) not])
@@ -2553,7 +2596,17 @@ PBMigrations class >> checkTightened: aSession touched: aTouched
                     where: 'The commit of this transaction''s promotion' cell: pair first) signal]]
               ifFalse: [
                 (change includesKey: 'target')
-                  ifTrue: [(Smalltalk at: #PBSemanticWriteGate) checkFeature: #bounds]
+                  ifTrue: [
+                    (PBExpressionEvaluator evaluate: (self boundTree: name cardinality: (change at: 'cardinality'))
+                        element: record reader: reader) == true ifFalse: [
+                      ^ (PBConstraintError
+                        text: 'The ' , recordType , ' ' , pair first , ' has a number of ' , name , ' outside the bound '
+                          , (change at: 'cardinality') , ' this transaction states'
+                        constraint: typeName , '.' , name , '.cardinality'
+                        meaning: 'Every ' , typeName , ' has ' , (change at: 'cardinality') , ' ' , name
+                        entity: pair first
+                        values: { name -> (PBExpressionEvaluator evaluate: { 'count'. name } element: record
+                          reader: reader) }) signal]]
                   ifFalse: [
                     (change includesKey: 'required') ifTrue: [
                       (PBConstraints evaluateRule: (PBItemMap new at: 'expression' put: (PBItemMap new
@@ -2566,6 +2619,31 @@ PBMigrations class >> checkTightened: aSession touched: aTouched
                           meaning: 'Every ' , typeName , ' has a ' , name
                           entity: pair first
                           values: { name -> PBMissing default }) signal]]]]]]]].
+  ^ self.
+
+"_check_members: every record of aTouched ({ cell. record }) holds a value of the enumeration aName (or none) in each
+ field that names it, else PBConstraintError named <owner>.<field>.enumeration."
+PBMigrations class >> checkMembers: aModel name: aName touched: aTouched reader: aReader
+  | values |
+  values := ((aModel at: 'enumerations') at: aName) at: 'values'.
+  aTouched do: [:pair | | owner entity |
+    owner := self typeNameOf: pair last.
+    entity := owner isNil ifTrue: [nil] ifFalse: [(aModel at: 'entities') at: owner ifAbsent: [nil]].
+    entity isNil ifFalse: [
+      (self _list: entity at: 'attributes') do: [:field |
+        ((field at: 'enumeration' ifAbsent: [nil]) = aName and: [
+            (PBExpressionEvaluator evaluate: (self memberTree: (field at: 'name') values: values) element: pair last
+              reader: aReader) ~~ true]) ifTrue: [| held |
+          held := PBExpressionEvaluator evaluate: { 'attr'. field at: 'name' } element: pair last reader: aReader.
+          held == PBMissing default ifTrue: [held := nil].
+          ^ (PBConstraintError
+            text: 'The ' , owner , ' ' , pair first , ' holds a ' , (field at: 'name') , ' that is not a value of '
+              , (PBStatements repr: aName) , ' ' , (PBConstraints pyNames: values asArray)
+              , ', which this transaction enforces'
+            constraint: owner , '.' , (field at: 'name') , '.enumeration'
+            meaning: 'A value of ' , aName
+            entity: pair first
+            values: { (field at: 'name') -> held }) signal]]]].
   ^ self.
 
 "check_reaudited: at commit, the entities aTouched must hold each value type of aReaudited last and satisfy each rule

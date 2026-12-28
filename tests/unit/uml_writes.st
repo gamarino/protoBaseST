@@ -1,4 +1,4 @@
-"EXPECT: ok 36"
+"EXPECT: ok 18"
 "ER/UML additions enforced on writes (phase 5, Task 16; D84): proto_db v2.0.0rc6 semantic/entities.py
  _check_instantiable (abstract and complete types), _check_not_disjoint (reclassification), _check_enumeration (an
  enforced enumeration) and _check_transition (a lifecycle), semantic/constraints.py _check_bound (a multiplicity bound
@@ -9,13 +9,10 @@
  tests/interop/py_rc6_entity_writes.py) and every step's outcome (an answer, or a refusal's class and text) is
  compared exactly with rc6's; a check names the rc6 test the cases transcribe (a parametrized test is one case per
  parameter, all in one check). The group and cluster modes are uml_modes_*.st (_task16modes.st).
- The groups here:
-   task16_uml      test_semantic_uml.py over acme_uml: bounds, enforced and operational enumerations, abstract,
-                   complete and disjoint types, and the installs that add an end, an invariant or a bound
-   task16_tighten  test_semantic_uml.py: the promotions and accepted tightens of abstract, complete, a bound, a
-                   required field and an enumeration
- and, checked by protoBaseST alone over a space it writes (each crossed with rc6's reading of the same bytes), the
- three format rows of test_semantic_uml.py."
+ The group here is task16_uml (test_semantic_uml.py over acme_uml: bounds, enforced and operational enumerations,
+ abstract, complete and disjoint types, and the installs that add an end, an invariant or a bound; the tightens are
+ uml_writes_tighten.st), and, checked by protoBaseST alone over a space it writes (each crossed with rc6's reading of
+ the same bytes), the three format rows of test_semantic_uml.py."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_entitycases'.
@@ -25,7 +22,7 @@ c := Check new.
 "The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
  as a skip (semantic_write_gate.st)."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 36 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 18 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -66,45 +63,6 @@ check value: 'rc6 test_semantic_uml.py::test_an_invariant_over_an_aggregate_the_
   value: #('an_invariant_over_an_aggregate_the_same_install_adds_is_refused_without_claiming_violators').
 check value: 'rc6 test_semantic_uml.py::test_a_stored_violator_of_a_subtype_refuses_the_install: every step answers or refuses as rc6''s does'
   value: #('a_stored_violator_of_a_subtype_refuses_the_install').
-
-"=== task16_tighten (crossed) ==="
-mine := EntityCases run: cases group: 'task16_tighten' in: tree.
-theirs := EntityCases rc6: cases group: 'task16_tighten'.
-c that: 'rc6 ran the cases of the group task16_tighten' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-check value: 'rc6 test_semantic_uml.py::test_a_type_becomes_abstract_only_without_direct_instances: every step answers or refuses as rc6''s does'
-  value: #('a_type_becomes_abstract_only_without_direct_instances').
-check value: 'rc6 test_semantic_uml.py::test_a_type_becomes_complete_through_a_tighten: every step answers or refuses as rc6''s does'
-  value: #('a_type_becomes_complete_through_a_tighten').
-check value: 'rc6 test_semantic_uml.py::test_a_direct_instance_created_in_the_promoting_transaction_is_refused_at_commit: every step answers or refuses as rc6''s does'
-  value: #('a_direct_instance_created_in_the_promoting_transaction_is_refused_at_commit').
-check value: 'rc6 test_semantic_uml.py::test_a_concurrent_direct_instance_conflicts_the_promotion: every step answers or refuses as rc6''s does'
-  value: #('a_concurrent_direct_instance_conflicts_the_promotion').
-check value: 'rc6 test_semantic_uml.py::test_a_write_that_read_the_catalog_before_the_promotion_conflicts: every step answers or refuses as rc6''s does'
-  value: #('a_write_that_read_the_catalog_before_the_promotion_conflicts').
-check value: 'rc6 test_semantic_uml.py::test_a_bound_is_tightened_only_to_a_narrower_one: every step answers or refuses as rc6''s does'
-  value: #('a_bound_is_tightened_only_to_a_narrower_one').
-check value: 'rc6 test_semantic_uml.py::test_a_bound_tighten_is_refused_while_a_stored_entity_violates_it: every step answers or refuses as rc6''s does'
-  value: #('a_bound_tighten_is_refused_while_a_stored_entity_violates_it').
-check value: 'rc6 test_semantic_uml.py::test_accepting_a_declared_bound_tighten_audits_the_bound: every step answers or refuses as rc6''s does'
-  value: #('accepting_a_declared_bound_tighten_audits_the_bound').
-check value: 'rc6 test_semantic_uml.py::test_accepting_a_declared_required_tighten_audits_the_field: every step answers or refuses as rc6''s does'
-  value: #('accepting_a_declared_required_tighten_audits_the_field').
-check value: 'rc6 test_semantic_uml.py::test_accepting_a_declared_type_tighten_audits_the_direct_instances: every step answers or refuses as rc6''s does'
-  value: #('accepting_a_declared_type_tighten_audits_the_direct_instances[abstract]' 'accepting_a_declared_type_tighten_audits_the_direct_instances[complete]').
-check value: 'rc6 test_semantic_uml.py::test_accepting_a_declared_enumeration_tighten_audits_the_values: every step answers or refuses as rc6''s does'
-  value: #('accepting_a_declared_enumeration_tighten_audits_the_values').
-check value: 'rc6 test_semantic_uml.py::test_a_described_enumeration_is_promoted_over_conforming_data: every step answers or refuses as rc6''s does'
-  value: #('a_described_enumeration_is_promoted_over_conforming_data').
-check value: 'rc6 test_semantic_uml.py::test_a_described_enumeration_is_not_promoted_over_a_violating_value: every step answers or refuses as rc6''s does'
-  value: #('a_described_enumeration_is_not_promoted_over_a_violating_value').
-check value: 'rc6 test_semantic_uml.py::test_an_enforced_enumeration_is_not_tightened_again: every step answers or refuses as rc6''s does'
-  value: #('an_enforced_enumeration_is_not_tightened_again').
-check value: 'rc6 test_semantic_uml.py::test_a_concurrent_violating_value_conflicts_the_enumeration_promotion: every step answers or refuses as rc6''s does'
-  value: #('a_concurrent_violating_value_conflicts_the_enumeration_promotion').
-check value: 'rc6 test_semantic_uml.py::test_a_violating_value_written_in_the_promoting_transaction_is_refused_at_commit: every step answers or refuses as rc6''s does'
-  value: #('a_violating_value_written_in_the_promoting_transaction_is_refused_at_commit').
-check value: 'rc6 test_semantic_uml.py::test_a_write_that_read_the_catalog_before_the_enumeration_promotion_conflicts: every step answers or refuses as rc6''s does'
-  value: #('a_write_that_read_the_catalog_before_the_enumeration_promotion_conflicts').
 
 "=== what protoBaseST checks alone ==="
 "The cases are pinned (decision P5-3): tests/fixtures/record_uml_cases.sh regenerates them from

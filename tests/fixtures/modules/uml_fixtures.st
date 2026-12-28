@@ -183,7 +183,7 @@ AcmeLcDoor class >> descriptors
         with: { 'default' -> 'open'.
                 'transitions' -> { 'open' -> #('closed'). 'closed' -> #('open' 'locked'). 'locked' -> #('closed') } }.
       PBIntent named: 'force_open' with: { 'meaning' -> 'Open the door, whatever its state' }
-        do: [:this | this record with: 'state' value: 'open'] }.
+        do: [:this | this with: { 'state' -> 'open' }] }.
 PBExtension subclass: #AcmeLcGate.
 AcmeLcGate class >> typeName ^ 'acme.lc.Gate'.
 AcmeLcGate class >> descriptors ^ { PBFieldDescriptor named: 'state' type: (PBEnum values: #('open' 'shut')) }.
