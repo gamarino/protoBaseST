@@ -1161,6 +1161,18 @@ AcmeRelLot class >> descriptors
       PBRoleDescriptor named: 'depot' target: 'acme.rel.Depot' with: { 'inverse' -> 'lots' }.
       PBFieldDescriptor named: 'qty' type: 'int' }.
 
+"acme_rel_warned (acme_rel_rules.py LotWarned; phase 5, Task 15): qty > 0 at the level warned on acme.rel.Lot."
+PBModule subclass: #AcmeRelWarnedFixture.
+AcmeRelWarnedFixture class >> moduleName ^ 'acme_rel_warned'.
+AcmeRelWarnedFixture class >> depends ^ #('acme_rel_base').
+AcmeRelWarnedFixture class >> extensions ^ { AcmeRelLotWarned }.
+
+PBExtension subclass: #AcmeRelLotWarned.
+AcmeRelLotWarned class >> extends ^ 'acme.rel.Lot'.
+AcmeRelLotWarned class >> descriptors
+  ^ { PBInvariant expression: 'qty > 0' with: { 'name' -> 'warned_lot'. 'meaning' -> 'A lot holds a positive quantity'.
+      'enforced' -> false. 'level' -> 'warned' } }.
+
 PBModule subclass: #AcmeRelPositiveFixture.
 AcmeRelPositiveFixture class >> moduleName ^ 'acme_rel_positive'.
 AcmeRelPositiveFixture class >> depends ^ #('acme_rel_base').

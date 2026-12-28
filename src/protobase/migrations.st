@@ -364,6 +364,8 @@ PBMigrations class >> applies: aMigration toRecord: aRecord reader: aReader
 
 PBMigrations class >> convert: aRecord migrations: aMigrations reader: aReader
   | current |
+  "Refused with the space root held (P-C): a conversion evaluates an expression (rc6 convert :342)."
+  PBPurity checkNotHoldingRoot: 'A migration''s conversion'.
   current := aRecord.
   aMigrations do: [:migration |
     (self applies: migration toRecord: current reader: aReader) ifTrue: [

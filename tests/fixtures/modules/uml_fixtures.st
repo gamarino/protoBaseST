@@ -11,6 +11,8 @@ files are Task 16's. A test fixture, not shipped.
   acme_uml_bound    adds to acme.uml.Vehicle the end wheels of cardinality 2..*
   acme_uml_required adds to acme.uml.Wheel the required field maker (phase 5, Task 9)
   acme_uml_positive adds to acme.uml.Wheel the structural invariant size_positive (size > 0; phase 5, Task 11)
+  acme_uml_positive_audited
+                    the same invariant at the level audited, installed over any data, then promoted (Task 15)
   acme_uml_rated    adds to acme.uml.Wheel the field rating (default 3) and the invariant rating >= 1 (Task 11)
   acme_uml_counted  adds to acme.uml.Team the maintained count roster and the structural invariant roster >= 2
   acme_lc           acme.lc.Fruit, Item (a relationship without a key), Slot (keyed by basket and position),
@@ -115,6 +117,18 @@ PBExtension subclass: #AcmeUmlWheelPositive.
 AcmeUmlWheelPositive class >> extends ^ 'acme.uml.Wheel'.
 AcmeUmlWheelPositive class >> descriptors
   ^ { PBInvariant expression: 'size > 0' with: { 'name' -> 'size_positive'. 'meaning' -> 'A wheel has a positive size' } }.
+
+"acme_uml_positive_audited (acme_uml.py WheelPositiveAudited; phase 5, Task 15): the same rule at the level audited
+ (operational: installed over any data, then promoted)."
+PBModule subclass: #AcmeUmlPositiveAuditedModule.
+AcmeUmlPositiveAuditedModule class >> moduleName ^ 'acme_uml_positive_audited'.
+AcmeUmlPositiveAuditedModule class >> depends ^ #('acme_uml').
+AcmeUmlPositiveAuditedModule class >> extensions ^ { AcmeUmlWheelPositiveAudited }.
+PBExtension subclass: #AcmeUmlWheelPositiveAudited.
+AcmeUmlWheelPositiveAudited class >> extends ^ 'acme.uml.Wheel'.
+AcmeUmlWheelPositiveAudited class >> descriptors
+  ^ { PBInvariant expression: 'size > 0' with: { 'name' -> 'size_positive'. 'meaning' -> 'A wheel has a positive size'.
+      'enforced' -> false. 'level' -> 'audited' } }.
 
 PBModule subclass: #AcmeUmlRatedModule.
 AcmeUmlRatedModule class >> moduleName ^ 'acme_uml_rated'.

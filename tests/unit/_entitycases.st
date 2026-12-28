@@ -24,6 +24,7 @@ Import from: '../fixtures/modules/entity_fixtures'.
 Import from: '../fixtures/modules/uml_fixtures'.
 Import from: '_acmefixtures'.
 Import from: 'protobase/modules/acme_sales'.
+Import from: 'protobase/modules/acme_delivery'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
 
@@ -47,6 +48,19 @@ EntityCases class >> run: aCasesPath group: aGroup in: aDirectory
     [outcomes := { case at: 'name'. (runner run: (case at: 'steps')) collect: [:outcome | self canonical: outcome] }]
       ensure: [runner close].
     outcomes]) asArray.
+
+"The runner of the case aName of aCasesPath after its steps, left open over aPath (Task 15: a schedule test starts
+ its threads over the world the case writes, and reads its labels through cellOf:, entity: and sid:)."
+EntityCases class >> prepared: aCasesPath case: aName in: aPath
+  | case runner |
+  case := ((self json parse: aCasesPath asFileReference contents) at: 'cases') detect: [:each | (each at: 'name') = aName].
+  runner := ((case includesKey: 'earlier') or: [case includesKey: 'seed_steps'])
+    ifTrue: [self new _seed: aCasesPath case: aName directory: aPath database: (case at: 'database' ifAbsent: ['ew'])]
+    ifFalse: [((self new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
+      _setDirectory: aPath
+      database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base'])].
+  runner run: (case at: 'steps').
+  ^ runner.
 
 EntityCases class >> rc6: aCasesPath group: aGroup
   | done |
@@ -74,10 +88,28 @@ EntityCases class >> differences: mine from: theirs
     (a last size = b last size) ifFalse: [
       out add: a first , ': protoBaseST answered ' , a last size printString , ' steps, rc6 ' , b last size printString].
     1 to: (a last size min: b last size) do: [:i |
-      (a last at: i) = (b last at: i) ifFalse: [
+      (self _unordered: (a last at: i)) = (self _unordered: (b last at: i)) ifFalse: [
         out add: a first , ' step ' , (i - 1) printString , ': protoBaseST ' , (a last at: i) , String lf
           , '    rc6 ' , (b last at: i)]]].
   ^ out asArray.
+
+"aText with every parenthesised list of labelled cells, '(<b>, <a>)', in label order (Task 15): a refusal names the
+ entities it found in their cell names' order, which is the order of their uuids on either side, so the comparison
+ holds the set and leaves the order out."
+EntityCases class >> _unordered: aText
+  | out i |
+  out := WriteStream on: String new.
+  i := 1.
+  [i <= aText size] whileTrue: [| close items |
+    close := ((aText at: i) = $( and: [i < aText size and: [(aText at: i + 1) = $<]])
+      ifTrue: [aText indexOf: $) startingAt: i] ifFalse: [0].
+    items := close = 0 ifTrue: [nil] ifFalse: [((aText copyFrom: i + 1 to: close - 1) substrings: ', ') asArray].
+    (items notNil and: [items allSatisfy: [:x | (x beginsWith: '<') and: [x endsWith: '>']]])
+      ifTrue: [out nextPut: $(; nextPutAll: ((items asSortedCollection: [:x :y | x <= y]) asArray
+          inject: '' into: [:acc :x | acc isEmpty ifTrue: [x] ifFalse: [acc , ', ' , x]]); nextPut: $).
+        i := close + 1]
+      ifFalse: [out nextPut: (aText at: i). i := i + 1]].
+  ^ out contents.
 
 "=== the canonical text (Python json.dumps, sort_keys=True, ensure_ascii=False) ==="
 
@@ -154,6 +186,10 @@ EntityCases >> _setSteps
 
 EntityCases >> close
   space close.
+
+"The case's database (Task 15: a schedule test runs its own threads over a space a seed wrote)."
+EntityCases >> db
+  ^ db.
 
 "=== the data-type and reclassification steps (phase 5, Task 14; tests/fixtures/data_type_cases.json) ==="
 
@@ -849,6 +885,14 @@ EntityCases >> step: aStep
     element := ((entity at: 'attributes' ifAbsent: [#()]) asArray , (entity at: 'roles' ifAbsent: [#()]) asArray)
       detect: [:e | (e at: 'name') = (aStep at: 'name')].
     ^ element at: (aStep at: 'key') ifAbsent: [nil]].
+  op = 'pick-atom' ifTrue: [| reader members found |
+    "the atom of the end whose attribute equals the value, kept as 'version' (Task 15)"
+    reader := PBEntityReader on: s.
+    members := reader attribute: (aStep at: 'end') of: (reader versionAt: (self cellOf: (aStep at: 'target'))).
+    found := (members isNil ifTrue: [#()] ifFalse: [members asArray]) select: [:atom |
+      (reader attribute: (aStep at: 'attr') of: atom) = (self value: (aStep at: 'equals'))].
+    versions at: (aStep at: 'version') put: found first.
+    ^ found size].
   (op = 'module-record' or: [op = 'field-record']) ifTrue: [| stored record marker |
     "[the marker the stored catalog record holds (nil: none), its features] (Task 15)"
     stored := tr getRootObject: PBCatalogItems catalogRoot.

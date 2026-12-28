@@ -740,6 +740,11 @@ class Case:
             entity = s.catalog()["entities"][step["type"]]
             element = next(e for e in entity.get("attributes", []) + entity.get("roles", []) if e["name"] == step["name"])
             return element.get(step["key"])
+        if op == "pick-atom":               # the atom of the end whose attribute equals the value, kept as "version"
+            found = [atom for atom in getattr(s.get(self.entity(step["target"])), step["end"]) or ()
+                     if getattr(atom, step["attr"]) == self.value(step["equals"])]
+            self.versions[step["version"]] = found[0]
+            return len(found)
         if op in ("module-record", "field-record"):
             # [the marker the stored catalog record holds (null: none), its features] (rc6
             # test_an_install_of_this_revision_marks_its_module_and_no_field; Task 15)
