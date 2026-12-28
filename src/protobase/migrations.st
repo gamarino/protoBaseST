@@ -1247,3 +1247,926 @@ PBMigrations class >> rulesReaudited: aBefore after: anAfter
                       as: (self readShape: ((aBefore at: 'entities') at: kind) tree: tree)) not]])
                 ifTrue: [out add: { typeName. constraint. false }]]]]]].
   ^ out asArray.
+
+"=== declaring a migration (phase 5, Task 15; migrations.py :538 _tree_names, :563 names_read, :587 filed_names,
+ :607 check_free_name, :1185 _element, :1202 _item, :1209 _CHANGE_KEYS, :1217 _expected_to, :1262 _on_atoms, :1268
+ _change_of, :1303 _check_conversion, :1325 _atom_conversion, :1337 declared, :1380 _check_built, :1389
+ check_declarable, :1478 _check_relax, :1498 _check_tighten, :1570 _check_attribute_to_role, :1595
+ _check_promote_note, :1608 _check_relation_to_relationship) ==="
+
+"The operations whose subject may be a constraint (_ON_CONSTRAINTS)."
+PBMigrations class >> onConstraintOps
+  ^ #('relax' 'tighten').
+
+"The levels of an operational rule a relax of an enforced constraint names (_LEVELS)."
+PBMigrations class >> relaxLevels
+  ^ #('described' 'warned' 'audited').
+
+"The cardinalities a relax may widen to, from each (_WIDER)."
+PBMigrations class >> widerOf: aCardinality
+  aCardinality = 'one' ifTrue: [^ #('0..1')].
+  aCardinality = '1..*' ifTrue: [^ #('many')].
+  ^ #().
+
+"The expression operators a conversion may not use: they read beyond the stored record (_BEYOND_THE_RECORD)."
+PBMigrations class >> beyondTheRecord
+  ^ #('via' 'root' 'cell' 'self') , PBExpressionText aggregateOperators asArray.
+
+"The pseudo-operator of a relation_to_relationship conversion (ATOM)."
+PBMigrations class >> atomOperator
+  ^ 'atom'.
+
+"The change keys each operation states, as sorted Arrays (_CHANGE_KEYS), in rc6's order."
+PBMigrations class >> changeKeysOf: anOp
+  anOp = 'rename' ifTrue: [^ #(#('name'))].
+  anOp = 'change_type' ifTrue: [^ #(#('value_type'))].
+  anOp = 'retire' ifTrue: [^ #(#())].
+  anOp = 'relax' ifTrue: [^ #(#('required') #('cardinality') #('enforced' 'level'))].
+  anOp = 'tighten' ifTrue: [
+    ^ #(#('enforced') #('required') #('abstract') #('complete') #('cardinality') #('key_enforced') #('value_type_enforced'))].
+  anOp = 'attribute_to_role' ifTrue: [^ #(#('name' 'target'))].
+  anOp = 'relation_to_relationship' ifTrue: [^ #(#('member' 'relationship' 'role'))].
+  ^ #(#()).
+
+"Whether aName is an identifier that does not start with '_' (Python str.isidentifier and not startswith('_'))."
+PBMigrations class >> _isFreeIdentifier: aName
+  ^ (PBStatements _isText: aName) and: [aName notEmpty and: [aName first ~= $_
+    and: [PBExpressionText _isIdentifier: (aName asArray collect: [:ch | ch asInteger]) from: 1 to: aName size]]].
+
+"_tree_names: add to aSet every attribute or role name the expression aTree reads, on any element."
+PBMigrations class >> _treeNames: aTree into: aSet
+  | stack |
+  stack := OrderedCollection with: aTree.
+  [stack isEmpty] whileFalse: [| node op |
+    node := stack removeLast.
+    ((PBStatements _isSequence: node) and: [node asArray notEmpty and: [PBStatements _isText: node asArray first]])
+      ifTrue: [
+        node := node asArray.
+        op := node first.
+        (#('const' 'root' 'cell' 'self') includes: op) ifFalse: [
+          op = 'attr'
+            ifTrue: [node allButFirst do: [:step | (PBStatements _isText: step) ifTrue: [aSet add: step]]]
+            ifFalse: [
+              op = 'via'
+                ifTrue: [
+                  stack addLast: (node at: 2).
+                  (node copyFrom: 3 to: node size) do: [:step | (PBStatements _isText: step) ifTrue: [aSet add: step]]]
+                ifFalse: [
+                  ((PBExpressionText aggregateOperators includes: op) and: [node size > 1])
+                    ifTrue: [
+                      (PBStatements _isText: (node at: 2)) ifTrue: [aSet add: (node at: 2)] ifFalse: [stack addLast: (node at: 2)].
+                      stack addAll: (node copyFrom: 3 to: node size)]
+                    ifFalse: [stack addAll: node allButFirst]]]]]].
+  ^ aSet.
+
+"names_read: { element names. type names } the catalog's own declarations read, on any type (an over approximation,
+ by name): every expression (computed attributes, aggregates, rules, an intent's requires), the entities' keys, the
+ ends' index_by paths and inverse names; the role targets and the supertypes."
+PBMigrations class >> namesRead: aModel
+  | names types |
+  names := Set new.
+  types := Set new.
+  (aModel at: 'entities') do: [:entity |
+    names addAll: (self _list: entity at: 'key').
+    types addAll: (self _list: entity at: 'supertypes').
+    #('attributes' 'roles' 'intents' 'constraints') do: [:field |
+      (self _list: entity at: field) do: [:element |
+        #('expression' 'requires') do: [:key |
+          (element includesKey: key) ifTrue: [self _treeNames: ((element at: key) at: 'ast') into: names]].
+        (element includesKey: 'target') ifTrue: [
+          types add: (element at: 'target').
+          (PBStatements _truthy: (element at: 'inverse' ifAbsent: [nil])) ifTrue: [names add: (element at: 'inverse')].
+          (self _list: element at: 'index_by') do: [:path | names addAll: (PBDeclarationChecks split: path on: $.)]]]]].
+  ^ { names. types }.
+
+"filed_names: the attribute names a persisted index files records by, on any type: the one-step index_by paths, and
+ with withKeys also the attribute of a two-step maintained key."
+PBMigrations class >> filedNames: aModel keys: withKeys
+  | out |
+  out := Set new.
+  (aModel at: 'entities') do: [:entity |
+    (self _list: entity at: 'roles') do: [:element |
+      (self _list: element at: 'index_by') do: [:path | | steps |
+        steps := PBDeclarationChecks split: path on: $..
+        (steps size = 1 or: [withKeys]) ifTrue: [out add: steps last]]]].
+  ^ out.
+
+"check_free_name: refuse aName as a new element name of aTypeName: a name an element of the type, of a supertype or
+ of a subtype keeps as an alias or holds retired is perennial (E3), and a name an element holds is taken. The note
+ writer (PBEntityWriter checkNoteName:type:model:) and declared:op:subject:to:conversion: use it."
+PBMigrations class >> checkFreeName: aModel type: aTypeName name: aName
+  | entities related |
+  entities := aModel at: 'entities'.
+  related := self _related: aTypeName model: aModel.
+  related do: [:owner |
+    #('attributes' 'roles' 'intents' 'constraints') do: [:field |
+      (self _list: (entities at: owner) at: field) do: [:element |
+        ((self _list: element at: 'aliases') includes: aName) ifTrue: [
+          ^ self _invalid: 'the name ' , (PBStatements repr: aName) , ' is perennial: ' , owner , '.'
+            , (element at: 'name') , ' keeps it as an alias (renamed); a name in the model is never reused'].
+        ((element at: 'name') = aName and: [self isRetired: element]) ifTrue: [
+          ^ self _invalid: 'the name ' , (PBStatements repr: aName) , ' is perennial: ' , owner , '.' , aName
+            , ' is retired; a name in the model is never reused']]]].
+  related do: [:owner |
+    (#('attributes' 'roles' 'intents' 'constraints') anySatisfy: [:field |
+        (self _list: (entities at: owner) at: field) anySatisfy: [:element | (element at: 'name') = aName]])
+      ifTrue: [^ self _invalid: 'the name ' , (PBStatements repr: aName) , ' is taken by ' , owner , '.' , aName]].
+  ^ self.
+
+"_element: { type name. collection. element } of the subject Type.name by its current name (an attribute or a role,
+ and with withConstraints a constraint); { type name. nil. entity } for a type; nil when the model has no such
+ element."
+PBMigrations class >> elementOf: aSubject in: anEntities constraints: withConstraints
+  | dot typeName name entity |
+  (PBStatements _isText: aSubject) ifFalse: [^ nil].
+  (anEntities includesKey: aSubject) ifTrue: [^ { aSubject. nil. anEntities at: aSubject }].
+  dot := self _last: $. in: aSubject.
+  dot = 0 ifTrue: [^ nil].
+  typeName := aSubject copyFrom: 1 to: dot - 1.
+  name := aSubject copyFrom: dot + 1 to: aSubject size.
+  entity := anEntities at: typeName ifAbsent: [^ nil].
+  (withConstraints ifTrue: [#('attributes' 'roles' 'constraints')] ifFalse: [#('attributes' 'roles')]) do: [:field |
+    (self _list: entity at: field) do: [:element |
+      (element at: 'name') = name ifTrue: [^ { typeName. field. element }]]].
+  ^ nil.
+
+"_item: the catalog item a migration states for the composed anElement: the element without provenance and
+ inherited_from, a copy."
+PBMigrations class >> _item: anElement
+  | out |
+  out := PBItemMap new.
+  (PBStatements _keysOf: anElement) do: [:k |
+    (#('provenance' 'inherited_from') includes: k) ifFalse: [out at: k put: (PBStatements plain: (anElement at: k))]].
+  ^ out.
+
+"A copy of anItem (a PBItemMap) with the pairs of anArrayOfAssociations put over it, in order."
+PBMigrations class >> _copy: anItem with: anArrayOfAssociations
+  | out |
+  out := PBItemMap new.
+  (PBStatements _keysOf: anItem) do: [:k | out at: k put: (anItem at: k)].
+  anArrayOfAssociations do: [:a | out at: a key put: a value].
+  ^ out.
+
+"_next_key: the fresh storage key a change_type of anElement moves it to: name~k, k one more than the k of its current
+ key when that key is name~k, else 1."
+PBMigrations class >> nextKey: anElement
+  | name current prefix suffix |
+  name := anElement at: 'name'.
+  current := anElement at: 'storage' ifAbsent: [''].
+  prefix := name , self keySeparator.
+  suffix := (current beginsWith: prefix) ifTrue: [current copyFrom: prefix size + 1 to: current size] ifFalse: [''].
+  ^ prefix , ((suffix notEmpty and: [suffix allSatisfy: [:ch | ch isDigit]])
+    ifTrue: [(suffix asNumber + 1) printString] ifFalse: ['1']).
+
+"_expected_to: the element after anOp with the change aTo over aBefore, with its storage key."
+PBMigrations class >> expectedTo: aModel op: anOp before: aBefore to: aTo onAtoms: onAtoms
+  | after |
+  (anOp = 'tighten' and: [aTo notNil and: [(PBStatements _keysOf: aTo) anySatisfy: [:k |
+      #('abstract' 'complete' 'cardinality' 'key_enforced' 'value_type_enforced') includes: k]]]) ifTrue: [
+    ^ self _copy: aBefore with: ((PBStatements _keysOf: aTo) asArray collect: [:k | k -> (aTo at: k)])].
+  (aBefore includesKey: 'name') ifFalse: [^ self _copy: aBefore with: { 'retired' -> true }].
+  anOp = 'promote_note' ifTrue: [^ self _copy: aBefore with: #()].
+  anOp = 'rename' ifTrue: [
+    after := self _copy: aBefore with: { 'name' -> (aTo at: 'name').
+      'aliases' -> ((self _list: aBefore at: 'aliases') , { aBefore at: 'name' }) }.
+    (((aBefore includesKey: 'storage') or: [aBefore includesKey: 'target']) not
+        and: [(self filedNames: aModel keys: false) includes: (aBefore at: 'name')]) ifTrue: [
+      after at: 'storage' put: (aBefore at: 'name')].
+    ^ after].
+  anOp = 'change_type' ifTrue: [
+    ^ self _copy: aBefore with: { 'value_type' -> (aTo at: 'value_type'). 'storage' -> (self nextKey: aBefore) }].
+  anOp = 'relax' ifTrue: [
+    after := self _copy: aBefore with: #().
+    (aTo includesKey: 'required')
+      ifTrue: [after removeKey: 'required' ifAbsent: [nil]]
+      ifFalse: [(PBStatements _keysOf: aTo) do: [:k | after at: k put: (aTo at: k)]].
+    ^ after].
+  anOp = 'tighten' ifTrue: [
+    (aTo includesKey: 'required') ifTrue: [^ self _copy: aBefore with: { 'required' -> true }].
+    after := PBItemMap new.
+    (PBStatements _keysOf: aBefore) do: [:k | (#('enforced' 'level') includes: k) ifFalse: [after at: k put: (aBefore at: k)]].
+    onAtoms ifTrue: [after at: 'atoms_enforced' put: true].
+    ^ after].
+  anOp = 'attribute_to_role' ifTrue: [
+    after := PBItemMap new.
+    after at: 'name' put: (aTo at: 'name'); at: 'target' put: (aTo at: 'target'); at: 'cardinality' put: '0..1';
+      at: 'inverse_cardinality' put: 'many'.
+    ^ after].
+  anOp = 'relation_to_relationship' ifTrue: [
+    ^ self _copy: aBefore with: { 'target' -> (aTo at: 'relationship'). 'inverse' -> (aTo at: 'role').
+      'inverse_cardinality' -> 'one' }].
+  ^ self _copy: aBefore with: { 'retired' -> true. 'storage' -> ((aBefore at: 'name') , self keySeparator , 'retired') }.
+
+"_on_atoms: whether aFound ({ type name. collection. element }) is a rule of a relationship."
+PBMigrations class >> _onAtoms: aModel found: aFound
+  ^ (aFound at: 2) = 'constraints' and: [((aModel at: 'entities') at: aFound first) includesKey: 'roles'].
+
+PBMigrations class >> _true: aValue
+  ^ aValue == true.
+
+"_change_of: the change (aTo as declared:... takes it) the Migration item anItem states, read back from its from, to
+ and conversion; nil when they state none of the operation's."
+PBMigrations class >> changeOf: anOp item: anItem
+  | before after out tree member |
+  before := anItem at: 'from' ifAbsent: [nil].
+  after := anItem at: 'to' ifAbsent: [nil].
+  ((PBStatements _isMap: before) and: [PBStatements _isMap: after]) ifFalse: [^ nil].
+  out := PBItemMap new.
+  anOp = 'rename' ifTrue: [^ out at: 'name' put: (after at: 'name' ifAbsent: [nil]); yourself].
+  anOp = 'change_type' ifTrue: [^ out at: 'value_type' put: (after at: 'value_type' ifAbsent: [nil]); yourself].
+  (#('retire' 'promote_note') includes: anOp) ifTrue: [^ nil].
+  anOp = 'relax' ifTrue: [
+    ((PBStatements _truthy: (before at: 'required' ifAbsent: [nil])) and: [(after includesKey: 'required') not])
+      ifTrue: [^ out at: 'required' put: false; yourself].
+    (PBStatements _pyEqual: (after at: 'cardinality' ifAbsent: [nil]) to: (before at: 'cardinality' ifAbsent: [nil]))
+      ifFalse: [^ out at: 'cardinality' put: (after at: 'cardinality' ifAbsent: [nil]); yourself].
+    ^ out at: 'enforced' put: (after at: 'enforced' ifAbsent: [nil]); at: 'level' put: (after at: 'level' ifAbsent: [nil]);
+      yourself].
+  anOp = 'tighten' ifTrue: [
+    #('abstract' 'complete' 'key_enforced' 'value_type_enforced') do: [:k |
+      ((self _true: (after at: k ifAbsent: [nil])) and: [(PBStatements _truthy: (before at: k ifAbsent: [nil])) not])
+        ifTrue: [^ out at: k put: true; yourself]].
+    ((after includesKey: 'target') and: [(PBStatements _pyEqual: (after at: 'cardinality' ifAbsent: [nil])
+        to: (before at: 'cardinality' ifAbsent: [nil])) not]) ifTrue: [
+      ^ out at: 'cardinality' put: (after at: 'cardinality' ifAbsent: [nil]); yourself].
+    ((PBStatements _truthy: (after at: 'required' ifAbsent: [nil]))
+        and: [(PBStatements _truthy: (before at: 'required' ifAbsent: [nil])) not]) ifTrue: [
+      ^ out at: 'required' put: true; yourself].
+    ^ out at: 'enforced' put: (after at: 'enforced' ifAbsent: [true]); yourself].
+  anOp = 'attribute_to_role' ifTrue: [
+    ^ out at: 'name' put: (after at: 'name' ifAbsent: [nil]); at: 'target' put: (after at: 'target' ifAbsent: [nil]); yourself].
+  tree := ((anItem at: 'conversion' ifAbsent: [nil]) ifNil: [PBItemMap new]) at: 'ast' ifAbsent: [nil].
+  member := nil.
+  tree isNil ifFalse: [
+    tree asArray allButFirst do: [:part |
+      (member isNil and: [(PBStatements _isSequence: part) and: [part asArray size = 2
+          and: [(PBStatements _isSequence: part asArray last) and: [part asArray last asArray = #('self')]]]])
+        ifTrue: [member := part asArray first]]].
+  ^ out at: 'relationship' put: (after at: 'target' ifAbsent: [nil]); at: 'role' put: (after at: 'inverse' ifAbsent: [nil]);
+    at: 'member' put: member; yourself.
+
+"_check_conversion: aConversion is an expression item {ast: tree} that reads the attribute aName it converts and
+ constants only."
+PBMigrations class >> checkConversion: aConversion name: aName
+  | tree stack |
+  ((PBStatements _isMap: aConversion) and: [(PBStatements _keysOf: aConversion) asArray = #('ast')]) ifFalse: [
+    ^ self _invalid: 'a conversion is an expression, not ' , (PBStatements repr: aConversion)].
+  tree := aConversion at: 'ast'.
+  [PBExpressionText check: tree]
+    on: PBValidationError, PBNotSupportedError do: [:e |
+      ^ self _invalid: 'the conversion is not an expression of the model''s language: ' , e messageText].
+  stack := OrderedCollection with: tree.
+  [stack isEmpty] whileFalse: [| node |
+    node := stack removeLast.
+    ((PBStatements _isSequence: node) and: [node asArray notEmpty and: [(PBStatements _isText: node asArray first)
+        and: [node asArray first ~= 'const']]]) ifTrue: [
+      node := node asArray.
+      ((self beyondTheRecord includes: node first) or: [node first = 'attr' and: [(PBStatements _pyEqual: node to: { 'attr'. aName }) not]])
+        ifTrue: [
+          ^ self _invalid: 'a conversion reads the attribute it converts (' , (PBStatements repr: aName)
+            , ') and constants only, not ' , (PBStatements repr: node first) , ' '
+            , (PBStatements repr: (node copyFrom: 2 to: (2 min: node size)))
+            , ': its result depends on the stored value alone'].
+      stack addAll: node allButFirst]].
+  ^ self.
+
+"_atom_conversion: the conversion item of a relation_to_relationship stating aFields (field name -> expression tree)
+ and the member role aMember: {ast: ['atom', [member, ['self']], [field, tree], ...]}, fields in name order."
+PBMigrations class >> atomConversion: aFields member: aMember
+  | parts |
+  ((PBStatements _isMap: aFields) and: [(PBStatements _keysOf: aFields) allSatisfy: [:k | PBStatements _isText: k]])
+    ifFalse: [
+      ^ self _invalid: 'the conversion of a relation_to_relationship is a map from a field of the relationship to an '
+        , 'expression, not ' , (PBStatements repr: aFields)].
+  parts := OrderedCollection with: { aMember. #('self') }.
+  (_PBNames sorted: (PBStatements _keysOf: aFields) asArray) do: [:name |
+    parts add: { name. PBStatements plain: (aFields at: name) }].
+  ^ PBItemMap new at: 'ast' put: { self atomOperator } , parts asArray; yourself.
+
+"_check_built."
+PBMigrations class >> _checkBuilt: anOp
+  anOp = 'reclassify' ifTrue: [
+    ^ PBNotSupportedError signal: 'A reclassification changes the type of one entity, a data write: '
+      , 'SemanticSession.reclassify(handle, type_name)'].
+  (self builtOps includes: anOp) ifFalse: [
+    ^ PBNotSupportedError signal: 'A ' , (PBStatements repr: anOp) , ' migration is designed and built by a later phase; '
+      , 'this revision declares ' , (PBStatements repr: self builtOps)].
+  ^ self.
+
+"The text rc6 gives for the change keys of anOp: ' or '.join(str(sorted(k)) for k in _CHANGE_KEYS[op])."
+PBMigrations class >> _changeKeysText: anOp
+  ^ ' or ' join: ((self changeKeysOf: anOp) collect: [:keys | PBStatements repr: keys]).
+
+"declared: the value of a migration statement that declares anOp on aSubject in the composed catalog aModel: the item
+ of a Migration record {op, from, to, conversion?, state: declared}. aTo states the change (nil: none), aConversion
+ an expression tree or its text (for a relation_to_relationship a map from each field of the relationship to a
+ constant expression). Checked (checkDeclarable:subject:item:)."
+PBMigrations class >> declared: aModel op: anOp subject: aSubject to: aTo conversion: aConversion
+  | found typeName collection element before item keys conversion |
+  (PBCatalogModel migrationOps includes: anOp) ifFalse: [
+    ^ self _invalid: 'op is ' , (PBStatements repr: anOp) , ', not one of ' , (PBStatements repr: PBCatalogModel migrationOps)].
+  self _checkBuilt: anOp.
+  found := self elementOf: aSubject in: (aModel at: 'entities') constraints: (self onConstraintOps includes: anOp).
+  found isNil ifTrue: [
+    ^ self _invalid: 'the subject ' , (PBStatements repr: aSubject) , ' is not a type or an attribute or a role of the '
+      , 'model, by its current name'].
+  typeName := found first. collection := found at: 2. element := found last.
+  before := collection isNil
+    ifTrue: [PBItemMap new at: 'type_name' put: typeName; yourself]
+    ifFalse: [self _item: element].
+  keys := self changeKeysOf: anOp.
+  ((aTo isNil and: [keys ~= #(#())]) or: [aTo notNil and: [(PBStatements _isMap: aTo) not
+      or: [(keys includes: (_PBNames sorted: (PBStatements _keysOf: aTo) asArray)) not]]]) ifTrue: [
+    ^ self _invalid: 'a ' , (PBStatements repr: anOp) , ' migration states ' , (self _changeKeysText: anOp)
+      , ' in ''to'', not ' , (PBStatements repr: aTo)].
+  (anOp = 'tighten' and: [(PBStatements _keysOf: aTo) anySatisfy: [:k | k ~= 'cardinality' and: [(aTo at: k) ~~ true]]])
+    ifTrue: [
+      ^ self _invalid: 'a tighten states a tighter element: ''enforced'', ''required'', ''abstract'', ''complete'', '
+        , '''key_enforced'' or ''value_type_enforced'' true, or a narrower ''cardinality'', not ' , (PBStatements repr: aTo)].
+  (anOp = 'tighten' and: [(PBStatements _keysOf: aTo) asArray = #('value_type_enforced')
+      and: [PBComposition valueTypeEnforced: aModel element: element]]) ifTrue: [
+    ^ self _invalid: 'a tighten states a tighter element: ' , (PBStatements repr: aSubject)
+      , ' has its value type enforced already'].
+  item := PBItemMap new.
+  item at: 'op' put: anOp; at: 'from' put: before;
+    at: 'to' put: (self expectedTo: aModel op: anOp before: before to: aTo onAtoms: (self _onAtoms: aModel found: found));
+    at: 'state' put: 'declared'.
+  anOp = 'relation_to_relationship'
+    ifTrue: [item at: 'conversion' put: (self atomConversion: (aConversion ifNil: [PBItemMap new]) member: (aTo at: 'member'))]
+    ifFalse: [aConversion isNil ifFalse: [
+      conversion := (PBStatements _isText: aConversion) ifTrue: [PBExpressionText parse: aConversion] ifFalse: [aConversion].
+      item at: 'conversion' put: (PBItemMap new at: 'ast' put: (PBStatements plain: conversion); yourself)]].
+  self checkDeclarable: aModel subject: aSubject item: item.
+  ^ item.
+
+"check_declarable: check the migration anItem (a Migration item in state declared) about aSubject against the
+ composed catalog aModel: what a migration may change, and that from is the element as the model holds it now and to
+ the change op makes. PBValidationError names the first problem; an operation a later phase builds is
+ PBNotSupportedError."
+PBMigrations class >> checkDeclarable: aModel subject: aSubject item: anItem
+  | op entities found typeName collection element before name change read stored new valueType expected |
+  op := anItem at: 'op'.
+  self _checkBuilt: op.
+  entities := aModel at: 'entities'.
+  found := self elementOf: aSubject in: entities constraints: (self onConstraintOps includes: op).
+  found isNil ifTrue: [
+    ^ self _invalid: 'the subject ' , (PBStatements repr: aSubject) , ' is not a type or an attribute or a role of the '
+      , 'model, by its current name (an alias or a retired name names no element a migration can change)'].
+  typeName := found first. collection := found at: 2. element := found last.
+  ((self isRetired: element) or: [self isRetired: (entities at: typeName)]) ifTrue: [
+    ^ self _invalid: (PBStatements repr: aSubject) , ' is retired'].
+  (collection notNil and: [element includesKey: 'inherited_from']) ifTrue: [
+    ^ self _invalid: (PBStatements repr: aSubject) , ' is inherited from ' , (PBStatements repr: (element at: 'inherited_from'))
+      , '; a migration names the element where it is declared'].
+  before := collection isNil
+    ifTrue: [PBItemMap new at: 'type_name' put: typeName; yourself]
+    ifFalse: [self _item: element].
+  (PBStatements _pyEqual: (anItem at: 'from' ifAbsent: [nil]) to: before) ifFalse: [
+    ^ self _invalid: 'its ''from'' is not ' , (PBStatements repr: aSubject) , ' as the model holds it now; the element '
+      , 'changed since the migration was declared, so it is declared again'].
+  name := collection isNil ifTrue: [typeName] ifFalse: [element at: 'name'].
+  (collection isNil and: [(#('retire' 'tighten') includes: op) not]) ifTrue: [
+    ^ self _invalid: 'a ' , (PBStatements repr: op) , ' migration changes an attribute, a role or a constraint, not the '
+      , 'type ' , (PBStatements repr: aSubject)].
+  change := self changeOf: op item: anItem.
+  (#('retire' 'attribute_to_role' 'relation_to_relationship') includes: op) ifTrue: [
+    read := self namesRead: aModel.
+    ((collection isNil and: [read last includes: name]) or: [collection notNil and: [read first includes: name]]) ifTrue: [
+      ^ self _invalid: (PBStatements repr: aSubject) , ' is read by the catalog''s own declarations (an expression, a key, '
+        , 'an index path, an inverse, a role target or a supertype names ' , (PBStatements repr: name) , '): after the '
+        , (PBStatements repr: op) , ' the name holds no value of its kind, so they would read nothing']].
+  (op = 'change_type' and: [collection = 'attributes' and: [((self _list: (entities at: typeName) at: 'key') includes: name)
+      and: [(entities at: typeName) includesKey: 'roles']]]) ifTrue: [
+    ^ self _invalid: (PBStatements repr: aSubject) , ' is a part of the key of the relationship ' , (PBStatements repr: typeName)
+      , ': a conversion may give two atoms of one owner one value, and the key would no longer be unique'].
+  (op = 'change_type' and: [(self filedNames: aModel keys: true) includes: name]) ifTrue: [
+    ^ self _invalid: (PBStatements repr: aSubject) , ' files records in a persisted index (an index path or a maintained '
+      , 'key reads it): its stored entries hold values of the old kind, and re-filing them is not built by this revision'].
+  (#('rename' 'change_type') includes: op) ifTrue: [
+    stored := collection = 'attributes'
+      ifTrue: [(element at: 'kind' ifAbsent: ['field']) = 'field']
+      ifFalse: [(element includesKey: 'target') and: [(PBStatements _truthy: (element at: 'participant' ifAbsent: [nil])) not]].
+    (op = 'change_type' and: [element includesKey: 'target']) ifTrue: [stored := false].
+    (collection = 'constraints' or: [stored not]) ifTrue: [
+      ^ self _invalid: 'a ' , (PBStatements repr: op) , ' migration changes '
+        , (op = 'change_type' ifTrue: ['a stored field'] ifFalse: ['a stored field or a role that is not a participant'])
+        , '; ' , (PBStatements repr: aSubject) , ' is not one']].
+  op = 'rename' ifTrue: [
+    new := change at: 'name'.
+    (self _isFreeIdentifier: new) ifFalse: [
+      ^ self _invalid: 'a rename names the new name, an identifier, not ' , (PBStatements repr: new)].
+    self checkFreeName: aModel type: typeName name: new].
+  op = 'change_type' ifTrue: [
+    valueType := change at: 'value_type'.
+    ((PBCatalogModel valueKinds includes: valueType) not
+        or: [PBStatements _pyEqual: valueType to: (element at: 'value_type' ifAbsent: [nil])]) ifTrue: [
+      ^ self _invalid: 'a change of type names another value kind, one of ' , (PBStatements repr: PBCatalogModel valueKinds)
+        , ', not ' , (PBStatements repr: valueType)].
+    ((element includesKey: 'default') or: [PBStatements _truthy: (element at: 'values' ifAbsent: [nil])]) ifTrue: [
+      ^ self _invalid: (PBStatements repr: aSubject) , ' declares a default or an enumeration of the old kind; a change of '
+        , 'type takes a field without them'].
+    (anItem includesKey: 'conversion') ifFalse: [
+      ^ self _invalid: 'a change of type states its conversion: how an old value becomes a new one']].
+  op = 'retire' ifTrue: [
+    collection = 'constraints' ifTrue: [
+      ^ self _invalid: 'a retirement takes an attribute, a role or a type, not the constraint ' , (PBStatements repr: aSubject)].
+    (anItem includesKey: 'conversion') ifTrue: [^ self _invalid: 'a retirement converts nothing; it states no conversion']].
+  (#('relax' 'tighten') includes: op) ifTrue: [
+    op = 'relax'
+      ifTrue: [self _checkRelax: aSubject collection: collection element: element change: change]
+      ifFalse: [self _checkTighten: aSubject collection: collection element: element change: change
+        entity: (entities at: typeName) model: aModel].
+    (anItem includesKey: 'conversion') ifTrue: [
+      ^ self _invalid: 'a ' , op , ' converts nothing; it states no conversion']].
+  op = 'attribute_to_role' ifTrue: [
+    self _checkAttributeToRole: aModel subject: aSubject type: typeName collection: collection element: element
+      change: change item: anItem].
+  op = 'promote_note' ifTrue: [self _checkPromoteNote: aModel subject: aSubject collection: collection element: element].
+  op = 'relation_to_relationship' ifTrue: [
+    self _checkRelationToRelationship: aModel subject: aSubject type: typeName collection: collection element: element
+      change: change item: anItem].
+  expected := self expectedTo: aModel op: op before: before to: change onAtoms: (self _onAtoms: aModel found: found).
+  (PBStatements _pyEqual: (anItem at: 'to' ifAbsent: [nil]) to: expected) ifFalse: [
+    ^ self _invalid: 'its ''to'' is not ' , (PBStatements repr: aSubject) , ' after the ' , (PBStatements repr: op)].
+  ((anItem includesKey: 'conversion') and: [#('change_type' 'attribute_to_role' 'promote_note') includes: op]) ifTrue: [
+    self checkConversion: (anItem at: 'conversion') name: (element at: 'name')].
+  (anItem at: 'state' ifAbsent: [nil]) = 'declared' ifFalse: [
+    ^ self _invalid: 'a migration is declared in the state ''declared'', not ' , (PBStatements repr: (anItem at: 'state' ifAbsent: [nil]))].
+  ^ self.
+
+"_check_relax: a relax only loosens."
+PBMigrations class >> _checkRelax: aSubject collection: aCollection element: anElement change: aChange
+  | looser |
+  looser := 'a relax states a looser element'.
+  (aChange includesKey: 'required') ifTrue: [
+    ((aChange at: 'required') ~~ false or: [(PBStatements _truthy: (anElement at: 'required' ifAbsent: [nil])) not
+        or: [aCollection = 'constraints']]) ifTrue: [
+      ^ self _invalid: looser , ': ''required'' false of a required attribute or role; ' , (PBStatements repr: aSubject)
+        , ' is not required, or ' , (PBStatements repr: (aChange at: 'required')) , ' is not false'].
+    ^ self].
+  (aChange includesKey: 'cardinality') ifTrue: [
+    (((anElement includesKey: 'target') not) or: [((self widerOf: (anElement at: 'cardinality' ifAbsent: [nil]))
+        includes: (aChange at: 'cardinality')) not]) ifTrue: [
+      ^ self _invalid: looser , ': a wider cardinality of an end with the same storage (one -> 0..1, 1..* -> many), not '
+        , (PBStatements repr: (anElement at: 'cardinality' ifAbsent: [nil])) , ' -> ' , (PBStatements repr: (aChange at: 'cardinality'))].
+    ^ self].
+  (aCollection ~= 'constraints' or: [(anElement at: 'enforced' ifAbsent: [true]) == false]) ifTrue: [
+    ^ self _invalid: looser , ': ''enforced'' false of an enforced constraint; ' , (PBStatements repr: aSubject) , ' is not one'].
+  ((aChange at: 'enforced' ifAbsent: [nil]) ~~ false or: [(self relaxLevels includes: (aChange at: 'level' ifAbsent: [nil])) not])
+    ifTrue: [
+      ^ self _invalid: looser , ': ''enforced'' false with a level, one of ' , (PBStatements repr: self relaxLevels)
+        , ', not ' , (PBStatements repr: aChange)].
+  ^ self.
+
+"enumeration_fields: { type name. field } of every current field that declares (not inherits) the enumeration aName,
+ in code-point order of the type name."
+PBMigrations class >> enumerationFields: aModel name: aName
+  | out |
+  out := OrderedCollection new.
+  (_PBNames sorted: (aModel at: 'entities') keys asArray) do: [:typeName | | entity |
+    entity := (aModel at: 'entities') at: typeName.
+    (self isRetired: entity) ifFalse: [
+      (self _list: entity at: 'attributes') do: [:element |
+        ((element at: 'enumeration' ifAbsent: [nil]) = aName and: [(element includesKey: 'inherited_from') not
+            and: [(self isRetired: element) not]]) ifTrue: [out add: { typeName. element }]]]].
+  ^ out asArray.
+
+"_check_tighten: a tighten only tightens, and only what the engine can then enforce."
+PBMigrations class >> _checkTighten: aSubject collection: aCollection element: anElement change: aChange entity: anEntity model: aModel
+  | tighter key keys before after narrower name found reason marked |
+  tighter := 'a tighten states a tighter element'.
+  keys := (PBStatements _keysOf: aChange) asArray.
+  aCollection isNil ifTrue: [
+    key := keys size = 1 ifTrue: [keys first] ifFalse: [nil].
+    key = 'key_enforced' ifTrue: [
+      ((aChange at: key) ~~ true or: [(anElement includesKey: 'roles') not
+          or: [(PBStatements _truthy: (anElement at: 'key' ifAbsent: [nil])) not
+          or: [PBStatements _truthy: (anElement at: key ifAbsent: [nil])]]]) ifTrue: [
+        ^ self _invalid: tighter , ': ''key_enforced'' true of a relationship whose key is not enforced; '
+          , (PBStatements repr: aSubject) , ' has no key, or its key is enforced already'].
+      ^ self checkKeyStorage: aModel relationship: aSubject key: (anElement at: 'key') asArray what: 'A promotion enforces on'].
+    (((#('abstract' 'complete') includes: key) not) or: [(aChange at: key) ~~ true
+        or: [PBStatements _truthy: (anElement at: key ifAbsent: [nil])]]) ifTrue: [
+      ^ self _invalid: tighter , ': ''abstract'' or ''complete'' true of a type that is not; ' , (PBStatements repr: aSubject)
+        , ' is, or ' , (PBStatements repr: aChange) , ' is not that'].
+    ^ self].
+  (aChange includesKey: 'value_type_enforced') ifTrue: [
+    ((keys = #('value_type_enforced') and: [(aChange at: 'value_type_enforced') == true]) not
+        or: [aCollection ~= 'attributes' or: [(PBComposition _isTypedField: anElement) not]]) ifTrue: [
+      ^ self _invalid: tighter , ': ''value_type_enforced'' true of a stored field with a value type; '
+        , (PBStatements repr: aSubject) , ' is not one, or ' , (PBStatements repr: aChange) , ' is not that'].
+    (PBComposition valueTypeEnforced: aModel element: anElement) ifTrue: [
+      ^ self _invalid: tighter , ': ' , (PBStatements repr: aSubject) , ' has its value type enforced already'].
+    ^ self].
+  (aChange includesKey: 'cardinality') ifTrue: [
+    before := (anElement includesKey: 'target')
+      ifTrue: [PBDeclarationChecks boundsOf: (anElement at: 'cardinality' ifAbsent: [nil])] ifFalse: [nil].
+    after := PBDeclarationChecks boundsOf: (aChange at: 'cardinality').
+    narrower := before notNil and: [after notNil and: [(before at: 2) ~= 1 and: [(after at: 2) ~= 1
+      and: [(PBStatements _pyEqual: after to: before) not and: [after first >= before first
+      and: [(before at: 2) isNil or: [(after at: 2) notNil and: [(after at: 2) <= (before at: 2)]]]]]]]].
+    (narrower not or: [PBStatements _truthy: (anElement at: 'participant' ifAbsent: [nil])]) ifTrue: [
+      ^ self _invalid: tighter , ': a narrower bound of an end that holds a collection (its lower bound no lower, its upper '
+        , 'bound no higher); ' , (PBStatements repr: aSubject) , ' is ' , (PBStatements repr: (anElement at: 'cardinality' ifAbsent: [nil]))
+        , ', not wider than ' , (PBStatements repr: (aChange at: 'cardinality'))].
+    ^ self].
+  ((aChange includesKey: 'enforced') and: [aCollection = 'attributes' and: [anElement includesKey: 'enumeration']]) ifTrue: [
+    name := anElement at: 'enumeration'.
+    found := (aModel at: 'enumerations' ifAbsent: [PBItemMap new]) at: name ifAbsent: [nil].
+    ((keys = #('enforced') and: [(aChange at: 'enforced') == true]) not
+        or: [found isNil or: [PBStatements _truthy: (found at: 'enforced' ifAbsent: [nil])]]) ifTrue: [
+      ^ self _invalid: tighter , ': ''enforced'' true of a field that names a described enumeration; '
+        , (PBStatements repr: aSubject) , ' names ' , (PBStatements repr: name) , ', which is enforced already, or '
+        , (PBStatements repr: aChange) , ' is not that'].
+    (self enumerationFields: aModel name: name) do: [:pair | | default |
+      default := pair last at: 'default' ifAbsent: [nil].
+      ((pair last includesKey: 'default') and: [((found at: 'values') asArray anySatisfy: [:v |
+          PBStatements _pyEqual: v to: default]) not]) ifTrue: [
+        ^ self _invalid: pair first , '.' , (pair last at: 'name') , ' names ' , (PBStatements repr: name)
+          , ' with the default ' , (PBStatements repr: default) , ', which is not one of its values '
+          , (PBStatements repr: (found at: 'values') asArray) , ': the enumeration cannot become structural']].
+    ^ self].
+  (aChange includesKey: 'required') ifTrue: [
+    ((aChange at: 'required') ~~ true or: [aCollection ~= 'attributes' or: [(anElement includesKey: 'target')
+        or: [(anElement at: 'kind' ifAbsent: ['field']) ~= 'field'
+        or: [PBStatements _truthy: (anElement at: 'required' ifAbsent: [nil])]]]]) ifTrue: [
+      ^ self _invalid: tighter , ': ''required'' true of a stored field that is not required; ' , (PBStatements repr: aSubject)
+        , ' is not one, or ' , (PBStatements repr: (aChange at: 'required')) , ' is not true'].
+    ^ self].
+  ((aCollection ~= 'constraints') or: [(((anElement at: 'enforced' ifAbsent: [true]) == false)
+      or: [PBComposition awaitingAudit: anEntity of: anElement]) not
+      or: [(aChange at: 'enforced' ifAbsent: [nil]) ~~ true]]) ifTrue: [
+    ^ self _invalid: tighter , ': ''enforced'' true of an operational rule (or of a relationship invariant a catalog stored '
+      , 'before relationship invariants were enforced); ' , (PBStatements repr: aSubject) , ' is not one, or '
+      , (PBStatements repr: (aChange at: 'enforced' ifAbsent: [nil])) , ' is not true'].
+  marked := self _copy: anElement with: { 'enforced' -> true. 'atoms_enforced' -> true }.
+  reason := PBComposition unenforcedReason: anEntity of: marked.
+  reason isNil ifFalse: [^ self _invalid: (PBStatements repr: aSubject) , ' cannot become structural: ' , reason].
+  ^ self.
+
+"_check_attribute_to_role."
+PBMigrations class >> _checkAttributeToRole: aModel subject: aSubject type: aTypeName collection: aCollection element: anElement change: aChange item: anItem
+  | new target found |
+  (aCollection ~= 'attributes' or: [(anElement at: 'kind' ifAbsent: ['field']) ~= 'field' or: [(anElement includesKey: 'target')
+      or: [(anElement at: 'value_type' ifAbsent: [nil]) ~= 'str' or: [(anElement includesKey: 'default')
+      or: [PBStatements _truthy: (anElement at: 'values' ifAbsent: [nil])]]]]]) ifTrue: [
+    ^ self _invalid: 'an ''attribute_to_role'' migration takes a stored text field (holding cell names) without a default '
+      , 'or an enumeration; ' , (PBStatements repr: aSubject) , ' is not one'].
+  ((self filedNames: aModel keys: true) includes: (anElement at: 'name')) ifTrue: [
+    ^ self _invalid: (PBStatements repr: aSubject) , ' files records in a persisted index; re-filing them is not built'].
+  new := aChange at: 'name'.
+  target := aChange at: 'target'.
+  (self _isFreeIdentifier: new) ifFalse: [
+    ^ self _invalid: 'an ''attribute_to_role'' names the role, an identifier, not ' , (PBStatements repr: new)].
+  self checkFreeName: aModel type: aTypeName name: new.
+  found := (PBStatements _isText: target) ifTrue: [(aModel at: 'entities') at: target ifAbsent: [nil]] ifFalse: [nil].
+  (found isNil or: [(found includesKey: 'roles') or: [self isRetired: found]]) ifTrue: [
+    ^ self _invalid: 'the target of the role is a current entity type of the model (not a relationship), not '
+      , (PBStatements repr: target)].
+  (anItem includesKey: 'conversion') ifFalse: [
+    ^ self _invalid: 'an ''attribute_to_role'' states its conversion: how the stored text becomes a cell name of the target'].
+  ^ self.
+
+"_check_promote_note."
+PBMigrations class >> _checkPromoteNote: aModel subject: aSubject collection: aCollection element: anElement
+  (aCollection ~= 'attributes' or: [(anElement at: 'kind' ifAbsent: ['field']) ~= 'field' or: [(anElement includesKey: 'target')
+      or: [(anElement includesKey: 'default') or: [PBStatements _truthy: (anElement at: 'values' ifAbsent: [nil])]]]]) ifTrue: [
+    ^ self _invalid: 'a ''promote_note'' migration promotes a note to a stored field without a default or an enumeration; '
+      , (PBStatements repr: aSubject) , ' is not one'].
+  ((self filedNames: aModel keys: true) includes: (anElement at: 'name')) ifTrue: [
+    ^ self _invalid: (PBStatements repr: aSubject) , ' files records in a persisted index; a value converted on read is '
+      , 'filed under no key'].
+  ^ self.
+
+"_check_relation_to_relationship."
+PBMigrations class >> _checkRelationToRelationship: aModel subject: aSubject type: aTypeName collection: aCollection element: anElement change: aChange item: anItem
+  | entities relationship relName roles holder member fields tree stated missing |
+  entities := aModel at: 'entities'.
+  (aCollection ~= 'attributes' or: [(anElement includesKey: 'target') not
+      or: [(#('many' '1..*') includes: (anElement at: 'cardinality' ifAbsent: [nil])) not
+      or: [(PBStatements _truthy: (anElement at: 'inverse' ifAbsent: [nil]))
+      or: [(PBStatements _truthy: (anElement at: 'index_by' ifAbsent: [nil]))
+      or: [(anElement at: 'binding' ifAbsent: ['identity']) ~= 'identity']]]]]) ifTrue: [
+    ^ self _invalid: 'a ''relation_to_relationship'' migration takes a many end of entities without an inverse or an index; '
+      , (PBStatements repr: aSubject) , ' is not one'].
+  relName := aChange at: 'relationship'.
+  relationship := (PBStatements _isText: relName) ifTrue: [entities at: relName ifAbsent: [nil]] ifFalse: [nil].
+  (relationship isNil or: [(relationship includesKey: 'roles') not or: [self isRetired: relationship]]) ifTrue: [
+    ^ self _invalid: 'the relationship is a current relationship type of the model, not ' , (PBStatements repr: relName)].
+  (PBStatements _truthy: (relationship at: 'identified' ifAbsent: [nil])) ifTrue: [
+    ^ self _invalid: 'the relationship ' , (PBStatements repr: relName) , ' is identified: its atoms live in cells of their '
+      , 'own and the ends hold their handles, and this conversion builds atoms inside the ends of the stored records; '
+      , 'migrate to a relationship that is not identified'].
+  roles := Dictionary new.
+  (self _list: relationship at: 'roles') do: [:role | roles at: (role at: 'name') put: role].
+  holder := roles at: (aChange at: 'role') ifAbsent: [nil].
+  member := roles at: (aChange at: 'member') ifAbsent: [nil].
+  (roles size ~= 2 or: [holder isNil or: [member isNil or: [holder == member]]]) ifTrue: [
+    ^ self _invalid: 'the relationship ' , (PBStatements repr: relName) , ' has two roles, and ''role'' and ''member'' name '
+      , 'them (' , (PBStatements repr: (_PBNames sorted: roles keys asArray)) , '), not ' , (PBStatements repr: (aChange at: 'role'))
+      , ' and ' , (PBStatements repr: (aChange at: 'member'))].
+  ((PBStatements _truthy: (holder at: 'inverse' ifAbsent: [nil]))
+      or: [((PBComposition subtypesOf: (holder at: 'target') in: aModel) includes: aTypeName) not]) ifTrue: [
+    ^ self _invalid: 'the holder role ' , (PBStatements repr: (holder at: 'name')) , ' has no inverse yet and its target is '
+      , (PBStatements repr: aTypeName) , ' or a supertype of it'].
+  ((PBComposition subtypesOf: (member at: 'target') in: aModel) includes: (anElement at: 'target')) ifFalse: [
+    ^ self _invalid: 'the member role ' , (PBStatements repr: (member at: 'name')) , ' targets '
+      , (PBStatements repr: (anElement at: 'target')) , ' or a supertype of it'].
+  { holder. member } do: [:role |
+    ((PBStatements _truthy: (role at: 'index_by' ifAbsent: [nil])) or: [(role at: 'binding' ifAbsent: ['identity']) ~= 'identity'])
+      ifTrue: [
+        ^ self _invalid: 'the role ' , (PBStatements repr: (role at: 'name')) , ' is indexed or bound by version; the atoms a '
+          , 'migration reads are bound by identity and filed by no index']].
+  fields := PBItemMap new.
+  (self _list: relationship at: 'attributes') do: [:a | fields at: (a at: 'name') put: a].
+  (fields values anySatisfy: [:a | (a at: 'kind' ifAbsent: [nil]) = 'computed_stored']) ifTrue: [
+    ^ self _invalid: 'the relationship ' , (PBStatements repr: relName) , ' maintains an aggregate; its atoms never change'].
+  tree := ((anItem at: 'conversion' ifAbsent: [nil]) ifNil: [PBItemMap new]) at: 'ast' ifAbsent: [nil].
+  ((PBStatements _isSequence: tree) and: [tree asArray notEmpty and: [tree asArray first = self atomOperator]]) ifFalse: [
+    ^ self _invalid: 'the conversion of a relation_to_relationship is a map from field to expression'].
+  stated := Set new.
+  tree asArray allButFirst do: [:part | | partName expression elementOf value kind |
+    partName := part asArray first.
+    expression := part asArray last.
+    partName = (member at: 'name') ifFalse: [
+      elementOf := fields at: partName ifAbsent: [nil].
+      (elementOf isNil or: [(elementOf at: 'kind' ifAbsent: ['field']) ~= 'field']) ifTrue: [
+        ^ self _invalid: 'the conversion states ' , (PBStatements repr: partName) , ', which is not a stored field of '
+          , (PBStatements repr: relName)].
+      ((PBStatements _isSequence: expression) and: [expression asArray size = 2 and: [expression asArray first = 'const']])
+        ifFalse: [
+          ^ self _invalid: 'the conversion of ' , (PBStatements repr: partName) , ' reads constants only, not '
+            , (PBStatements repr: expression asArray) , ': an atom read on a stored record depends on that record alone'].
+      value := expression asArray last.
+      kind := value isNil ifTrue: [nil] ifFalse: [self valueKindOf: value].
+      (value notNil and: [kind ~= (elementOf at: 'value_type' ifAbsent: [nil])]) ifTrue: [
+        ^ self _invalid: 'the conversion of ' , (PBStatements repr: partName) , ' gives a value of the kind '
+          , (PBStatements repr: kind) , ', not a ' , (PBStatements repr: (elementOf at: 'value_type' ifAbsent: [nil]))].
+      stated add: partName]].
+  missing := (PBStatements _keysOf: fields) asArray select: [:n | | a |
+    a := fields at: n.
+    (PBStatements _truthy: (a at: 'required' ifAbsent: [nil])) and: [(a at: 'kind' ifAbsent: ['field']) = 'field'
+      and: [(stated includes: n) not]]].
+  missing isEmpty ifFalse: [
+    ^ self _invalid: 'the conversion states every required field of ' , (PBStatements repr: relName) , '; '
+      , (PBStatements repr: missing) , ' are missing'].
+  ^ self.
+
+"=== promotion, backfill, completion and dry run (phase 5, Task 15; migrations.py :1676 _same_migration, :1681
+ pending, :1694 in_force_migration, :1724 family_cells, :1732 _snapshot_names, :1762 left_to_convert, :1787
+ check_nothing_left, :1812 backfill_batch, :1848 backfill, :1886 _shown, :1900 _difference, :1916 dry_run, :2072
+ promote) ==="
+
+"promote: promote aSubject to structural in the transaction of aSession: a tighten migration checked as a declaration,
+ proposed, then accepted (the acceptance policy evaluates it); nothing is audited here: the commit audits it
+ (auditTransaction:). Answers the id of the accepting statement."
+PBMigrations class >> promote: aSession subject: aSubject reason: aReason to: aToOrNil
+  | reason model found to value proposal |
+  reason := aSession _reason: aReason what: 'A promotion'.
+  aSession _writingTransaction.
+  model := aSession _verified.
+  found := (PBStatements _isText: aSubject)
+    ifTrue: [self elementOf: aSubject in: (model at: 'entities') constraints: true] ifFalse: [nil].
+  aToOrNil isNil
+    ifTrue: [
+      to := PBItemMap new.
+      (found notNil and: [(found at: 2) = 'constraints'])
+        ifTrue: [to at: 'enforced' put: true]
+        ifFalse: [to at: 'required' put: true]]
+    ifFalse: [
+      (PBStatements _isMap: aToOrNil) ifFalse: [
+        ^ self _invalid: 'to is the tighter element, a map, not ' , (PBStatements repr: aToOrNil)].
+      to := PBStatements plainItem: aToOrNil].
+  value := self declared: model op: 'tighten' subject: aSubject to: to conversion: nil.
+  proposal := aSession _proposeMigration: aSubject value: value reason: reason.
+  ^ aSession accept: proposal reason: reason.
+
+"_same_migration: whether the Migration items aOne and anOther are one migration in two states."
+PBMigrations class >> sameMigration: aOne as: anOther
+  | strip |
+  strip := [:map | | out |
+    out := PBItemMap new.
+    (PBStatements _keysOf: map) do: [:k | k = 'state' ifFalse: [out at: k put: (map at: k)]].
+    out].
+  ^ PBStatements _pyEqual: (strip value: aOne) to: (strip value: anOther).
+
+"pending: whether the migration aTarget still converts aRecord: whether it applies at its turn when aMigrations (the
+ migrations of the record's type in composition order, aTarget among them) convert the record."
+PBMigrations class >> pending: aRecord migrations: aMigrations target: aTarget reader: aReader
+  | current |
+  current := aRecord.
+  aMigrations do: [:migration |
+    (self sameMigration: migration as: aTarget) ifTrue: [^ self applies: migration toRecord: current reader: aReader].
+    (self applies: migration toRecord: current reader: aReader) ifTrue: [
+      current := self _converted: migration record: current reader: aReader]].
+  ^ false.
+
+"in_force_migration: the migration statement item at the end of the chain that starts at aStatementId among
+ anItems: the statement in force the replacements lead to, or with isProposed an open proposal."
+PBMigrations class >> inForceMigration: anItems id: aStatementId proposed: isProposed
+  | successor found |
+  successor := Dictionary new.
+  anItems do: [:item | (PBStatements _truthy: (item at: 'supersedes' ifAbsent: [nil])) ifTrue: [
+    successor at: (item at: 'supersedes') put: item]].
+  found := anItems detect: [:item | (item at: 'id') = aStatementId] ifNone: [nil].
+  (found isNil or: [(found at: 'kind') ~= 'migration']) ifTrue: [
+    ^ self _invalid: 'there is no migration statement ' , (PBStatements repr: aStatementId)].
+  [(successor includesKey: (found at: 'id')) and: [((successor at: (found at: 'id')) at: 'status') = 'accepted']]
+    whileTrue: [found := successor at: (found at: 'id')].
+  ((successor includesKey: (found at: 'id'))
+      or: [((isProposed ifTrue: [#('accepted' 'proposed')] ifFalse: [#('accepted')]) includes: (found at: 'status')) not])
+    ifTrue: [
+      ^ self _invalid: 'the migration ' , (PBStatements repr: aStatementId) , ' is not in force'
+        , (isProposed ifTrue: [' nor proposed'] ifFalse: ['']) , ' (it is '
+        , ((successor includesKey: (found at: 'id')) ifTrue: ['closed'] ifFalse: [found at: 'status']) , ')'].
+  ^ found.
+
+"family_cells: the cell names of aNames (sorted) whose type prefix is one of aPrefixes, in name order."
+PBMigrations class >> familyCells: aNames prefixes: aPrefixes
+  ^ aNames select: [:name | aPrefixes includes: (self cellTypeName: name)].
+
+"_snapshot_names: the cells of aSnapshot of the type prefixes aPrefixes strictly after anAfter (all with nil), in
+ name order, read without a precondition."
+PBMigrations class >> snapshotNames: aSnapshot prefixes: aPrefixes after: anAfterOrNil
+  | names |
+  names := (PBRegistry _sortByCodePoint: aSnapshot _root mutables keys asArray) select: [:name |
+    aPrefixes includes: (self cellTypeName: name)].
+  anAfterOrNil isNil ifTrue: [^ names].
+  ^ names select: [:name | name ~= anAfterOrNil and: [PBRegistry _codePoints: anAfterOrNil notAfter: name]].
+
+"left_to_convert: the cells among aNames whose record (aReadBlock value: name) the migration statement anItem still
+ converts, through aSession's catalog and migrations; at most aLimit (nil: no limit) of them."
+PBMigrations class >> leftToConvert: aSession item: anItem names: aNames read: aReadBlock limit: aLimit
+  | model typeName family target out entities schema |
+  model := aSession _verified.
+  typeName := self subjectType: (anItem at: 'subject') in: (model at: 'entities').
+  typeName isNil ifTrue: [^ #()].
+  family := self familyOf: typeName model: model.
+  target := anItem at: 'value'.
+  entities := PBEntityReader on: aSession.
+  schema := entities schema.
+  out := OrderedCollection new.
+  (self familyCells: aNames prefixes: family first) do: [:name | | record recordType found |
+    record := aReadBlock value: name.
+    recordType := record isNil ifTrue: [nil] ifFalse: [self typeNameOf: record].
+    (record notNil and: [family last includes: recordType]) ifTrue: [
+      found := self migrationsOf: recordType in: model migrationItems: aSession _migrationItems.
+      (found anySatisfy: [:m | self sameMigration: m as: target]) ifFalse: [found := found , { target }].
+      (self pending: record migrations: found target: target
+          reader: (entities conversionReader: (PBMutableObject name: name) schema: schema)) ifTrue: [
+        out add: name.
+        (aLimit notNil and: [out size >= aLimit]) ifTrue: [^ out asArray]]]].
+  ^ out asArray.
+
+"check_nothing_left: refuse moving the migration statement anItem to complete while a record of the transaction's view
+ still holds its from shape. Every cell of the type family is read through the transaction (the cell names and each
+ cell record a precondition, D73)."
+PBMigrations class >> checkNothingLeft: aSession item: anItem
+  | tr left |
+  tr := aSession _writingTransaction.
+  left := self leftToConvert: aSession item: anItem names: (PBRegistry _sortByCodePoint: tr mutableNames asArray)
+    read: [:name | tr getMutable: name] limit: nil.
+  left isEmpty ifFalse: [
+    ^ self _invalid: 'the migration ' , (anItem at: 'id') , ' is not complete: ' , left size printString
+      , ' record(s) still hold its ''from'' shape (first: ' , (PBStatements repr: left first)
+      , '); backfill them first (migrations.backfill)'].
+  ^ self.
+
+"backfill_batch: one batch of a backfill in the transaction aTransaction: rewrite up to aBatch records still in the
+ from shape of the migration whose chain starts at aStatementId, in cell-name order after the cell anAfterOrNil, each
+ read through the transaction and written converted; then advance the migration's state by a replacement. Answers
+ { converted. state. cursor }."
+PBMigrations class >> backfillBatch: aTransaction id: aStatementId batch: aBatch after: anAfterOrNil
+  | s items item state snapshot model typeName names chosen writer cursor new |
+  s := aTransaction semanticSession.
+  items := s _storedStatementItems , s _ownStatementItems.
+  item := self inForceMigration: items id: aStatementId proposed: false.
+  state := (item at: 'value') at: 'state'.
+  state = 'complete' ifTrue: [^ { 0. 'complete'. nil }].
+  snapshot := aTransaction database snapshotAt: aTransaction snapshotRef.
+  model := s _verified.
+  typeName := self subjectType: (item at: 'subject') in: (model at: 'entities').
+  names := typeName isNil
+    ifTrue: [#()]
+    ifFalse: [self snapshotNames: snapshot prefixes: (self familyOf: typeName model: model) first after: anAfterOrNil].
+  chosen := self leftToConvert: s item: item names: names read: [:name | snapshot getMutable: name] limit: aBatch + 1.
+  writer := PBEntityWriter on: s.
+  (chosen copyFrom: 1 to: (aBatch min: chosen size)) do: [:name | writer rewrite: (PBMutableObject name: name)].
+  cursor := chosen size > aBatch
+    ifTrue: [chosen at: aBatch]
+    ifFalse: [chosen isEmpty ifTrue: [anAfterOrNil] ifFalse: [chosen last]].
+  new := 'backfilling'.
+  (chosen size <= aBatch and: [anAfterOrNil isNil or: [(self leftToConvert: s item: item
+      names: (PBRegistry _sortByCodePoint: aTransaction mutableNames asArray)
+      read: [:name | aTransaction getMutable: name] limit: nil) isEmpty]])
+    ifTrue: [new := 'complete']
+    ifFalse: [chosen size <= aBatch ifTrue: [cursor := nil]].
+  new = state ifFalse: [| value |
+    value := PBStatements plain: (item at: 'value').
+    value at: 'state' put: new.
+    s replace: (item at: 'id') with: value
+      reason: (new = 'complete' ifTrue: ['backfill: every record is converted'] ifFalse: ['backfill started'])].
+  ^ { aBatch min: chosen size. new. cursor }.
+
+"backfill: rewrite the records the migration whose chain starts at aStatementId still converts, as ordinary commits
+ of up to aBatch records each (backfillBatch:..., one run:attributedTo: each), until none is left and the migration
+ is complete. Answers {converted, remaining: 0, state: complete}, a PBItemMap."
+PBMigrations class >> backfill: aDatabase id: aStatementId attributedTo: anAttribution batch: aBatch
+  ^ self backfill: aDatabase id: aStatementId attributedTo: anAttribution batch: aBatch onBatch: nil beforeCommit: nil.
+
+PBMigrations class >> backfill: aDatabase id: aStatementId attributedTo: anAttribution batch: aBatch onBatch: anOnBatchOrNil beforeCommit: aBeforeCommitOrNil
+  | current cursor total answer |
+  (aBatch isInteger and: [(aBatch == true or: [aBatch == false]) not and: [aBatch >= 1]]) ifFalse: [
+    ^ self _invalid: 'a backfill batch is a positive int, not ' , (PBStatements repr: aBatch)].
+  current := (aDatabase snapshotAt: aDatabase history first) semanticSession.
+  answer := [:converted | PBItemMap new at: 'converted' put: converted; at: 'remaining' put: 0;
+    at: 'state' put: 'complete'; yourself].
+  (((self inForceMigration: current _storedStatementItems id: aStatementId proposed: false) at: 'value') at: 'state')
+    = 'complete' ifTrue: [^ answer value: 0].
+  cursor := nil.
+  total := 0.
+  [true] whileTrue: [| result |
+    result := aDatabase run: [:tr | | r |
+        r := self backfillBatch: tr id: aStatementId batch: aBatch after: cursor.
+        aBeforeCommitOrNil isNil ifFalse: [aBeforeCommitOrNil value].
+        r]
+      attributedTo: anAttribution.
+    cursor := result last.
+    total := total + result first.
+    anOnBatchOrNil isNil ifFalse: [anOnBatchOrNil value: result first].
+    (result at: 2) = 'complete' ifTrue: [^ answer value: total]].
+
+"_shown: aValue as a dry run's sample shows it: a handle by its cell name, a collection by its members, a record by
+ its fields; a plain value as it is."
+PBMigrations class >> _shown: aValue
+  | out |
+  (aValue isClassObject not and: [aValue isKindOf: PBMutableObject]) ifTrue: [^ aValue name].
+  (aValue isClassObject not and: [aValue isKindOf: PBAtom]) ifTrue: [
+    out := PBItemMap new.
+    out at: 'type' put: ((self typeNameOf: aValue) ifNil: [aValue class name asString]).
+    aValue _state keysAndValuesDo: [:k :v | out at: k put: (self _shown: v)].
+    ^ out].
+  (aValue isClassObject not and: [(aValue isKindOf: PBList) or: [aValue isKindOf: PBSet]]) ifTrue: [
+    ^ aValue asArray collect: [:member | self _shown: member]].
+  ^ aValue.
+
+"values_equal, kinds that do not compare being different (_equal)."
+PBMigrations class >> _valuesEqual: aValue to: anotherValue
+  ^ [(PBKeys compare: aValue with: anotherValue) = 0] on: Error do: [:e | e return: false].
+
+"_difference: {before, after}: the stored keys whose values the conversion changed, before and after it."
+PBMigrations class >> _difference: aBefore after: anAfter
+  | old new changed |
+  old := aBefore _state.
+  new := anAfter _state.
+  changed := [:one :other | | out |
+    out := PBItemMap new.
+    one keysAndValuesDo: [:k :v |
+      ((other includesKey: k) and: [v == (other at: k) or: [self _valuesEqual: v to: (other at: k)]])
+        ifFalse: [out at: k put: (self _shown: v)]].
+    out].
+  ^ PBItemMap new at: 'before' put: (changed value: old value: new); at: 'after' put: (changed value: new value: old);
+    yourself.
+
+"dry_run: evaluate the migration whose chain starts at aStatementId (proposed or in force; the statement as the
+ current version holds it) over a snapshot of the version anAsOfOrNil names (the current one by default): {version,
+ converted, failures: [{cell, error}], sample: [{cell, before, after}]}. Writes nothing and records no precondition."
+PBMigrations class >> dryRun: aDatabase id: aStatementId asOf: anAsOfOrNil sample: aSample
+  | item snapshot s model typeName family target converted failures shown entities schema |
+  item := self inForceMigration: (aDatabase snapshotAt: aDatabase history first) semanticSession _storedStatementItems
+    id: aStatementId proposed: true.
+  snapshot := aDatabase snapshotAt: (anAsOfOrNil ifNil: [aDatabase history first]).
+  s := snapshot semanticSession.
+  model := s _verified.
+  typeName := self subjectType: (item at: 'subject') in: (model at: 'entities').
+  typeName isNil ifTrue: [
+    ^ self _invalid: 'the subject ' , (PBStatements repr: (item at: 'subject')) , ' of ' , (PBStatements repr: aStatementId)
+      , ' is not in the model of the version dry-run'].
+  family := self familyOf: typeName model: model.
+  target := item at: 'value'.
+  entities := PBEntityReader on: s.
+  schema := entities schema.
+  converted := 0.
+  failures := OrderedCollection new.
+  shown := OrderedCollection new.
+  (self snapshotNames: snapshot prefixes: family first after: nil) do: [:name | | record recordType found reader after |
+    record := snapshot getMutable: name.
+    recordType := record isNil ifTrue: [nil] ifFalse: [self typeNameOf: record].
+    (record notNil and: [family last includes: recordType]) ifTrue: [
+      found := self migrationsOf: recordType in: model migrationItems: s _migrationItems.
+      (found anySatisfy: [:m | self sameMigration: m as: target]) ifFalse: [found := found , { target }].
+      reader := entities conversionReader: (PBMutableObject name: name) schema: schema.
+      after := [(self pending: record migrations: found target: target reader: reader)
+          ifTrue: [self convert: record migrations: found reader: reader] ifFalse: [nil]]
+        on: PBValidationError, PBNotSupportedError do: [:e |
+          failures add: (PBItemMap new at: 'cell' put: name; at: 'error' put: e messageText; yourself).
+          e return: nil].
+      after isNil ifFalse: [
+        converted := converted + 1.
+        shown size < aSample ifTrue: [| entry difference |
+          difference := self _difference: record after: after.
+          entry := PBItemMap new.
+          entry at: 'cell' put: name; at: 'before' put: (difference at: 'before'); at: 'after' put: (difference at: 'after').
+          shown add: entry]]]].
+  ^ PBItemMap new at: 'version' put: snapshot version; at: 'converted' put: converted;
+    at: 'failures' put: failures asArray; at: 'sample' put: shown asArray; yourself.

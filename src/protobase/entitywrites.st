@@ -110,6 +110,18 @@ PBEntityWriter >> _checkOperation
 PBEntityWriter >> _transaction
   ^ session _writingTransaction.
 
+"Write the entity aHandle's record converted (a backfill, entities.py rewrite; phase 5, Task 15): read through the
+ transaction (a CELL precondition), written when a migration converted it. Not a semantic operation (rc6 runs it
+ outside _atomic): a raw write of the converted record. Answers whether it wrote."
+PBEntityWriter >> rewrite: aHandle
+  | tr stored record |
+  tr := self _transaction.
+  stored := tr getMutable: aHandle name.
+  record := (self _record: aHandle where: 'backfill') first.
+  record == stored ifTrue: [^ false].
+  tr setMutable: aHandle name value: record.
+  ^ true.
+
 "=== the catalog, read for writes ==="
 
 "The composed entity aTypeName (rc6 Schema.entity, with its texts)."
@@ -145,10 +157,9 @@ PBEntityWriter >> _is: aTypeName a: aSupertype
   ^ (self schema has: aSupertype) and: [(PBComposition subtypesOf: aSupertype in: self model) includes: aTypeName].
 
 "The name a write by aName writes on aTypeName (rc6 written_name): a retired name is refused; an alias names its
- element (the gate refuses a type whose elements have aliases, so this is the name itself in this release)."
+ element while its rename is not complete, and is refused after (PBSchema writtenName:name:where:)."
 PBEntityWriter >> _writtenName: aName type: aTypeName where: aWhere
-  self schema checkNotRetired: aTypeName name: aName where: aWhere.
-  ^ self schema currentName: aTypeName name: aName.
+  ^ self schema writtenName: aTypeName name: aName where: aWhere.
 
 "The maintained aggregates of aTypeName over its end anEnd: { name. tree } pairs (rc6 aggregates_over)."
 PBEntityWriter >> _aggregatesOf: aTypeName over: anEnd
@@ -1389,7 +1400,8 @@ PBEntityWriter class >> _invalidNote: aDetail
   ^ PBValidationError signal: 'Invalid note: ' , aDetail.
 
 "check_name: aName is an identifier not starting with '_', no element of aTypeName (not retired) holds it, and it is
- free on the type, its supertypes and its subtypes (migrations.py check_free_name: not perennial, not taken)."
+ free on the type, its supertypes and its subtypes (PBMigrations checkFreeName:type:name:, rc6 check_free_name: not
+ perennial, not taken)."
 PBEntityWriter class >> checkNoteName: aName type: aTypeName model: aModel
   | entities entity detail |
   ((PBStatements _isText: aName) and: [aName notEmpty and: [aName first ~= $_
@@ -1403,24 +1415,12 @@ PBEntityWriter class >> checkNoteName: aName type: aTypeName model: aModel
       ((element at: 'name') = aName and: [(PBMigrations isRetired: element) not]) ifTrue: [
         ^ self _invalidNote: (PBStatements repr: aTypeName) , ' declares ' , (PBStatements repr: aName)
           , '; write the field, not a note']]].
-  detail := nil.
-  (PBMigrations _related: aTypeName model: aModel) do: [:owner |
-    detail isNil ifTrue: [
-      PBStatements elementFields do: [:field |
-        ((entities at: owner) at: field ifAbsent: [#()]) do: [:element |
-          detail isNil ifTrue: [
-            ((element at: 'aliases' ifAbsent: [#()]) includes: aName) ifTrue: [
-              detail := 'the name ' , (PBStatements repr: aName) , ' is perennial: ' , owner , '.'
-                , (element at: 'name') , ' keeps it as an alias (renamed); a name in the model is never reused'].
-            (detail isNil and: [(element at: 'name') = aName and: [PBMigrations isRetired: element]]) ifTrue: [
-              detail := 'the name ' , (PBStatements repr: aName) , ' is perennial: ' , owner , '.' , aName
-                , ' is retired; a name in the model is never reused']]]]]].
-  detail isNil ifTrue: [
-    (PBMigrations _related: aTypeName model: aModel) do: [:owner |
-      detail isNil ifTrue: [
-        (PBStatements elementFields anySatisfy: [:field |
-            ((entities at: owner) at: field ifAbsent: [#()]) anySatisfy: [:element | (element at: 'name') = aName]])
-          ifTrue: [detail := 'the name ' , (PBStatements repr: aName) , ' is taken by ' , owner , '.' , aName]]]].
+  [PBMigrations checkFreeName: aModel type: aTypeName name: aName] on: PBValidationError do: [:e | | text cut |
+    "rc6: str(error).split(': ', 1)[-1], the detail after 'Invalid migration: '."
+    text := e messageText.
+    cut := text indexOfSubCollection: ': '.
+    detail := cut = 0 ifTrue: [text] ifFalse: [text copyFrom: cut + 2 to: text size].
+    e return: nil].
   detail isNil ifFalse: [
     ^ self _invalidNote: (PBStatements repr: aName) , ' is not free on ' , (PBStatements repr: aTypeName) , ': '
       , detail].

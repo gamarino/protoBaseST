@@ -125,7 +125,7 @@ PBEntityRecord class >> _initializeFieldIndexes
 
 PBEntityRecord _initializeFieldIndexes.
 PBOpaqueAtom subclass: #PBStoredEntityRecord.
-Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy'.
+Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy closed'.
 Object subclass: #PBEntityReader instanceVariableNames: 'session'.
 Object subclass: #PBEntityVersion instanceVariableNames: 'reader record entity stored bound'.
 Error subclass: #PBPeriodRefusal.
@@ -238,15 +238,35 @@ PBSchema class >> on: aVerifiedModel registry: aRegistry
   ^ self on: aVerifiedModel registry: aRegistry retiredBy: Dictionary new.
 
 PBSchema class >> on: aVerifiedModel registry: aRegistry retiredBy: aDictionary
-  ^ self basicNew _setModel: aVerifiedModel registry: aRegistry retiredBy: aDictionary.
+  ^ self on: aVerifiedModel registry: aRegistry retiredBy: aDictionary closed: #().
 
-PBSchema >> _setModel: aModel registry: aRegistry retiredBy: aDictionary
+"closed: the { type. alias } pairs whose rename is complete (rc6 Schema's closed, session.py _closed_aliases): an
+ alias a write refuses (writtenName:name:where:)."
+PBSchema class >> on: aVerifiedModel registry: aRegistry retiredBy: aDictionary closed: anArray
+  ^ self basicNew _setModel: aVerifiedModel registry: aRegistry retiredBy: aDictionary closed: anArray.
+
+PBSchema >> _setModel: aModel registry: aRegistry retiredBy: aDictionary closed: anArray
   "Runs once, on a fresh instance."
   model isNil ifFalse: [^ PBUserError signal: 'PBSchema is immutable'].
   model := aModel.
   registry := aRegistry.
   retiredBy := aDictionary.
+  closed := anArray.
   ^ self.
+
+"The name a write by aName writes on aTypeName (rc6 Schema.written_name): the current name of an alias while its
+ rename is not complete; PBValidationError for a retired element and for an alias whose rename is complete."
+PBSchema >> writtenName: aTypeName name: aName where: aWhere
+  | current |
+  self checkNotRetired: aTypeName name: aName where: aWhere.
+  current := self currentName: aTypeName name: aName.
+  current = aName ifTrue: [^ aName].
+  ((PBComposition linearizationOf: aTypeName in: model) anySatisfy: [:owner |
+      closed anySatisfy: [:pair | pair first = owner and: [pair last = aName]]]) ifTrue: [
+    ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: aName) , ' is an alias of '
+      , (PBStatements repr: current) , ' of ' , (PBStatements repr: aTypeName)
+      , ', and its rename is complete: an alias is read, never written; write ' , (PBStatements repr: current)].
+  ^ current.
 
 PBSchema >> model
   ^ model.
@@ -565,7 +585,15 @@ PBEntityReader >> _buildSchema
     from := value at: 'from' ifAbsent: [nil].
     ((#('retire' 'attribute_to_role') includes: op) and: [from notNil and: [from includesKey: 'name']]) ifTrue: [
       retired at: { PBMigrations subjectType: (item at: 'subject') in: (model at: 'entities'). from at: 'name' } put: op]].
-  ^ PBSchema on: model registry: session snapshot registry retiredBy: retired.
+  ^ PBSchema on: model registry: session snapshot registry retiredBy: retired closed: (self class closedAliases: model
+    items: session _migrationItems).
+
+"rc6 session._closed_aliases: the { type. alias } pairs whose rename is complete (an alias written no more, D78)."
+PBEntityReader class >> closedAliases: aModel items: aMigrationItems
+  ^ ((aMigrationItems select: [:item | ((item at: 'value') at: 'op') = 'rename'
+      and: [((item at: 'value') at: 'state') = 'complete']])
+    collect: [:item | { PBMigrations subjectType: (item at: 'subject') in: (aModel at: 'entities').
+      ((item at: 'value') at: 'from') at: 'name' }]) asArray.
 
 "The registry names the session gives aRecord after its persisted parents, or nil (see the class comment)."
 PBEntityReader >> implicitParentsOf: aRecord

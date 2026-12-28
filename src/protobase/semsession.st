@@ -932,20 +932,53 @@ PBSemanticSession >> accept: aStatementId reason: aReason
 "Replace the statement in force aStatementId with one accepted stating aValue that supersedes it, for aReason
  (required); answer its id (session.py replace :1121). The acceptance policy is evaluated as for accept:."
 PBSemanticSession >> replace: aStatementId with: aValue reason: aReason
-  | reason target item |
+  | reason target item value |
   PBIntentContext checkNotRunning.
   self _writingTransaction.
   reason := self _reason: aReason what: 'A replacement'.
   self _gateStatement: #replace on: aStatementId wanted: 'in force'.
   target := self _target: aStatementId wanted: 'in force'.
+  (target at: 'kind') = 'data_extension' ifTrue: [
+    ^ PBValidationError signal: 'The data extension ' , (PBStatements repr: aStatementId) , ' is never replaced: what it '
+      , 'declared stays declared; extend the type again, or declare a migration'].
   (target at: 'kind') = 'data_type' ifTrue: [
     ^ PBValidationError signal: 'The data type ' , (PBStatements repr: aStatementId) , ' is never replaced: the type '
       , 'and the names it declared stay declared; extend the type (extend), or declare a migration'].
   item := PBItemMap new.
   #('kind' 'subject' 'qualifiers') do: [:k | (target includesKey: k) ifTrue: [item at: k put: (target at: k)]].
-  item at: 'id' put: PBStatements newStatementId; at: 'value' put: (PBStatements canonical: aValue);
+  value := (target at: 'kind') = 'migration'
+    ifTrue: [self class _stateChange: target value: aValue]
+    ifFalse: [PBStatements canonical: aValue].
+  ((target at: 'kind') = 'migration' and: [(value at: 'state') = 'complete']) ifTrue: [
+    PBMigrations checkNothingLeft: self item: target].
+  item at: 'id' put: PBStatements newStatementId; at: 'value' put: value;
     at: 'status' put: 'accepted'; at: 'supersedes' put: aStatementId; at: 'reason' put: reason.
   ^ self _writeStatement: item changes: true.
+
+"_state_change (session.py :1217): the value of a replacement of the migration aTarget: aValue must be the migration
+ with a later state and every other field unchanged (PBValidationError otherwise); a copy of the old value with the
+ new state."
+PBSemanticSession class >> _stateChange: aTarget value: aValue
+  | old states value same out |
+  old := aTarget at: 'value'.
+  states := PBCatalogModel migrationStates.
+  value := (PBStatements _isAssociations: aValue) ifTrue: [PBStatements plainItem: aValue] ifFalse: [aValue].
+  ((PBStatements _isMap: value) and: [states includes: (value at: 'state' ifAbsent: [nil])]) ifFalse: [
+    ^ PBValidationError signal: 'A migration is replaced by itself in a later state, one of ' , (PBStatements repr: states)
+      , ', not ' , (PBStatements repr: aValue)].
+  same := [:map | | copy |
+    copy := PBItemMap new.
+    (PBStatements _keysOf: map) do: [:k | k = 'state' ifFalse: [copy at: k put: (map at: k)]].
+    copy].
+  (PBStatements _pyEqual: (same value: value) to: (same value: old)) ifFalse: [
+    ^ PBValidationError signal: 'A replacement of a migration changes its state only; its operation, ''from'', ''to'' and '
+      , 'conversion stay as declared (declare another migration instead)'].
+  (states indexOf: (value at: 'state')) <= (states indexOf: (old at: 'state')) ifTrue: [
+    ^ PBValidationError signal: 'A migration''s state only advances (' , (' -> ' join: states) , '); it is '
+      , (PBStatements repr: (old at: 'state')) , ', so it cannot become ' , (PBStatements repr: (value at: 'state'))].
+  out := PBStatements plain: old.
+  out at: 'state' put: (value at: 'state').
+  ^ out.
 
 "Retract the statement in force aStatementId: write a statement retracted that supersedes it, for aReason (required);
  answer its id (session.py retract :1145). A defined concept is retracted only once nothing in force describes it and
@@ -957,6 +990,12 @@ PBSemanticSession >> retract: aStatementId reason: aReason
   reason := self _reason: aReason what: 'A retraction'.
   self _gateStatement: #retract on: aStatementId wanted: 'in force'.
   target := self _target: aStatementId wanted: 'in force'.
+  (target at: 'kind') = 'migration' ifTrue: [
+    ^ PBValidationError signal: 'The migration ' , (PBStatements repr: aStatementId) , ' is never retracted: the names it '
+      , 'made perennial stay so, and records already written in its new shape stay so; declare another migration instead'].
+  (target at: 'kind') = 'data_extension' ifTrue: [
+    ^ PBValidationError signal: 'The data extension ' , (PBStatements repr: aStatementId) , ' is never retracted: the names '
+      , 'it declared are perennial; retire an element with a migration'].
   (target at: 'kind') = 'data_type' ifTrue: [
     ^ PBValidationError signal: 'The data type ' , (PBStatements repr: aStatementId) , ' is never retracted: its name '
       , 'and the names it declared are perennial; retire the type with a migration (declare_migration("retire", '
@@ -1116,14 +1155,40 @@ PBSemanticSession >> proposeType: aTypeName supertypes: aSupertypes elements: an
   ^ self _writeStatement: item changes: false.
 
 PBSemanticSession >> proposeMigration: anOperation about: aSubject to: aToOrNil conversion: aConversionOrNil reason: aReason
+  | value |
+  PBIntentContext checkNotRunning.
   self _gate: #proposeMigration for: nil.
-  ^ self _gateStatement: #propose kind: 'migration'.
+  self _gateStatement: #propose kind: 'migration'.
+  value := PBMigrations declared: self _verified op: anOperation subject: aSubject to: (self class _plainChange: aToOrNil)
+    conversion: (self class _plainChange: aConversionOrNil).
+  ^ self _proposeMigration: aSubject value: value reason: aReason.
+
+"A change or a conversion map spelled as an Array of Associations (S5-W), a Dictionary or a PBItemMap, as an item (a
+ PBItemMap); any other value as it is (a conversion's text or tree, for declared:... to check)."
+PBSemanticSession class >> _plainChange: aValue
+  aValue isNil ifTrue: [^ nil].
+  ((PBStatements _isAssociations: aValue) or: [PBStatements _isMap: aValue]) ifTrue: [^ PBStatements plainItem: aValue].
+  ^ aValue.
+
+"Write the migration statement proposed about aSubject whose value is aValue (a declared Migration item); answer its
+ id (session.py _propose_migration :373)."
+PBSemanticSession >> _proposeMigration: aSubject value: aValue reason: aReason
+  | item |
+  item := PBItemMap new.
+  item at: 'id' put: PBStatements newStatementId; at: 'kind' put: 'migration'; at: 'subject' put: aSubject;
+    at: 'value' put: aValue; at: 'status' put: 'proposed'.
+  aReason isNil ifFalse: [item at: 'reason' put: aReason].
+  ^ self _writeStatement: item changes: false.
 
 PBSemanticSession >> promote: aRule reason: aReason
   ^ self promote: aRule reason: aReason to: nil.
 
+"Promote aRule to structural in this transaction (session.py promote :1106, migrations.py promote :2072): a tighten
+ migration proposed and accepted here, audited at commit (PBMigrations auditTransaction:)."
 PBSemanticSession >> promote: aRule reason: aReason to: aToOrNil
-  ^ self _gate: #promote for: nil.
+  PBIntentContext checkNotRunning.
+  self _gate: #promote for: nil.
+  ^ PBMigrations promote: self subject: aRule reason: aReason to: (self class _plainChange: aToOrNil).
 
 "Audit the operational rule aRule ('Type.constraint', '<relationship>.key' or '<type>.<field>.required') over every
  stored entity of its type family in the session's transaction, and answer its report (session.py audit :616,

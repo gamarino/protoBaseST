@@ -1232,7 +1232,11 @@ PBStatements class >> checkWrite: anItem model: aModel statements: aStatements d
     self _checkValue: aModel kind: kind value: value.
     kind = 'rule_level' ifTrue: [
       self _checkRuleLevelCheckable: aModel subject: (anItem at: 'subject') level: value].
-    kind = 'data_type' ifTrue: [
+    (kind = 'migration' and: [(value at: 'state') = 'declared']) ifTrue: [
+      (self _isFalsy: qualifiers) ifFalse: [
+        ^ self _invalid: 'a migration changes the model for every view; it takes no qualifiers'].
+      PBMigrations checkDeclarable: aModel subject: (anItem at: 'subject') item: value].
+    (self dataKinds includes: kind) ifTrue: [
       self _checkDataStatement: aModel item: anItem statements: aStatements directory: aDirectoryOrNil].
     (kind = 'defined_concept' and: [(self _isFalsy: qualifiers) not]) ifTrue: [
       ^ self _invalid: self qualifiedConceptRefusal].
@@ -1503,9 +1507,19 @@ PBStatements class >> _checkValue: aModel kind: aKind value: aValue
       ^ self _invalid: 'the value of a ''rule_exception'' statement is a pair (cell name of the exempted entity, '
         , 'reason), both non-empty str, not ' , (self repr: aValue)].
     ^ self].
-  aKind = 'migration' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:546 _check_migration'].
+  aKind = 'migration' ifTrue: [
+    "_check_migration (:547): the item of a Migration record (PBCatalogModel checkMigrationItem:)."
+    ((aValue isKindOf: PBItemMap) or: [aValue isMemberOf: Dictionary]) ifFalse: [
+      ^ self _invalid: 'the value of a ''migration'' statement is a migration (declare it with declare_migration), not '
+        , (self repr: aValue)].
+    PBCatalogModel checkMigrationItem: aValue.
+    ^ self].
   aKind = 'data_type' ifTrue: [^ self _checkDataType: aValue].
-  ^ self _laterTask: aKind check: 'semantic/statements.py:596 _check_data_extension and :626 mark_data_extension'.
+  "_check_data_extension (:594): the item of an Extension record of a data module."
+  ((aValue isKindOf: PBItemMap) or: [aValue isMemberOf: Dictionary]) ifFalse: [
+    ^ self _invalid: 'the value of a ''data_extension'' statement is an extension (write it with extend), not '
+      , (self repr: aValue)].
+  ^ self _checkDataExtensionShape: aValue.
 
 "rc6 canonical(aValue) for a statement's value and qualifiers: a map (a Dictionary, a PBItemMap) becomes a PBFrozenDict
  in its key order (PBItemMap keysOf:), at any depth, then the whole is made canonical (PBCodec canonical:, which

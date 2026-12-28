@@ -2606,12 +2606,29 @@ PBDatabase >> newTransactionAttributedTo: anAttribution
   space _checkOpen.
   ^ PBTransaction _on: self attribution: anAttribution.
 
-"Backfill the data of the migration statement aStatementId, in batches of aBatch, each commit declaring
- anAttribution (rc6 migrations.backfill, semantic/migrations.py:1848): refused by the write gate until phase 5,
- Task 15 (PBSemanticWriteGate, semgate.st)."
+"Backfill the data of the migration statement aStatementId (the first statement of its chain), in batches of aBatch,
+ each an ordinary commit declaring anAttribution (rc6 migrations.backfill, semantic/migrations.py:1848; phase 5,
+ Task 15): the records still in the migration's from shape are rewritten converted, each read through the batch's
+ transaction, and the migration's state moves by replacements to backfilling, then complete once nothing is left
+ (PBMigrations backfill:id:attributedTo:batch:). Answers a map {converted, remaining, state}. Gated first (P5-2)."
 PBDatabase >> backfill: aStatementId attributedTo: anAttribution batch: aBatch
   space _checkOpen.
-  ^ PBSemanticWriteGate check: #backfill in: nil for: nil.
+  PBSemanticWriteGate check: #backfill in: nil for: nil.
+  ^ (Smalltalk at: #PBMigrations) backfill: self id: aStatementId attributedTo: anAttribution batch: aBatch.
+
+PBDatabase >> backfill: aStatementId attributedTo: anAttribution
+  ^ self backfill: aStatementId attributedTo: anAttribution batch: 100.
+
+"Evaluate the migration whose chain starts at aStatementId (proposed or in force) over the snapshot of the version
+ anAsOfOrNil names (nil: the current one), writing nothing and recording no precondition (rc6 migrations.dry_run,
+ semantic/migrations.py:1916): a map {version, converted, failures: [{cell, error}], sample: [{cell, before,
+ after}]}, at most aSample conversions shown."
+PBDatabase >> dryRun: aStatementId asOf: anAsOfOrNil sample: aSample
+  space _checkOpen.
+  ^ (Smalltalk at: #PBMigrations) dryRun: self id: aStatementId asOf: anAsOfOrNil sample: aSample.
+
+PBDatabase >> dryRun: aStatementId
+  ^ self dryRun: aStatementId asOf: nil sample: 20.
 
 "The value of this cell in aTransaction (ProtoBase MutableObject.get):
  aTransaction getMutable: name."
