@@ -132,28 +132,23 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
  db run: [:t | t installModule: 'acme_sales'].
  tr := db newTransactionAttributedTo: ann.
  s := tr semanticSession.
- "migration and data_extension (Task 15): refused at propose, before rc6's own checks run, with the text of their
-  (operation, kind) key (Task 12 enabled rule_level, rule_exception and verified_query: tests/unit/rules_reports.st;
-  Task 14 data_type: tests/unit/data_types_write.st)."
+ "migration and data_extension pass the gate since Task 15 (decision P5-42); their checks and texts are crossed with
+  rc6 in migrations_write.st, backfill.st, promotion_write.st and data_modules_write.st (Task 12 enabled rule_level,
+  rule_exception and verified_query: tests/unit/rules_reports.st; Task 14 data_type: tests/unit/data_types_write.st)."
  kinds := #('migration' 'data_extension').
- c that: 'a proposal of a kind still refused is refused with the gate text naming its task'
-   is: (kinds collect: [:k | (refused value: [s propose: k about: 'acme.sales.Customer' value: 'v']) = (gate value: { #propose. k })])
-   equals: (kinds collect: [:k | true]).
- c that: 'the gate texts name Task 15'
+ c that: 'a proposal of a migration or a data extension passes the gate'
+   is: (kinds collect: [:k | refused value: [PBSemanticWriteGate check: #propose kind: k in: nil]])
+   equals: #('no error' 'no error').
+ c that: 'the gate rows of the two kinds name Task 15'
    is: (kinds collect: [:k | (PBSemanticWriteGate rowOf: { #propose. k } in: PBSemanticWriteGate table) at: 4])
    equals: #(15 15).
- c that: 'every operation of a kind Tasks 13, 12 and 14 port is enabled, and every operation of the refused kinds is refused'
-   is: { (PBSemanticWriteGate statementOperations allSatisfy: [:op |
-       (#('definition' 'scope_note' 'example' 'history_note' 'editorial_note' 'pref_label' 'alt_label' 'hidden_label'
-         'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin' 'verified_query' 'rule_level'
-         'rule_exception' 'data_type') allSatisfy: [:k |
-         ((PBSemanticWriteGate rowOf: { op asSymbol. k } in: PBSemanticWriteGate table) at: 2) == #enabled])]).
-     (PBSemanticWriteGate statementOperations allSatisfy: [:op | kinds allSatisfy: [:k |
-       ((PBSemanticWriteGate rowOf: { op asSymbol. k } in: PBSemanticWriteGate table) at: 2) == #refused]]) }
-   equals: #(true true).
- c that: 'an extension proposal stays refused (Task 15 ports mark_data_extension with the audit of its acceptance)'
-   is: (refused value: [s proposeExtensionOf: 'acme.sales.Customer' elements: #() entity: nil])
-   equals: (gate value: #proposeExtension).
+ c that: 'every operation of every one of rc6''s statement kinds is enabled'
+   is: (PBSemanticWriteGate statementOperations allSatisfy: [:op | PBSemanticWriteGate statementKinds allSatisfy: [:k |
+       ((PBSemanticWriteGate rowOf: { op asSymbol. k } in: PBSemanticWriteGate table) at: 2) == #enabled]])
+   equals: true.
+ c that: 'an extension proposal passes the gate (Task 15 ports mark_data_extension with the audit of its acceptance)'
+   is: (refused value: [PBSemanticWriteGate check: #proposeExtension in: nil for: nil])
+   equals: 'no error'.
  "An accept of an id the transaction does not hold is refused by rc6's own text (_target): every kind it could be is
   known to be enabled or not only once the statement is found."
  c that: 'an accept of an id that names no statement is refused with rc6''s text'

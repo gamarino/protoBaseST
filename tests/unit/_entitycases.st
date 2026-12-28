@@ -984,13 +984,16 @@ EntityCases >> step: aStep
       (reader attribute: (aStep at: 'attr') of: atom) = (self value: (aStep at: 'equals'))].
     versions at: (aStep at: 'version') put: found first.
     ^ found size].
-  (op = 'module-record' or: [op = 'field-record']) ifTrue: [| stored record marker |
-    "[the marker the stored catalog record holds (nil: none), its features] (Task 15)"
+  (op = 'module-record' or: [op = 'field-record']) ifTrue: [| stored record marker get |
+    "[the marker the stored catalog record holds (nil: none), its features] (Task 15); the catalog root and its
+     tables are PBDictionary objects (getAt:) or records (at:)"
+    get := [:d :k | (d isKindOf: PBDictionary) ifTrue: [d getAt: k] ifFalse: [d at: k]].
     stored := tr getRootObject: PBCatalogItems catalogRoot.
     op = 'module-record'
-      ifTrue: [record := (stored at: 'modules') at: (aStep at: 'module'). marker := 'value_types_enforced']
+      ifTrue: [record := get value: (get value: stored value: 'modules') value: (aStep at: 'module').
+        marker := 'value_types_enforced']
       ifFalse: [
-        record := (((stored at: 'entities') at: (aStep at: 'type')) at: 'attributes') asArray detect: [:a |
+        record := ((get value: (get value: stored value: 'entities') value: (aStep at: 'type')) at: 'attributes') asArray detect: [:a |
           (a isKindOf: PBCatalogAttribute) and: [(a at: 'name') = (aStep at: 'name')]].
         marker := 'value_type_enforced'].
     ^ { (record hasField: marker) ifTrue: [record at: marker] ifFalse: [nil]. PBFormat featuresOf: record }].

@@ -1515,8 +1515,9 @@ PBStatements class >> _checkValue: aModel kind: aKind value: aValue
     PBCatalogModel checkMigrationItem: aValue.
     ^ self].
   aKind = 'data_type' ifTrue: [^ self _checkDataType: aValue].
-  "_check_data_extension (:594): the item of an Extension record of a data module."
-  (self _isMap: aValue) ifFalse: [
+  "_check_data_extension (:594): the item of an Extension record of a data module; rc6 asks for a plain dict
+   (type(value) is dict), so a canonical value (a PBFrozenDict, what propose makes of a map) is refused."
+  ((aValue isKindOf: PBItemMap) or: [aValue isMemberOf: Dictionary]) ifFalse: [
     ^ self _invalid: 'the value of a ''data_extension'' statement is an extension (write it with extend), not '
       , (self repr: aValue)].
   ^ self _checkDataExtensionShape: aValue.
