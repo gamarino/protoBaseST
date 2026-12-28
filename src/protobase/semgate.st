@@ -22,7 +22,8 @@
  #unrelate, #supersede and the features #keys, #periods, #identity, #lineage and #endIndex; Task 11 #invoke
  and the features #invariants, #relationshipInvariants and #versionBinding; Task 13 #note, #acceptPolicy and the
  statement pairs of the kinds it ports, enabledStatementKinds; Task 12 #audit, the features #warnedRules and
- #auditedRules, and the statement pairs of verified_query, rule_level and rule_exception), and the table test
+ #auditedRules, and the statement pairs of verified_query, rule_level and rule_exception; Task 14 #proposeType,
+ #reclassify, the feature #dataTypes and the statement pairs of data_type), and the table test
  (tests/unit/semantic_write_gate.st) pins it against an independent list. The table is a constant: no state is
  kept anywhere (no mutable process-wide state); a test that needs an enabled key builds its own copy
  (table:enabling:) and passes it to the check:...table: seams."
@@ -114,22 +115,25 @@ PBSemanticWriteGate class >> _featureRows
  tests/unit/semantic_install.st). An install check that needed a later task's code refused under that feature's key
  until the task ported it (decision P5-30; the keys, identity and invariant audits, Tasks 10 and 11). Task 12 enabled
  #audit and the features #warnedRules and #auditedRules (the commit reports, the audits and the report roots;
- tests/unit/rules_reports.st)."
+ tests/unit/rules_reports.st). Task 14 enabled #proposeType, #reclassify and the feature #dataTypes (an entity a
+ data_type statement declares, and the elements such statements declare; tests/unit/data_types_write.st)."
 PBSemanticWriteGate class >> enabledKeys
   ^ #(#installModule #setCatalogObject #create #update #link #unlink #maintainedAggregate #relate #unrelate #supersede
     #keys #periods #identity #lineage #endIndex #invariants #relationshipInvariants #versionBinding #invoke #note
-    #acceptPolicy #audit #warnedRules #auditedRules).
+    #acceptPolicy #audit #warnedRules #auditedRules #proposeType #reclassify #dataTypes).
 
 "The statement kinds whose five operations are #enabled, with the task that ported every rc6 check behind them:
  Task 13 (check_statement's kind, subject, value, qualifier, evidence and reason checks, the defined-concept
  checks D90 and D101, the lifecycle of session.py, the acceptance policy, and the commit's stamping and
  recomposition; tests/unit/statements_write.st, tests/unit/statement_stamping.st); Task 12 verified_query,
  rule_level and rule_exception (the rule subject, level, exception, checkable-level, verified-query and parameter
- checks, and the verified query's reads over the catalog; tests/unit/rules_reports.st)."
+ checks, and the verified query's reads over the catalog; tests/unit/rules_reports.st); Task 14 data_type (the new
+ type's name, value, supertypes, code agreement and composition checks, its acceptance's value types and its never
+ being replaced or retracted; tests/unit/data_types_write.st)."
 PBSemanticWriteGate class >> enabledStatementKinds
   ^ #('definition' 'scope_note' 'example' 'history_note' 'editorial_note' 'pref_label' 'alt_label' 'hidden_label'
     'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin' 'verified_query' 'rule_level'
-    'rule_exception').
+    'rule_exception' 'data_type').
 
 "The table: { key. state. rc6 check. task } per key; the operations, then the statement pairs (operation by
  kind), then the features. A row is #refused until a task's enabling rule enables it (enabledKeys)."
@@ -238,8 +242,9 @@ PBSemanticWriteGate class >> check: aStatementOperation kind: aKind in: aModel t
  - #enumerations: an element whose enumeration is enforced (PBComposition valuesEnforced:element:).
  - #transitions, #lineage, #versionBinding (binding 'lineage', 'version'), #migrations (aliases, retired,
    storage on an element; retired on the entity): the element's declarations.
- - #dataTypes, #dataExtensions: an entity, or an element, declared by a data module (PBStatements
-   isDataDeclared:)."
+ - #dataTypes, #dataExtensions: an entity declared by a data module (PBStatements isDataDeclared:) reaches
+   #dataTypes; an element so declared reaches #dataTypes when only data_type statements declared it (the statement
+   ids of its provenance are those of data-declared entities), #dataExtensions otherwise (Task 15)."
 PBSemanticWriteGate class >> featuresReachedBy: anOperation in: aModel for: aTypeName
   | entities lineage reached found index |
   (aModel isNil or: [aTypeName isNil]) ifTrue: [^ #()].
@@ -321,6 +326,20 @@ PBSemanticWriteGate class >> _aggregate: anElement of: anEntity over: aLineage
 PBSemanticWriteGate class >> _truthy: aValue
   ^ PBComposition _truthy: aValue.
 
+"Whether every statement that declared the data-declared element anElement is a data_type (Task 14) rather than a
+ data_extension (Task 15): the statement ids of its provenance are all among those of the data-declared entities of
+ aModel (a data type's statement declares its own elements and the inverses it adds to other types)."
+PBSemanticWriteGate class >> _declaredByDataTypes: anElement in: aModel
+  | ids declaring |
+  ids := ((anElement at: 'provenance' ifAbsent: [#()]) ifNil: [#()]) asArray select: [:each |
+    PBStatements isStatementId: each].
+  declaring := Set new.
+  (aModel at: 'entities' ifAbsent: [PBItemMap new]) keysAndValuesDo: [:name :entity |
+    (PBStatements isDataDeclared: entity) ifTrue: [
+      declaring addAll: (((entity at: 'provenance' ifAbsent: [#()]) ifNil: [#()]) asArray select: [:each |
+        PBStatements isStatementId: each])]].
+  ^ ids allSatisfy: [:id | declaring includes: id].
+
 PBSemanticWriteGate class >> _featuresOf: anEntity in: aModel entities: theEntities into: aSet
   | relationship |
   relationship := self _truthy: (anEntity at: 'roles' ifAbsent: [nil]).
@@ -358,7 +377,8 @@ PBSemanticWriteGate class >> _featuresOfElement: anElement in: aModel entities: 
   binding = 'version' ifTrue: [aSet add: #versionBinding].
   (#('aliases' 'retired' 'storage') anySatisfy: [:key | self _truthy: (anElement at: key ifAbsent: [nil])])
     ifTrue: [aSet add: #migrations].
-  (PBStatements isDataDeclared: anElement) ifTrue: [aSet add: #dataExtensions].
+  (PBStatements isDataDeclared: anElement) ifTrue: [
+    aSet add: ((self _declaredByDataTypes: anElement in: aModel) ifTrue: [#dataTypes] ifFalse: [#dataExtensions])].
   target := anElement at: 'target' ifAbsent: [nil].
   (target notNil and: [theEntities includesKey: target]) ifTrue: [
     | other |

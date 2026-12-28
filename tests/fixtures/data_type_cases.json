@@ -1,0 +1,1562 @@
+{
+ "about": "The data-type and reclassification cases of phase 5, Task 14, over the kit's acme_sales (and rc6's fixture module acme_reclass, and acme_service, whose code a case makes loadable only after the type is accepted: source lazy:acme_service). They extend the step language of tests/fixtures/statement_write_cases.json: declare-type {type, supertypes?, elements?, entity?, module?, label?} (rc6 declare_type, protoBaseST proposeType:supertypes:elements:entity:module:; the answer is the new id as text), reclassify {target, type}, record-type {target} (the type name of the entity's record: rc6 type(record).__type_name__, protoBaseST (aSession typeOf: aVersion) name), import-code {module} (the module's code becomes loadable in the process: protoBaseST loads its fixture file and reopens the space over the image's modules; rc6 imports it at the install through its mapping), agent-describe {type, key} (the field of the agent's describe) and agent-list {type} (whether the agent's list_entities lists the type). Run by tests/interop/py_rc6_entity_writes.py (rc6) and tests/unit/_entitycases.st (protoBaseST); the outcomes are compared exactly.",
+ "cases": [
+  {
+   "group": "task14_types",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_record_is_reclassified_between_a_data_type_and_its_data_subtype",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "label": "visit",
+     "elements": [
+      {
+       "name": "day",
+       "kind": "field",
+       "value_type": "date",
+       "required": true,
+       "meaning": "The day of the visit"
+      },
+      {
+       "name": "minutes",
+       "kind": "field",
+       "value_type": "int"
+      },
+      {
+       "name": "summary",
+       "kind": "field",
+       "value_type": "str"
+      },
+      {
+       "name": "customer",
+       "target": "acme.sales.Customer",
+       "cardinality": "0..1",
+       "inverse": "visits",
+       "inverse_cardinality": "many"
+      },
+      {
+       "name": "long",
+       "kind": "computed",
+       "value_type": "bool",
+       "expression": "minutes > 60"
+      },
+      {
+       "name": "positive_minutes",
+       "scope": "entity",
+       "expression": {
+        "ast": [
+         ">",
+         [
+          "attr",
+          "minutes"
+         ],
+         [
+          "const",
+          0
+         ]
+        ]
+       }
+      }
+     ],
+     "entity": {
+      "meaning": "A visit to a customer"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "visit",
+     "label": "visit_ok"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.EmergencyVisit",
+     "label": "emergency",
+     "supertypes": [
+      "acme.service.Visit"
+     ],
+     "elements": [
+      {
+       "name": "severity",
+       "kind": "field",
+       "value_type": "int"
+      }
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "emergency",
+     "label": "emergency_ok"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "attribute",
+     "type": "acme.service.EmergencyVisit",
+     "name": "day",
+     "key": "inherited_from"
+    },
+    {
+     "op": "create",
+     "type": "acme.service.Visit",
+     "with": [
+      [
+       "day",
+       {
+        "date": "2026-12-01"
+       }
+      ],
+      [
+       "minutes",
+       10
+      ]
+     ],
+     "label": "first"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "reclassify",
+     "target": "first",
+     "type": "acme.service.EmergencyVisit"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "update",
+     "target": "first",
+     "with": [
+      [
+       "severity",
+       3
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "record-type",
+     "target": "first"
+    },
+    {
+     "op": "read",
+     "target": "first",
+     "attr": "severity"
+    },
+    {
+     "op": "query",
+     "from": [
+      "extent",
+      "acme.service.Visit"
+     ],
+     "select": [
+      "minutes"
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.service.Visit",
+     "with": [
+      [
+       "day",
+       {
+        "date": "2026-12-02"
+       }
+      ],
+      [
+       "minutes",
+       20
+      ]
+     ],
+     "label": "second"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "reclassify",
+     "target": "second",
+     "type": "acme.service.EmergencyVisit"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "reclassify",
+     "target": "second",
+     "type": "acme.service.Visit"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "record-type",
+     "target": "second"
+    },
+    {
+     "op": "reclassify",
+     "target": "second",
+     "type": "acme.sales.OrderLine"
+    },
+    {
+     "op": "reclassify",
+     "target": "second",
+     "type": "acme.sales.Customer"
+    },
+    {
+     "op": "reclassify",
+     "target": "second",
+     "type": "acme.service.Visit"
+    },
+    {
+     "op": "cells"
+    },
+    {
+     "op": "update",
+     "target": "first",
+     "with": [
+      [
+       "severity",
+       4
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "reclassify",
+     "target": "first",
+     "type": "acme.service.Visit"
+    },
+    {
+     "op": "record-type",
+     "target": "first"
+    }
+   ]
+  },
+  {
+   "group": "task14_types",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_data_subtype_of_a_code_type_inherits_its_defaults_and_intents_and_requires_its_own_role",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "label": "company"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "label": "bob"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "label": "ann"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.sales.WebOrder",
+     "label": "web",
+     "supertypes": [
+      "acme.sales.Order"
+     ],
+     "elements": [
+      {
+       "name": "buyer",
+       "target": "acme.sales.Customer",
+       "cardinality": "one",
+       "inverse": "web_orders",
+       "inverse_cardinality": "many"
+      }
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "web",
+     "label": "web_ok"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.WebOrder",
+     "with": [
+      [
+       "number",
+       9
+      ],
+      [
+       "date",
+       {
+        "date": "2026-01-01"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.WebOrder",
+     "with": [
+      [
+       "number",
+       9
+      ],
+      [
+       "date",
+       {
+        "date": "2026-01-01"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ],
+      [
+       "buyer",
+       {
+        "ref": "ann"
+       }
+      ]
+     ],
+     "label": "web"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "read",
+     "target": "web",
+     "attr": "state"
+    },
+    {
+     "op": "read",
+     "target": "web",
+     "attr": "buyer"
+    },
+    {
+     "op": "invoke",
+     "target": "web",
+     "intent": "confirm"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "read",
+     "target": "web",
+     "attr": "state"
+    },
+    {
+     "op": "record-type",
+     "target": "web"
+    }
+   ]
+  },
+  {
+   "group": "task14_types",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "the_new_types_own_required_field_and_enforced_rule_hold",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "label": "visit",
+     "elements": [
+      {
+       "name": "day",
+       "kind": "field",
+       "value_type": "date",
+       "required": true,
+       "meaning": "The day of the visit"
+      },
+      {
+       "name": "minutes",
+       "kind": "field",
+       "value_type": "int"
+      },
+      {
+       "name": "summary",
+       "kind": "field",
+       "value_type": "str"
+      },
+      {
+       "name": "customer",
+       "target": "acme.sales.Customer",
+       "cardinality": "0..1",
+       "inverse": "visits",
+       "inverse_cardinality": "many"
+      },
+      {
+       "name": "long",
+       "kind": "computed",
+       "value_type": "bool",
+       "expression": "minutes > 60"
+      },
+      {
+       "name": "positive_minutes",
+       "scope": "entity",
+       "expression": {
+        "ast": [
+         ">",
+         [
+          "attr",
+          "minutes"
+         ],
+         [
+          "const",
+          0
+         ]
+        ]
+       }
+      }
+     ],
+     "entity": {
+      "meaning": "A visit to a customer"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "visit",
+     "label": "visit_ok"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.service.Visit",
+     "with": [
+      [
+       "minutes",
+       10
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.service.Visit",
+     "with": [
+      [
+       "day",
+       {
+        "date": "2026-12-01"
+       }
+      ],
+      [
+       "minutes",
+       0
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.service.Visit",
+     "with": [
+      [
+       "day",
+       {
+        "date": "2026-12-01"
+       }
+      ],
+      [
+       "minutes",
+       "ten"
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.service.Visit",
+     "with": [
+      [
+       "day",
+       {
+        "date": "2026-12-01"
+       }
+      ],
+      [
+       "minutes",
+       5
+      ]
+     ],
+     "label": "v"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "read",
+     "target": "v",
+     "attr": "long"
+    },
+    {
+     "op": "reports"
+    }
+   ]
+  },
+  {
+   "group": "task14_types",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "an_agent_proposes_a_type_and_a_person_accepts_it",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "claude",
+      "on_behalf_of": "ann",
+      "activity": "propose"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "data_type",
+     "subject": "acme.service.Visit",
+     "label": "p",
+     "value": {
+      "elements": [
+       {
+        "name": "day",
+        "kind": "field",
+        "value_type": "date"
+       }
+      ],
+      "entity": {
+       "meaning": "A visit to a customer"
+      }
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "claude",
+      "on_behalf_of": "ann",
+      "activity": "propose"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "p"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "tx": "b",
+     "id": "p",
+     "label": "ok"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "agent-describe",
+     "type": "acme.service.Visit",
+     "key": "meaning"
+    },
+    {
+     "op": "agent-describe",
+     "type": "acme.service.Visit",
+     "key": "provenance"
+    },
+    {
+     "op": "agent-list",
+     "type": "acme.service.Visit"
+    },
+    {
+     "op": "statements",
+     "subject": "acme.service.Visit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "claude",
+      "on_behalf_of": "ann",
+      "activity": "propose"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "data_type",
+     "subject": "acme.service.Call",
+     "value": {
+      "elements": [],
+      "colour": "x"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "data_type",
+     "subject": "acme.service.Call",
+     "value": "a text"
+    },
+    {
+     "op": "propose",
+     "kind": "data_type",
+     "subject": "acme.service.Call",
+     "label": "call",
+     "value": {
+      "module": "data:data",
+      "extends": "acme.service.Call",
+      "entity": {
+       "kind": "entity"
+      }
+     }
+    },
+    {
+     "op": "statements",
+     "subject": "acme.service.Call"
+    }
+   ]
+  },
+  {
+   "group": "task14_types",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "what_a_data_type_may_not_declare",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.sales.Customer",
+     "elements": []
+    },
+    {
+     "op": "declare-type",
+     "type": "visit",
+     "elements": []
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "elements": [],
+     "supertypes": [
+      "acme.sales.OrderLine"
+     ]
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "elements": [],
+     "supertypes": [
+      "acme.service.Nothing"
+     ]
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "elements": [
+      {
+       "name": "schedule",
+       "meaning": "Plan it"
+      }
+     ]
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "elements": [
+      {
+       "name": "n",
+       "kind": "computed_stored",
+       "expression": {
+        "ast": [
+         "count",
+         "x"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "elements": [
+      {
+       "name": "n",
+       "kind": "field",
+       "value_type": "int",
+       "default": 1
+      }
+     ]
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "elements": [
+      {
+       "name": "n",
+       "kind": "computed",
+       "languages": [
+        "python"
+       ]
+      }
+     ]
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "supertypes": [
+      "acme.service.Visit",
+      "acme.service.Visit"
+     ]
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "entity": {
+      "supertypes": [
+       "acme.sales.Customer"
+      ]
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "entity": {
+      "kind": "relationship"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "module": "a:b"
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "entity": {
+      "key": [
+       "day"
+      ]
+     },
+     "elements": [
+      {
+       "name": "day",
+       "kind": "field",
+       "value_type": "date"
+      }
+     ]
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "elements": [
+      {
+       "name": "customer",
+       "target": "acme.sales.Customer",
+       "cardinality": "0..1",
+       "inverse": "visits",
+       "inverse_cardinality": "1..*"
+      }
+     ]
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "elements": [
+      {
+       "name": "d",
+       "kind": "field",
+       "value_type": "date"
+      }
+     ],
+     "label": "ok"
+    },
+    {
+     "op": "statements"
+    }
+   ]
+  },
+  {
+   "group": "task14_types",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_data_types_name_is_taken_once",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "label": "visit",
+     "elements": [
+      {
+       "name": "day",
+       "kind": "field",
+       "value_type": "date",
+       "required": true,
+       "meaning": "The day of the visit"
+      },
+      {
+       "name": "minutes",
+       "kind": "field",
+       "value_type": "int"
+      },
+      {
+       "name": "summary",
+       "kind": "field",
+       "value_type": "str"
+      },
+      {
+       "name": "customer",
+       "target": "acme.sales.Customer",
+       "cardinality": "0..1",
+       "inverse": "visits",
+       "inverse_cardinality": "many"
+      },
+      {
+       "name": "long",
+       "kind": "computed",
+       "value_type": "bool",
+       "expression": "minutes > 60"
+      },
+      {
+       "name": "positive_minutes",
+       "scope": "entity",
+       "expression": {
+        "ast": [
+         ">",
+         [
+          "attr",
+          "minutes"
+         ],
+         [
+          "const",
+          0
+         ]
+        ]
+       }
+      }
+     ],
+     "entity": {
+      "meaning": "A visit to a customer"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "visit",
+     "label": "visit_ok"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "elements": [
+      {
+       "name": "day",
+       "kind": "field",
+       "value_type": "date"
+      }
+     ]
+    },
+    {
+     "op": "replace",
+     "id": "visit_ok",
+     "value": {
+      "module": "data:data",
+      "extends": "acme.service.Visit"
+     },
+     "reason": "again"
+    },
+    {
+     "op": "retract",
+     "id": "visit_ok",
+     "reason": "unused"
+    },
+    {
+     "op": "withdraw",
+     "id": "visit_ok",
+     "reason": "unused"
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Call",
+     "label": "c1"
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Call",
+     "label": "c2"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "c1"
+    },
+    {
+     "op": "accept",
+     "id": "c2"
+    }
+   ]
+  },
+  {
+   "group": "task14_types",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_data_type_states_no_validity_yet",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Visit",
+     "elements": [
+      {
+       "name": "day",
+       "kind": "field",
+       "value_type": "date",
+       "required": true,
+       "meaning": "The day of the visit"
+      },
+      {
+       "name": "minutes",
+       "kind": "field",
+       "value_type": "int"
+      },
+      {
+       "name": "summary",
+       "kind": "field",
+       "value_type": "str"
+      },
+      {
+       "name": "customer",
+       "target": "acme.sales.Customer",
+       "cardinality": "0..1",
+       "inverse": "visits",
+       "inverse_cardinality": "many"
+      },
+      {
+       "name": "long",
+       "kind": "computed",
+       "value_type": "bool",
+       "expression": "minutes > 60"
+      },
+      {
+       "name": "positive_minutes",
+       "scope": "entity",
+       "expression": {
+        "ast": [
+         ">",
+         [
+          "attr",
+          "minutes"
+         ],
+         [
+          "const",
+          0
+         ]
+        ]
+       }
+      }
+     ],
+     "entity": {
+      "validity": {
+       "start": "day",
+       "end": "until",
+       "kind": "date"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "group": "task14_types",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_data_type_takes_no_qualifiers_and_names_its_subject",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "data_type",
+     "subject": "acme.service.Visit",
+     "qualifiers": {
+      "region": "north"
+     },
+     "value": {
+      "elements": [
+       {
+        "name": "day",
+        "kind": "field",
+        "value_type": "date"
+       }
+      ]
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "data_type",
+     "subject": "acme.service.Visit",
+     "value": {
+      "module": "data:data",
+      "extends": "acme.service.Other",
+      "entity": {
+       "kind": "entity"
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "data_type",
+     "subject": "acme.service.Visit",
+     "value": {
+      "module": "data:data",
+      "extends": "acme.service.Visit",
+      "entity": {
+       "kind": "entity"
+      },
+      "colour": 1
+     }
+    }
+   ]
+  },
+  {
+   "group": "task14_code_str",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "lazy:acme_service",
+   "name": "code_installed_over_a_data_type_declared_with_str",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Inspection",
+     "label": "insp",
+     "elements": [
+      {
+       "name": "site",
+       "kind": "field",
+       "value_type": "str",
+       "required": true
+      }
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "insp",
+     "label": "insp_ok"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "import-code",
+     "module": "acme_service"
+    },
+    {
+     "op": "install",
+     "module": "acme_service"
+    },
+    {
+     "op": "installed"
+    }
+   ]
+  },
+  {
+   "group": "task14_code_int",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "lazy:acme_service",
+   "name": "code_installed_over_a_data_type_declared_with_int",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.service.Inspection",
+     "label": "insp",
+     "elements": [
+      {
+       "name": "site",
+       "kind": "field",
+       "value_type": "int",
+       "required": true
+      }
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "insp",
+     "label": "insp_ok"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "import-code",
+     "module": "acme_service"
+    },
+    {
+     "op": "install",
+     "module": "acme_service"
+    },
+    {
+     "op": "installed"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.service.Inspection",
+     "with": [
+      [
+       "site",
+       7
+      ]
+     ],
+     "label": "i"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "read",
+     "target": "i",
+     "attr": "site"
+    },
+    {
+     "op": "record-type",
+     "target": "i"
+    }
+   ]
+  },
+  {
+   "group": "task14_reclassify",
+   "database": "rc",
+   "module": "acme_reclass",
+   "source": "acme_reclass",
+   "name": "reclassify_refuses_when_a_link_into_the_entity_would_break_its_target",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.rc.Co",
+     "with": [
+      [
+       "nm",
+       "c"
+      ]
+     ],
+     "label": "co"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "reclassify",
+     "target": "co",
+     "type": "acme.rc.Key"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.rc.Holder",
+     "with": [],
+     "label": "holder"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "link",
+     "source": "holder",
+     "role": "acct",
+     "target": "co"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "reclassify",
+     "target": "co",
+     "type": "acme.rc.Co"
+    },
+    {
+     "op": "units"
+    },
+    {
+     "op": "unlink",
+     "source": "holder",
+     "role": "acct",
+     "target": "co"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "reclassify",
+     "target": "co",
+     "type": "acme.rc.Co"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "record-type",
+     "target": "co"
+    },
+    {
+     "op": "create",
+     "type": "acme.rc.U",
+     "with": [
+      [
+       "x",
+       1
+      ]
+     ],
+     "label": "u"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "reclassify",
+     "target": "u",
+     "type": "acme.rc.S"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "update",
+     "target": "u",
+     "with": [
+      [
+       "label",
+       "hi"
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "record-type",
+     "target": "u"
+    },
+    {
+     "op": "reclassify",
+     "target": "u",
+     "type": "acme.rc.T"
+    },
+    {
+     "op": "reclassify",
+     "target": "u",
+     "type": "acme.rc.U"
+    },
+    {
+     "op": "engine-with",
+     "target": "u",
+     "with": [
+      [
+       "label",
+       null
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "reclassify",
+     "target": "u",
+     "type": "acme.rc.U"
+    }
+   ]
+  },
+  {
+   "group": "task14_reclassify",
+   "database": "rc",
+   "module": "acme_reclass",
+   "source": "acme_reclass",
+   "name": "a_link_racing_a_reclassification_conflicts_it",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.rc.Co",
+     "with": [
+      [
+       "nm",
+       "c"
+      ]
+     ],
+     "label": "co"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "reclassify",
+     "target": "co",
+     "type": "acme.rc.Key"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.rc.Holder",
+     "with": [],
+     "label": "holder"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "reclassify",
+     "tx": "up",
+     "target": "co",
+     "type": "acme.rc.Co"
+    },
+    {
+     "op": "link",
+     "source": "holder",
+     "role": "acct",
+     "target": "co"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "commit",
+     "tx": "up"
+    },
+    {
+     "op": "record-type",
+     "target": "co"
+    }
+   ]
+  }
+ ]
+}

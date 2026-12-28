@@ -27,7 +27,7 @@ Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
 
-Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls marks'.
+Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls marks path held'.
 
 EntityCases class >> json
   ^ (Import from: 'json') JSON.
@@ -41,7 +41,8 @@ EntityCases class >> run: aCasesPath group: aGroup in: aDirectory
     runner := ((case includesKey: 'earlier') or: [case includesKey: 'seed_steps'])
       ifTrue: [self new _seed: aCasesPath case: (case at: 'name') directory: path
         database: (case at: 'database' ifAbsent: ['ew'])]
-      ifFalse: [(self new _policy: (case at: 'policy' ifAbsent: [nil])) _setDirectory: path
+      ifFalse: [((self new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
+        _setDirectory: path
         database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base'])].
     [outcomes := { case at: 'name'. (runner run: (case at: 'steps')) collect: [:outcome | self canonical: outcome] }]
       ensure: [runner close].
@@ -121,7 +122,10 @@ EntityCases class >> _writeString: aString on: aStream
 "=== one case ==="
 
 EntityCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
-  space := PBObjectSpace storage: (PBFileStorage path: aPath).
+  path := aPath.
+  space := held isNil
+    ifTrue: [PBObjectSpace storage: (PBFileStorage path: aPath)]
+    ifFalse: [PBObjectSpace storage: (PBFileStorage path: aPath) directory: self _withoutHeld].
   self _applyPolicy.
   db := space newDatabase: aDatabaseName.
   aModuleName isNil ifFalse: [db run: [:t | t installModule: aModuleName]].
@@ -150,6 +154,57 @@ EntityCases >> _setSteps
 
 EntityCases >> close
   space close.
+
+"=== the data-type and reclassification steps (phase 5, Task 14; tests/fixtures/data_type_cases.json) ==="
+
+"A case whose source is 'lazy:<module>' (Task 14) holds that module's code back until its import-code step: the
+ space's module directory is every loaded module class but the held one's (PBModuleDirectory modules:), as rc6's
+ MAPPING imports the module only at its install."
+EntityCases >> _source: aSourceOrNil
+  held := ((aSourceOrNil isString) and: [aSourceOrNil beginsWith: 'lazy:'])
+    ifTrue: [aSourceOrNil copyFrom: 6 to: aSourceOrNil size] ifFalse: [nil].
+
+EntityCases >> _withoutHeld
+  ^ PBModuleDirectory modules: (PBModule allSubclasses asArray select: [:each |
+    (PBModule _isModuleClass: each) and: [([each moduleName] on: Error do: [:e | e return: nil]) notNil
+      and: [each moduleName ~= held]]]).
+
+"The fixture file of a held module's code."
+EntityCases class >> codeFileOf: aModuleName
+  aModuleName = 'acme_service' ifTrue: [^ '_acmeservice'].
+  ^ Error signal: 'no fixture file for the module ' , aModuleName.
+
+"The session of the current version, as rc6's agent operations read it (operations._snapshot)."
+EntityCases >> _currentSession
+  ^ (db snapshotAt: db history first) semanticSession.
+
+EntityCases >> typeStep: op step: aStep tr: tr session: s
+  op = 'declare-type' ifTrue: [
+    ^ self statement: aStep id: (s proposeType: (aStep at: 'type')
+      supertypes: (self plain: (aStep at: 'supertypes' ifAbsent: [#()]))
+      elements: (self plain: (aStep at: 'elements' ifAbsent: [#()]))
+      entity: (self plain: (aStep at: 'entity' ifAbsent: [nil]))
+      module: (aStep at: 'module' ifAbsent: [nil]))].
+  op = 'reclassify' ifTrue: [s reclassify: (self entity: (aStep at: 'target')) as: (aStep at: 'type'). ^ nil].
+  op = 'record-type' ifTrue: [^ (s typeOf: (self entity: (aStep at: 'target'))) name].
+  op = 'import-code' ifTrue: [| name |
+    "The module's code becomes loadable: its fixture file is loaded, and the space is opened again over the image's
+     module classes (every transaction of the case has ended: a case commits before this step)."
+    Import from: (self class codeFileOf: (aStep at: 'module')).
+    tr isActive ifTrue: [tr abort].
+    name := db name.
+    space close.
+    held := nil.
+    space := PBObjectSpace storage: (PBFileStorage path: path) directory: PBModuleDirectory image.
+    db := space openDatabase: name.
+    txs := Dictionary new.
+    ^ nil].
+  op = 'agent-describe' ifTrue: [
+    ^ self deep: (((PBAgentRead on: self _currentSession) describe: (aStep at: 'type')) at: (aStep at: 'key') ifAbsent: [nil])].
+  op = 'agent-list' ifTrue: [
+    ^ (((PBAgentRead on: self _currentSession) listEntities) at: 'entities') asArray
+      anySatisfy: [:entity | (entity at: 'type_name') = (aStep at: 'type')]].
+  ^ #none.
 
 "=== the statement and note steps (phase 5, Task 13; tests/fixtures/statement_write_cases.json) ==="
 
@@ -368,8 +423,10 @@ EntityCases >> tx: aName
   (tr isNil or: [tr isActive not]) ifTrue: [tr := db newTransaction. txs at: aName put: tr].
   ^ tr.
 
+"The value a label names: its latest binding (a later step that reuses a label rebinds it, as the rc6 runner's
+ dictionary does)."
 EntityCases >> cellOf: aLabel
-  ^ (labels detect: [:a | a key = aLabel]) value.
+  ^ (labels reverse detect: [:a | a key = aLabel]) value.
 
 EntityCases >> labelOf: aCellName
   ^ (labels detect: [:a | a value = aCellName] ifNone: [nil]) ifNil: [self class unlabelled: aCellName] ifNotNil: [:a | a key].
@@ -685,6 +742,8 @@ EntityCases >> step: aStep
   (self reportStep: op step: aStep tr: tr session: s) ifNotNil: [:answer | answer == #none ifFalse: [^ answer]]
     ifNil: [^ nil].
   (self statementStep: op step: aStep tr: tr session: s) ifNotNil: [:answer | answer == #none ifFalse: [^ answer]]
+    ifNil: [^ nil].
+  (self typeStep: op step: aStep tr: tr session: s) ifNotNil: [:answer | answer == #none ifFalse: [^ answer]]
     ifNil: [^ nil].
   op = 'units' ifTrue: [
     ^ ((tr _readLog preconditions collect: [:p | self unitForm: p key]) asArray

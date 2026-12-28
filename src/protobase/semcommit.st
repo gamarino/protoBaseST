@@ -464,7 +464,7 @@ PBSemanticCommit class >> reportsInto: anObjects current: aCurrentObjects state:
   ^ out.
 
 PBSemanticCommit class >> auditStatementChanges: aTransaction
-  | session stored final found |
+  | session stored final found fresh snapshot storedItems own families refusal |
   PBPurity checkNotHoldingRoot: 'the audit of a transaction''s statement changes'.
   session := aTransaction semanticSession.
   final := session _verified.
@@ -474,11 +474,42 @@ PBSemanticCommit class >> auditStatementChanges: aTransaction
     ifNil: [(aTransaction database snapshotAt: aTransaction snapshotRef) semanticSession _verified].
   found := PBMigrations rulesReaudited: stored after: final.
   found isEmpty ifTrue: [^ self].
-  ^ PBNotSupportedError signal: (PBNotSupportedError
-    semanticGateText: 'semantic/migrations.py:2263 audit_transaction (the structural rule '
-      , (PBMigrations ruleName: found first first constraint: (found first at: 2))
-      , ', which this transaction''s statement changes make stricter over the stored data)'
-    task: 15).
+  "The rules of a type this transaction's statements declare (a data type accepted; phase 5, Task 14) are audited
+   here: the version read stores no entity of the type, so each is newly structural over an empty family. Any other
+   rule a statement change makes stricter is a promotion, a migration or a data extension: Task 15's."
+  fresh := found select: [:each | ((stored at: 'entities') includesKey: each first) not].
+  snapshot := aTransaction database snapshotAt: aTransaction snapshotRef.
+  families := Dictionary new.
+  fresh do: [:each |
+    families at: each first ifAbsentPut: [PBMigrations familyRecords: final type: each first transaction: snapshot]].
+  (fresh size = found size and: [families allSatisfy: [:family | family last isEmpty]]) ifFalse: [| other |
+    other := (found reject: [:each | fresh includes: each]) ifEmpty: [found].
+    ^ PBNotSupportedError signal: (PBNotSupportedError
+      semanticGateText: 'semantic/migrations.py:2263 audit_transaction (the structural rule '
+        , (PBMigrations ruleName: other first first constraint: (other first at: 2))
+        , ', which this transaction''s statement changes make stricter over the stored data)'
+      task: 15)].
+  storedItems := session _storedStatementItems.
+  own := session _ownStatementItems.
+  refusal := nil.
+  fresh do: [:each | | rule report exceptions |
+    rule := PBMigrations ruleName: each first constraint: (each at: 2).
+    report := PBRules _report: rule kind: 'audit' version: snapshot version checked: 0 conforming: 0 exempted: 0
+      violators: #().
+    aTransaction _stageCommitAudit: rule report: report.
+    exceptions := ((PBRules exempted: storedItems rule: rule) asSet
+      addAll: (PBRules exempted: storedItems , own rule: rule); yourself) size.
+    (exceptions > 0 and: [refusal isNil]) ifTrue: [refusal := { rule. each at: 2. report. exceptions }]].
+  families do: [:family | PBMigrations readThrough: aTransaction names: family first].
+  refusal isNil ifTrue: [^ self].
+  ^ PBValidationError signal: 'The structural rule ' , (PBStatements repr: (refusal at: 1))
+    , ((PBStatements _truthy: ((refusal at: 2) at: 'meaning' ifAbsent: [nil]))
+      ifTrue: [' (' , ((refusal at: 2) at: 'meaning') , ')'] ifFalse: [''])
+    , ', which this transaction adds, does not hold over the stored data under the composition the transaction '
+    , 'commits: at version ' , ((refusal at: 3) at: 'version') printString , ', 0 violator(s) () and '
+    , (refusal at: 4) printString , ' exception(s) in force: nothing stricter takes effect over stored data without an '
+    , 'audit.  Give those entities conforming values first, or add the rule without the statement changes that it '
+    , 'does not hold under.'.
 
 "=== at commit ===================================================================="
 

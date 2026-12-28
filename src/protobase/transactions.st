@@ -1040,6 +1040,25 @@ PBTransaction >> _addAuditReport: aRule report: aReport
       done := self _stage: (state withAudit: aRule report: aReport) over: state in: reports].
     nil].
 
+"Stage the audit report aReport of aRule at commit (PBSemanticCommit auditStatementChanges:, the audit of a new data
+ type's rules; phase 5, Task 14), as _addAuditReport:report: does but under the commit's own #ending claim, where no
+ semantic operation starts (decision P5-32): the key aRule of __semanticReports (or the absent root) is recorded, and
+ the report staged before the commit freezes the reports."
+PBTransaction >> _stageCommitAudit: aRule report: aReport
+  | table unit |
+  table := PBSemanticSession reportTableValue: (objects getAt: PBSemanticSession reportsRoot)
+    root: PBSemanticSession reportsRoot.
+  table isNil
+    ifTrue: [
+      unit := self _rootUnit: PBSemanticSession reportsRoot.
+      self _observe: unit token: [PBTokens of: PBTxState missing]]
+    ifFalse: [
+      unit := PBUnit kind: #key root: PBSemanticSession reportsRoot key: aRule index: nil.
+      (self _readLog includes: unit) ifFalse: [self _record: unit expected: (table _unitToken: #key key: aRule)]].
+  "Under the commit's #ending claim: no staging step of any thread runs here (decision P5-32)."
+  reports swap: [:current | current withAudit: aRule report: aReport].
+  ^ nil.
+
 "The report state an audit stages over: refused once the commit froze it (_stagingState's text)."
 PBTransaction >> _stagingReports
   | state |

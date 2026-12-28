@@ -706,7 +706,44 @@ PBObjectView >> _lookup: aName
  otherwise (a space)."
 PBObjectView >> _readContext
   context isNil ifFalse: [^ context].
-  ^ PBReadContext implicit: nil source: ((reader respondsTo: #getMutable:) ifTrue: [reader] ifFalse: [nil]).
+  ^ PBReadContext implicit: self _implicitBlock
+    source: ((reader respondsTo: #getMutable:) ifTrue: [reader] ifFalse: [nil]).
+
+"The implicit parents a plain view gives an entity record read outside a semantic session (decision P5-16, G4; rc6
+ gives every instance of a semantic class its implicit parent in any read, its type name, then a data type's
+ supertypes): an entity record (a PBEntityRecord, or a stored record of a type with no class here, a PBOpaqueAtom)
+ whose type the verified catalog of the version the reader reads describes takes its type name, then, for a data
+ type, its supertypes; a PBEntityRecord whose type no catalog describes takes its type name (a code type needs no
+ catalog: PBEntityReader class >> codeImplicitBlock); any other record takes none. The catalog is read only for an
+ entity record, once per lookup, from the version a transaction read (no precondition is recorded) or the
+ snapshot's; a version whose catalog cannot be verified gives no catalog."
+PBObjectView >> _implicitBlock
+  | model asked |
+  asked := false.
+  ^ [:aNode | | typeName entity opaque |
+    opaque := aNode isClassObject not and: [aNode isKindOf: PBOpaqueAtom].
+    (opaque or: [aNode isClassObject not and: [aNode isKindOf: (Smalltalk at: #PBEntityRecord)]])
+      ifFalse: [nil]
+      ifTrue: [
+        typeName := aNode _pbRecordTypeName.
+        asked ifFalse: [model := self _verifiedModelOrNil. asked := true].
+        entity := model isNil ifTrue: [nil] ifFalse: [(model at: 'entities') at: typeName ifAbsent: [nil]].
+        entity isNil
+          ifTrue: [opaque ifTrue: [nil] ifFalse: [{ typeName }]]
+          ifFalse: [
+            ((Smalltalk at: #PBStatements) isDataDeclared: entity)
+              ifTrue: [{ typeName } , ((entity at: 'supertypes' ifAbsent: [#()]) ifNil: [#()]) asArray]
+              ifFalse: [{ typeName }]]]].
+
+"The verified model of the version the view's reader reads (a transaction's: the version it read), nil for a space or
+ a version whose catalog is absent or cannot be verified."
+PBObjectView >> _verifiedModelOrNil
+  ^ [| snapshot |
+     snapshot := (reader isKindOf: (Smalltalk at: #PBTransaction))
+       ifTrue: [reader database snapshotAt: reader snapshotRef]
+       ifFalse: [(reader isKindOf: (Smalltalk at: #PBSnapshot)) ifTrue: [reader] ifFalse: [nil]].
+     snapshot isNil ifTrue: [nil] ifFalse: [(Smalltalk at: #PBSemanticStore) verifiedModelOf: snapshot]]
+    on: PBDBError do: [:e | e return: nil].
 
 "The context the view was made with (record:reader:context:), nil for a plain view: what its inherited lookups take
  as implicit parents (a plain view's take none, as before)."

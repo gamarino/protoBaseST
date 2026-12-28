@@ -78,6 +78,7 @@ Import from: 'protobase/semgate'.
 Import from: 'protobase/semsession'.
 Import from: 'protobase/install'.
 Import from: 'protobase/entities'.
+Import from: 'protobase/entitytype'.
 Import from: 'protobase/constraints'.
 Import from: 'protobase/entitywrites'.
 Import from: 'protobase/semcommit'.

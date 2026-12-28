@@ -812,8 +812,41 @@ PBSemanticSession >> supersede: anAtom at: anInstant with: aChanges
 
 "A reclassification reaches the features of the type left and of the type taken."
 PBSemanticSession >> reclassify: aHandle as: aTypeName
+  PBIntentContext checkNotRunning.
   self _gate: #reclassify about: aHandle.
-  ^ self _gate: #reclassify for: aTypeName.
+  self _gate: #reclassify for: aTypeName.
+  ^ (PBEntityWriter on: self) reclassify: aHandle as: aTypeName.
+
+"--- types as values (decision D110 approach B, P5-24; entitytype.st) ---"
+
+"The PBEntityType of the current type aTypeName of the session's composed catalog, code or data (rc6 Schema.entity's
+ texts for a name that is no type, or a retired one)."
+PBSemanticSession >> typeNamed: aTypeName
+  ^ self _reading: [
+  | model found |
+  model := self _verified.
+  found := (aTypeName isString and: [aTypeName isSymbol not])
+    ifTrue: [(model at: 'entities') at: aTypeName ifAbsent: [nil]] ifFalse: [nil].
+  found isNil ifTrue: [
+    ^ PBValidationError signal: 'The semantic catalog describes no type ' , (PBStatements repr: aTypeName)].
+  (PBMigrations isRetired: found) ifTrue: [
+    ^ PBValidationError signal: 'The semantic catalog describes no current type ' , (PBStatements repr: aTypeName)
+      , ': it is retired'].
+  ^ PBEntityType named: aTypeName model: model session: self.]
+
+"The PBEntityType of the type of aVersionOrHandle's record: a version read from the session (its record's type), or
+ a handle (the record its cell holds in the version the session reads, read as get reads it). The rc6 counterpart
+ is type(record).__type_name__ (decision P5-24: no unary #type on a version, which answers field names)."
+PBSemanticSession >> typeOf: aVersionOrHandle
+  ^ self _reading: [
+  | typeName |
+  typeName := (aVersionOrHandle isClassObject not and: [aVersionOrHandle isKindOf: PBMutableObject])
+    ifTrue: [self _typeOfRecord: ((PBEntityReader on: self) versionAt: aVersionOrHandle name)]
+    ifFalse: [self _typeOfRecord: aVersionOrHandle].
+  typeName isNil ifTrue: [
+    ^ PBValidationError signal: 'typeOf: takes an entity version read from the session, or a handle, not '
+      , (PBRegistryRoots _pyTypeName: aVersionOrHandle)].
+  ^ self typeNamed: typeName.]
 
 "Set the note aName of the entity aHandle (a handle, or a version of an entity from the session) to aValue, a
  canonical value; nil removes it (session.py note :399; spec section 10.2, D82; phase 5, Task 13). A note lives in the
@@ -860,8 +893,12 @@ PBSemanticSession >> propose: aKind about: aSubject value: aValue qualifiers: aQ
   (anEvidence notNil and: [(PBStatements _isSequence: anEvidence) not]) ifTrue: [
     ^ PBValidationError signal: 'evidence is a sequence of references, each a str'].
   item := PBItemMap new.
+  "The agent interface's spelling of proposeType: (D110): a data_type states {supertypes, elements, entity}."
   item at: 'id' put: PBStatements newStatementId; at: 'kind' put: aKind; at: 'subject' put: aSubject;
-    at: 'value' put: (PBStatements canonical: aValue); at: 'status' put: 'proposed'.
+    at: 'value' put: (aKind = 'data_type'
+      ifTrue: [PBStatements dataTypeValue: aSubject value: aValue]
+      ifFalse: [PBStatements canonical: aValue]);
+    at: 'status' put: 'proposed'.
   (PBStatements _isFalsy: aQualifiers) ifFalse: [| qualifiers |
     (PBStatements _isMap: aQualifiers) ifFalse: [
       ^ PBValidationError signal: 'qualifiers is a map, not a ' , (PBCatalogModel pyTypeName: aQualifiers)].
@@ -885,6 +922,9 @@ PBSemanticSession >> accept: aStatementId reason: aReason
   target := self _target: aStatementId wanted: 'proposed'.
   item := PBItemMap new.
   #('kind' 'subject' 'value' 'qualifiers' 'evidence') do: [:k | (target includesKey: k) ifTrue: [item at: k put: (target at: k)]].
+  "The acceptance of a data statement enforces the value types of the stored fields it states (mark_data_extension)."
+  (PBStatements dataKinds includes: (item at: 'kind')) ifTrue: [
+    item at: 'value' put: (PBStatements markDataExtension: (PBStatements _plainItem: (item at: 'value') field: nil))].
   item at: 'id' put: PBStatements newStatementId; at: 'status' put: 'accepted'; at: 'supersedes' put: aStatementId.
   aReason isNil ifFalse: [item at: 'reason' put: aReason].
   ^ self _writeStatement: item changes: true.
@@ -898,6 +938,9 @@ PBSemanticSession >> replace: aStatementId with: aValue reason: aReason
   reason := self _reason: aReason what: 'A replacement'.
   self _gateStatement: #replace on: aStatementId wanted: 'in force'.
   target := self _target: aStatementId wanted: 'in force'.
+  (target at: 'kind') = 'data_type' ifTrue: [
+    ^ PBValidationError signal: 'The data type ' , (PBStatements repr: aStatementId) , ' is never replaced: the type '
+      , 'and the names it declared stay declared; extend the type (extend), or declare a migration'].
   item := PBItemMap new.
   #('kind' 'subject' 'qualifiers') do: [:k | (target includesKey: k) ifTrue: [item at: k put: (target at: k)]].
   item at: 'id' put: PBStatements newStatementId; at: 'value' put: (PBStatements canonical: aValue);
@@ -914,6 +957,10 @@ PBSemanticSession >> retract: aStatementId reason: aReason
   reason := self _reason: aReason what: 'A retraction'.
   self _gateStatement: #retract on: aStatementId wanted: 'in force'.
   target := self _target: aStatementId wanted: 'in force'.
+  (target at: 'kind') = 'data_type' ifTrue: [
+    ^ PBValidationError signal: 'The data type ' , (PBStatements repr: aStatementId) , ' is never retracted: its name '
+      , 'and the names it declared are perennial; retire the type with a migration (declare_migration("retire", '
+      , (PBStatements repr: (target at: 'subject')) , '))'].
   item := PBItemMap new.
   #('kind' 'subject' 'qualifiers') do: [:k | (target includesKey: k) ifTrue: [item at: k put: (target at: k)]].
   item at: 'id' put: PBStatements newStatementId; at: 'status' put: 'retracted'; at: 'supersedes' put: aStatementId;
@@ -971,7 +1018,12 @@ PBSemanticSession >> _target: aStatementId wanted: aWanted
 PBSemanticSession >> _writeStatement: anItem changes: isChanging
   | tr |
   tr := self _writingTransaction.
-  PBStatements checkWrite: anItem model: self _verified.
+  "A data statement is checked with the statements the writer sees (stored and its own), and against the module
+   classes of the space's directory (decision P5-17)."
+  (PBStatements dataKinds includes: (anItem at: 'kind' ifAbsent: [nil]))
+    ifTrue: [PBStatements checkWrite: anItem model: self _verified
+      statements: self _storedStatementItems , self _ownStatementItems directory: tr database space moduleDirectory]
+    ifFalse: [PBStatements checkWrite: anItem model: self _verified].
   ((anItem at: 'kind') = 'verified_query' and: [#('proposed' 'accepted') includes: (anItem at: 'status')]) ifTrue: [
     self _checkVerifiedReads: (anItem at: 'value')].
   isChanging ifTrue: [
@@ -1042,9 +1094,26 @@ PBSemanticSession >> proposeExtensionOf: aTypeName elements: anElements entity: 
 PBSemanticSession >> proposeType: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil
   ^ self proposeType: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil module: nil.
 
+"Propose the new entity type aTypeName as data (session.py declare_type :357; decision D110, P5-14): a statement of
+ the kind data_type about aTypeName whose value is the Extension item of the data module data:<aModule> ('data' when
+ nil) declaring the type with aSupertypes (entity types of the model, code or data), anElements (S1-D descriptors,
+ intents and invariants, or items of the neutral model; an expression may be given as text) and the descriptive
+ entity-level fields anEntity (meaning, label, help, synonyms: a map or an Array of Associations); answer its id.
+ accept: makes it compose in layer 2; its records are then created, read, queried, noted and reclassified through the
+ session as a code type's (no class is built: decision P5-15). Refused: a name that is taken, perennial, or a type a
+ module class of the space's directory declares (P5-17); a supertype unknown, retired or a relationship; behaviour
+ (an intent), a maintained aggregate, a default. Never retracted nor replaced."
 PBSemanticSession >> proposeType: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil module: aModuleOrNil
+  | value item |
+  PBIntentContext checkNotRunning.
   self _gate: #proposeType for: nil.
-  ^ self _gateStatement: #propose kind: 'data_type'.
+  self _gateStatement: #propose kind: 'data_type'.
+  value := PBStatements dataTypeItem: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil
+    module: aModuleOrNil.
+  item := PBItemMap new.
+  item at: 'id' put: PBStatements newStatementId; at: 'kind' put: 'data_type'; at: 'subject' put: aTypeName;
+    at: 'value' put: value; at: 'status' put: 'proposed'.
+  ^ self _writeStatement: item changes: false.
 
 PBSemanticSession >> proposeMigration: anOperation about: aSubject to: aToOrNil conversion: aConversionOrNil reason: aReason
   self _gate: #proposeMigration for: nil.

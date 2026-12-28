@@ -61,6 +61,12 @@ def _load_rc6_module(file_name: str) -> dict:
     if file_name.startswith("kit:"):
         name = file_name[len("kit:"):]
         return {name: f"docs.kit.semantic.{name}"}
+    if file_name.startswith("lazy:"):               # the module's code imported only when an install needs it, as
+        name = file_name[len("lazy:"):]               # rc6's MAPPING imports it (Task 14: a data type accepted before
+        path = f"rc6_lazy_{name}"                     # the code that declares its name is loadable)
+        if not any(isinstance(f, _LazySource) and f.path == path for f in sys.meta_path):
+            sys.meta_path.insert(0, _LazySource(path, name))
+        return {"acme_sales": "docs.kit.semantic.acme_sales", name: path}
     if file_name.startswith("tutorial-path:"):      # the same, imported by its bare name with examples/tutorial on
         name = file_name[len("tutorial-path:"):]      # sys.path, as rc6's docs/kit/semantic/erp_experiment.py imports
         import examples.tutorial                      # erp_model and erp_sales (erp_sales imports erp_model; Task 12)
@@ -88,6 +94,28 @@ def _load_rc6_module(file_name: str) -> dict:
 
 
 _MAPPINGS: dict = {}
+
+
+class _LazySource:
+    """A finder and loader of the import path ``path``: rc6's tests/unit/semantic_modules/<file_name>.py from the tag,
+    executed when first imported (Task 14; no file written)."""
+
+    def __init__(self, path: str, file_name: str):
+        self.path, self.file_name = path, file_name
+
+    def find_spec(self, fullname, path=None, target=None):
+        import importlib.util
+        return importlib.util.spec_from_loader(fullname, self) if fullname == self.path else None
+
+    def create_module(self, spec):
+        return None
+
+    def exec_module(self, module):
+        source = subprocess.run(["git", "-C", os.environ["RC6_REPO"], "show",
+                                 f"{os.environ['RC6_TAG_COMMIT']}:tests/unit/semantic_modules/{self.file_name}.py"],
+                                check=True, capture_output=True, text=True).stdout
+        module.__file__ = f"<rc6>/tests/unit/semantic_modules/{self.file_name}.py"
+        exec(compile(source, module.__file__, "exec"), module.__dict__)
 
 
 def _unlabelled(text: str) -> str:
@@ -325,6 +353,26 @@ class Case:
     def sid(self, spec: str) -> str:
         return self.labels.get(spec, spec)
 
+    def type_step(self, op: str, step: dict, tr, s):
+        """The data-type and reclassification steps of Task 14, or NotImplemented."""
+        if op == "declare-type":
+            options = {key: step[key] for key in ("supertypes", "elements", "entity", "module") if key in step}
+            return self.statement(step, s.declare_type(step["type"], **options))
+        if op == "reclassify":
+            s.reclassify(self.entity(step["target"]), step["type"])
+            return None
+        if op == "record-type":             # the type name of the entity's record
+            return type(s.get(self.entity(step["target"])).record).__type_name__
+        if op == "import-code":             # the mapping imports the module's code at its install
+            return None
+        if op == "agent-describe":
+            from proto_db.agent import operations
+            return self.deep(operations.describe(self.db, step["type"]).get(step["key"]))
+        if op == "agent-list":
+            from proto_db.agent import operations
+            return step["type"] in [e["type_name"] for e in operations.list_entities(self.db)["entities"]]
+        return NotImplemented
+
     def statement_step(self, op: str, step: dict, tr, s):
         """The statement and note steps of Task 13, or NotImplemented."""
         if op == "begin":                   # the named transaction, attributed with "attribution" (null: none)
@@ -402,6 +450,9 @@ class Case:
         if op == "bad-policy":              # a space given an acceptance policy that is no callable
             ObjectSpace(MemoryStorage(), accept_policy=step["value"])
             return None
+        answer = self.type_step(op, step, tr, s)
+        if answer is not NotImplemented:
+            return answer
         if op == "snapshot-propose":
             snapshot = semantic(self.db.snapshot_at(tr.snapshot_ref))
             return snapshot.propose(step["kind"], step["subject"], step["value"])

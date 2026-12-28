@@ -1210,6 +1210,12 @@ PBStatements class >> newStatementId
  and data_extension: Task 15; data_type: Task 14) are those tasks': the session's gate refuses those kinds before
  this check runs."
 PBStatements class >> checkWrite: anItem model: aModel
+  ^ self checkWrite: anItem model: aModel statements: nil directory: nil.
+
+"checkWrite:model:, a data_type that states a value checked with aStatements too (the items the writer sees: stored
+ and its own; rc6 check_statement's statements=) and the module classes of aDirectoryOrNil (the space's module
+ directory, the code agreement of decision P5-17; phase 5, Task 14)."
+PBStatements class >> checkWrite: anItem model: aModel statements: aStatements directory: aDirectoryOrNil
   | kind status stating qualifiers evidence reason value |
   kind := anItem at: 'kind' ifAbsent: [nil].
   ((self _isText: kind) and: [self statementKinds includes: kind]) ifFalse: [
@@ -1226,6 +1232,8 @@ PBStatements class >> checkWrite: anItem model: aModel
     self _checkValue: aModel kind: kind value: value.
     kind = 'rule_level' ifTrue: [
       self _checkRuleLevelCheckable: aModel subject: (anItem at: 'subject') level: value].
+    kind = 'data_type' ifTrue: [
+      self _checkDataStatement: aModel item: anItem statements: aStatements directory: aDirectoryOrNil].
     (kind = 'defined_concept' and: [(self _isFalsy: qualifiers) not]) ifTrue: [
       ^ self _invalid: self qualifiedConceptRefusal].
     (kind = 'defined_concept' and: [value notNil]) ifTrue: [| subject dot |
@@ -1357,7 +1365,7 @@ PBStatements class >> _checkSubject: aModel kind: aKind subject: aSubject statin
       ^ self _invalid: 'the subject ' , (self repr: aSubject) , ' is not ''module:name'' of an installed module'].
     ^ self].
   aKind = 'defined_concept' ifTrue: [^ self _checkFree: aModel subject: aSubject stating: isStating].
-  aKind = 'data_type' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:309 _check_new_type_name'].
+  aKind = 'data_type' ifTrue: [^ self _checkNewTypeName: aModel subject: aSubject stating: isStating].
   resolved := self resolveSubject: aSubject in: entities.
   (resolved isNil and: [aKind = 'data_extension']) ifTrue: [
     ^ self _invalid: 'a data module extends a type of the model, and ' , (self repr: aSubject)
@@ -1496,7 +1504,8 @@ PBStatements class >> _checkValue: aModel kind: aKind value: aValue
         , 'reason), both non-empty str, not ' , (self repr: aValue)].
     ^ self].
   aKind = 'migration' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:546 _check_migration'].
-  ^ self _laterTask: aKind check: 'semantic/statements.py:560-623 the data extension and data type checks'.
+  aKind = 'data_type' ifTrue: [^ self _checkDataType: aValue].
+  ^ self _laterTask: aKind check: 'semantic/statements.py:596 _check_data_extension and :626 mark_data_extension'.
 
 "rc6 canonical(aValue) for a statement's value and qualifiers: a map (a Dictionary, a PBItemMap) becomes a PBFrozenDict
  in its key order (PBItemMap keysOf:), at any depth, then the whole is made canonical (PBCodec canonical:, which
@@ -1538,9 +1547,9 @@ PBStatements class >> runAcceptPolicy: aPolicy statement: anItem attribution: an
 
 "The Statement record of the stamped item anItem, unsaved (statement_record, :1783): no field written empty (absent
  qualifiers, evidence, supersedes and reason are omitted; a nil value is kept when given); the attribution written
- as a map, empty when the commit declared none (D95); the evidence a tuple. The value of a migration, a
- data_extension or a data_type (a record) is Task 15's and 14's: their kinds are refused by the write gate. Engine
- code: the item's values are canonical already."
+ as a map, empty when the commit declared none (D95); the evidence a tuple; the value of a data_type its Extension
+ record (extensionRecord:; phase 5, Task 14). The value of a migration and of a data_extension (a record) is Task
+ 15's: their kinds are refused by the write gate. Engine code: the item's values are canonical already."
 PBStatements class >> recordOf: anItem
   | fields |
   fields := OrderedCollection new.
@@ -1552,8 +1561,265 @@ PBStatements class >> recordOf: anItem
       name = 'evidence' ifTrue: [value := PBTuple withAll: value asArray. value asArray isEmpty ifTrue: [skip := true]].
       name = 'qualifiers' ifTrue: [
         value isEmpty ifTrue: [skip := true] ifFalse: [value := self _frozenMaps: (self _dictOf: value)]].
+      (name = 'value' and: [(self dataKinds includes: (anItem at: 'kind' ifAbsent: [nil])) and: [self _isMap: value]])
+        ifTrue: [value := self extensionRecord: value].
       skip ifFalse: [fields add: name -> value]]].
   ^ PBStatement withFields: fields asArray.
+
+"=== data types (phase 5, Task 14; statements.py :334 _check_new_type_name, :596 _check_data_extension, :609
+ _check_data_type, :626 mark_data_extension, :651 extension_item, :687 data_type_item, :712 data_type_value, :990
+ _check_data_statement, :1054 _check_new_type_supertypes, :1074 _check_class_name_free; catalog/model.py :600
+ check_extension_item, :608 extension_record) =============================================================="
+
+"DATA_TYPE_KEYS: the keys of the value a proposal of a data_type states (the agent interface's and propose's spelling)."
+PBStatements class >> dataTypeKeys
+  ^ #('elements' 'entity' 'module' 'supertypes').
+
+"_check_new_type_name (:334): the subject of a data_type is a persisted type name (two or more dotted ASCII
+ identifiers) and, when it states a value, a free one: no type of the model holds it (a code type, a data type, or a
+ retired type, whose name is perennial) and no named enumeration."
+PBStatements class >> _checkNewTypeName: aModel subject: aSubject stating: isStating
+  | found |
+  (PBTypeRegistry isValidName: aSubject) ifFalse: [
+    ^ self _invalid: 'the subject of a ''data_type'' statement is the name of the new type, a type name of two or '
+      , 'more dotted identifiers such as ''acme.service.Visit'', not ' , (self repr: aSubject)].
+  isStating ifFalse: [^ self].
+  found := (aModel at: 'entities') at: aSubject ifAbsent: [nil].
+  found notNil ifTrue: [
+    (PBMigrations isRetired: found) ifTrue: [
+      ^ self _invalid: (self repr: aSubject) , ' is the name of a retired type: its name is perennial and never names '
+        , 'another type; choose another name'].
+    ^ self _invalid: 'the model already declares the type ' , (self repr: aSubject) , '; to add elements to it, extend '
+      , 'it (extend, a ''data_extension'' statement), or choose another name for a new type'].
+  (((aModel at: 'enumerations' ifAbsent: [nil]) ifNil: [PBItemMap new]) includesKey: aSubject) ifTrue: [
+    ^ self _invalid: (self repr: aSubject) , ' is the name of an enumeration of the model; a type takes a name no type '
+      , 'and no enumeration holds'].
+  ^ self.
+
+"_check_data_extension (:596) as _check_data_type runs it: aValue is the item of an Extension record
+ (check_extension_item) whose module is data:<module>."
+PBStatements class >> _checkDataExtensionShape: aValue
+  | module |
+  PBCatalogModel _checkRecord: PBCatalogExtension item: aValue path: 'extension'.
+  module := aValue at: 'module'.
+  ((module beginsWith: self dataModulePrefix) and: [module size > self dataModulePrefix size]) ifFalse: [
+    ^ self _invalid: 'the module of a data extension is ''data:<module>'', not ' , (self repr: module)].
+  ^ self.
+
+"_check_data_type (:609): the value of a data_type is the item of an Extension record of a data module whose
+ entity-level kind is entity."
+PBStatements class >> _checkDataType: aValue
+  | kind |
+  ((aValue isKindOf: PBItemMap) or: [aValue isMemberOf: Dictionary]) ifFalse: [
+    ^ self _invalid: 'the value of a ''data_type'' statement declares the type: {"supertypes", "elements", "entity"} '
+      , '(write it with declare_type, or propose it with that value), not ' , (self repr: aValue)].
+  self _checkDataExtensionShape: aValue.
+  kind := (aValue at: 'entity' ifAbsent: [PBItemMap new]) at: 'kind' ifAbsent: ['entity'].
+  kind = 'entity' ifFalse: [
+    ^ self _invalid: 'a ''data_type'' statement declares an entity type (its entity-level kind is ''entity''), not '
+      , (self repr: kind) , '; relationship types are declared by code'].
+  ^ self.
+
+"_plain_item (:639): aValue as an item of the neutral model: every map a PBItemMap in its order (an Array of
+ Associations, the S5-W spelling, included), every sequence an Array; under a field that holds canonical values
+ (default, examples, examples_conforming, examples_violating, ext) kept as given."
+PBStatements class >> plainItem: aValue
+  ^ self _plainItem: aValue field: nil.
+
+PBStatements class >> _plainItem: aValue field: aFieldOrNil
+  (#('default' 'examples' 'examples_conforming' 'examples_violating' 'ext') includes: aFieldOrNil) ifTrue: [^ aValue].
+  aValue isClassObject ifTrue: [^ aValue].
+  ((self _isAssociations: aValue) or: [self _isMap: aValue]) ifTrue: [| out |
+    out := PBItemMap new.
+    (self _isAssociations: aValue)
+      ifTrue: [aValue do: [:a | out at: a key put: (self _plainItem: a value field: a key)]]
+      ifFalse: [(self _keysOf: aValue) do: [:k | out at: k put: (self _plainItem: (aValue at: k) field: k)]].
+    ^ out].
+  (self _isSequence: aValue) ifTrue: [^ aValue asArray collect: [:each | self _plainItem: each field: nil]].
+  ^ aValue.
+
+"An element of a data module given as a S1-D declaration (a descriptor, an intent, an invariant: its neutral item,
+ as a module's declaration writes it) or as an item (a map), as an item; anything else is answered as it is, for
+ the item checks to refuse."
+PBStatements class >> _elementItem: anElement
+  anElement isClassObject ifTrue: [^ anElement].
+  (anElement isKindOf: PBInvariant) ifTrue: [^ anElement element: 'entity'].
+  ((anElement isKindOf: PBDescriptor) or: [anElement isKindOf: PBIntent]) ifTrue: [^ anElement element].
+  ^ anElement.
+
+"extension_item (:651): the Extension item of the data module aModule ('data' when nil) that extends aTypeName with
+ anElements (items, or S1-D declarations; an expression given as text is parsed into its tree, {ast: tree}) and the
+ entity-level fields anEntity; the structure checked (_check_data_extension)."
+PBStatements class >> extensionItem: aTypeName elements: anElements entity: anEntityOrNil module: aModuleOrNil
+  | module items value |
+  module := aModuleOrNil isNil ifTrue: ['data'] ifFalse: [aModuleOrNil].
+  ((self _isText: module) and: [module notEmpty and: [(module includes: $:) not]]) ifFalse: [
+    ^ self _invalid: 'the name of a data module is a non-empty str without '':'', not ' , (self repr: module)].
+  ((self _isText: aTypeName) and: [aTypeName notEmpty]) ifFalse: [
+    ^ self _invalid: 'a data extension extends a type name (a non-empty str), not ' , (self repr: aTypeName)].
+  (self _isSequence: anElements) ifFalse: [
+    ^ self _invalid: 'the elements of a data extension are a sequence of items, not ' , (self repr: anElements)].
+  items := anElements asArray collect: [:each | | element item |
+    element := self _elementItem: each.
+    ((self _isMap: element) or: [self _isAssociations: element]) ifFalse: [
+      ^ self _invalid: 'an element of a data extension is a mapping of its fields, not ' , (self repr: element)].
+    item := self plainItem: element.
+    (self _isText: (item at: 'expression' ifAbsent: [nil])) ifTrue: [
+      item at: 'expression' put: (PBItemMap new at: 'ast' put: (PBExpressionText parse: (item at: 'expression'));
+        yourself)].
+    item].
+  value := PBItemMap new.
+  value at: 'module' put: self dataModulePrefix , module; at: 'extends' put: aTypeName.
+  (self _isFalsy: anEntityOrNil) ifFalse: [
+    ((self _isMap: anEntityOrNil) or: [self _isAssociations: anEntityOrNil]) ifFalse: [
+      ^ self _invalid: 'the entity-level fields of a data extension are a mapping, not ' , (self repr: anEntityOrNil)].
+    value at: 'entity' put: (self plainItem: anEntityOrNil)].
+  items isEmpty ifFalse: [value at: 'elements' put: items].
+  self _checkDataExtensionShape: value.
+  ^ value.
+
+"data_type_item (:687): the Extension item of the data module aModule that declares the new entity type aTypeName
+ (decision D110): {module: data:<module>, extends, entity: {kind: entity, supertypes?, ...anEntity}, elements?}; its
+ structure checked here, what the model allows when the statement is written (checkWrite:...)."
+PBStatements class >> dataTypeItem: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil module: aModuleOrNil
+  | supertypes entity stated value |
+  (self _isSequence: aSupertypes) ifFalse: [
+    ^ self _invalid: 'the supertypes of a data type are a sequence of type names, not ' , (self repr: aSupertypes)].
+  supertypes := aSupertypes asArray.
+  ((supertypes allSatisfy: [:each | (self _isText: each) and: [each notEmpty]]) and: [supertypes asSet size = supertypes size])
+    ifFalse: [
+      ^ self _invalid: 'the supertypes of a data type are distinct type names (non-empty str), not '
+        , (self repr: supertypes)].
+  (anEntityOrNil notNil and: [((self _isMap: anEntityOrNil) or: [self _isAssociations: anEntityOrNil]) not]) ifTrue: [
+    ^ self _invalid: 'the entity-level fields of a data type are a mapping, not ' , (self repr: anEntityOrNil)].
+  entity := anEntityOrNil isNil ifTrue: [PBItemMap new] ifFalse: [self plainItem: anEntityOrNil].
+  stated := _PBNames sorted: (#('kind' 'supertypes') select: [:k | entity includesKey: k]).
+  stated isEmpty ifFalse: [
+    ^ self _invalid: 'a data type states its supertypes as ''supertypes'' and is an entity type; its entity-level '
+      , 'fields do not state ' , (self repr: stated)].
+  value := PBItemMap new.
+  value at: 'kind' put: 'entity'.
+  supertypes isEmpty ifFalse: [value at: 'supertypes' put: supertypes].
+  (self _keysOf: entity) do: [:k | value at: k put: (entity at: k)].
+  value := self extensionItem: aTypeName elements: anElements entity: value module: aModuleOrNil.
+  self _checkDataType: value.
+  ^ value.
+
+"data_type_value (:712): the Extension item of a data_type proposal whose value is given as {supertypes?, elements?,
+ entity?, module?} (dataTypeItem:...); a value already in that form (it states extends) is answered as its plain
+ item. Any other key is refused naming the keys it takes."
+PBStatements class >> dataTypeValue: aTypeName value: aValue
+  | unexpected |
+  ((self _isMap: aValue) or: [self _isAssociations: aValue]) ifFalse: [
+    ^ self _invalid: 'the value of a ''data_type'' statement is {"supertypes", "elements", "entity"}, not '
+      , (self repr: aValue)].
+  (self _isAssociations: aValue) ifFalse: [
+    (aValue includesKey: 'extends') ifTrue: [^ self plainItem: aValue]].
+  ((self _isAssociations: aValue) and: [aValue anySatisfy: [:a | a key = 'extends']]) ifTrue: [^ self plainItem: aValue].
+  unexpected := _PBNames sorted: ((self _isAssociations: aValue)
+    ifTrue: [(aValue collect: [:a | a key]) reject: [:k | self dataTypeKeys includes: k]]
+    ifFalse: [(self _keysOf: aValue) asArray reject: [:k | self dataTypeKeys includes: k]]).
+  unexpected isEmpty ifFalse: [
+    ^ self _invalid: 'the value of a ''data_type'' statement takes only the keys ' , (self repr: self dataTypeKeys)
+      , '; ' , (', ' join: (unexpected collect: [:k | self repr: k])) , (unexpected size = 1 ifTrue: [' is'] ifFalse: [' are'])
+      , ' not one of them'].
+  ^ [:map | self dataTypeItem: aTypeName supertypes: (map at: 'supertypes' ifAbsent: [#()])
+      elements: (map at: 'elements' ifAbsent: [#()]) entity: (map at: 'entity' ifAbsent: [nil])
+      module: (map at: 'module' ifAbsent: ['data'])] value: (self plainItem: aValue).
+
+"mark_data_extension (:626): aValue (the value of a data statement, as an acceptance of this revision writes it) with
+ value_types_enforced true when it states a stored field with a value type (compose.py states_typed_field), so the
+ value types of the fields it states are enforced; unchanged otherwise. A copy: the proposal's value is kept."
+PBStatements class >> markDataExtension: aValue
+  | out |
+  out := PBItemMap new.
+  (self _keysOf: aValue) do: [:k | out at: k put: (aValue at: k)].
+  (PBComposition statesTypedField: (PBItemMap new at: 'extensions' put: { aValue }; yourself))
+    ifTrue: [out at: 'value_types_enforced' put: true].
+  ^ out.
+
+"extension_record (catalog/model.py :608): the Extension record of the checked item aValue, unsaved."
+PBStatements class >> extensionRecord: aValue
+  PBCatalogModel _checkRecord: PBCatalogExtension item: aValue path: 'extension'.
+  ^ PBCatalogModel _build: PBCatalogExtension item: aValue.
+
+"_check_new_type_supertypes (:1054): the supertypes of the data type aValue are current entity types of aModel."
+PBStatements class >> _checkNewTypeSupertypes: aModel value: aValue
+  ((aValue at: 'entity' ifAbsent: [PBItemMap new]) at: 'supertypes' ifAbsent: [#()]) do: [:supertype |
+    | found |
+    found := (aModel at: 'entities') at: supertype ifAbsent: [nil].
+    found isNil ifTrue: [
+      ^ self _invalid: 'the supertype ' , (self repr: supertype) , ' of ' , (self repr: (aValue at: 'extends'))
+        , ' is no such type of the model; a supertype is a type the code declares or a data type accepted before'].
+    ((found at: 'kind' ifAbsent: [nil]) = 'relationship' or: [found includesKey: 'roles']) ifTrue: [
+      ^ self _invalid: 'the supertype ' , (self repr: supertype) , ' of ' , (self repr: (aValue at: 'extends'))
+        , ' is a relationship; a data type is an entity type and specializes entity types only'].
+    (PBMigrations isRetired: found) ifTrue: [
+      ^ self _invalid: 'the supertype ' , (self repr: supertype) , ' of ' , (self repr: (aValue at: 'extends'))
+        , ' is retired: a retired type takes no new subtypes']].
+  ^ self.
+
+"_check_class_name_free (:1074), read as decision P5-17 (G5): a data type is not named like a type the code of
+ this space declares (a module class of the space's module directory, aDirectoryOrNil: PBModuleDirectory image
+ when nil) or a class registered in PBTypeRegistry under that name: its records would be read with a shape the
+ catalog does not describe. A module class whose declaration signals declares nothing here."
+PBStatements class >> _checkClassNameFree: aTypeName directory: aDirectoryOrNil
+  | directory classes |
+  (PBTypeRegistry isRegistered: aTypeName) ifTrue: [
+    ^ self _invalid: (self repr: aTypeName) , ' is the type name of the Smalltalk class '
+      , (PBTypeRegistry classForTag: aTypeName) name , ', which PBTypeRegistry registers; a type declared as data '
+      , 'takes a name no code uses (install that code''s module instead, or choose another name)'].
+  directory := aDirectoryOrNil isNil ifTrue: [PBModuleDirectory image] ifFalse: [aDirectoryOrNil].
+  (directory respondsTo: #_classes) ifFalse: [^ self].
+  directory _classes do: [:module |
+    | extensions |
+    extensions := PBModule _answerOf: module to: #extensions.
+    (extensions isClassObject not and: [(extensions isKindOf: Array) or: [extensions isKindOf: OrderedCollection]])
+      ifTrue: [
+        extensions do: [:extension |
+          (extension isClassObject and: [(PBModule _answerOf: extension to: #typeName) = aTypeName]) ifTrue: [
+            ^ self _invalid: (self repr: aTypeName) , ' is the type name of the Smalltalk class ' , extension name
+              , ' (module ' , ((PBModule _answerOf: module to: #moduleName) ifNil: [module name]) , '), which a '
+              , 'module of this space''s directory declares; a type declared as data takes a name no code uses '
+              , '(install that code''s module instead, or choose another name)']]]].
+  ^ self.
+
+"_check_data_statement (:990) for a data_type that states a value: it names its subject, takes no qualifiers, its
+ supertypes are current types and its name no code's (P5-17); what it declares is what a data module may declare
+ (_checkedExtensions:statements:, with the data statements in force of aStatements); it composes with the
+ statements in force (PBDataLayerRefusal re-signalled, any other refusal named so); it reuses no perennial name and
+ no defined concept's name in the composition with it; the catalog with it accepted is checked as an install's
+ (check_enforceable), and what it declares can be evaluated (check_expressions, D90). A data_extension is Task 15's."
+PBStatements class >> _checkDataStatement: aModel item: anItem statements: aStatements directory: aDirectoryOrNil
+  | value subject code statements data added trial composed module |
+  value := anItem at: 'value'.
+  subject := anItem at: 'subject'.
+  (value at: 'extends') = subject ifFalse: [
+    ^ self _invalid: 'a data type''s subject is the type it declares, ' , (self repr: (value at: 'extends')) , ', not '
+      , (self repr: subject)].
+  (self _isFalsy: (anItem at: 'qualifiers' ifAbsent: [nil])) ifFalse: [
+    ^ self _invalid: 'a data type changes the model for every view; it takes no qualifiers'].
+  self _checkNewTypeSupertypes: aModel value: value.
+  self _checkClassNameFree: subject directory: aDirectoryOrNil.
+  code := PBSemanticStore codeModel: aModel.
+  statements := aStatements isNil ifTrue: [#()] ifFalse: [aStatements asArray].
+  data := (self applicable: statements qualifiers: nil) first select: [:each | self dataKinds includes: (each at: 'kind')].
+  module := value at: 'module'.
+  added := PBItemMap new.
+  added at: module put: (PBItemMap new at: 'extensions' put: { value }; yourself).
+  self _checkedExtensions: (code at: 'entities') statements: data , { anItem }.
+  trial := PBItemMap new.
+  (self _keysOf: anItem) do: [:k | trial at: k put: (anItem at: k)].
+  trial at: 'status' put: 'accepted'; at: 'transaction' put: nil; at: 'sequence' put: (1 bitShift: 62).
+  composed := [self compose: statements , { trial } into: code]
+    on: PBValidationError do: [:e |
+      (e isKindOf: PBDataLayerRefusal) ifTrue: [e pass].
+      e return: (self _invalid: 'the data type does not compose with the statements in force: ' , e messageText)].
+  PBMigrations reusedNames: (aModel at: 'entities') modules: added model: composed.
+  PBMigrations conceptNames: (aModel at: 'entities') modules: added model: composed.
+  (Smalltalk at: #PBConstraints) checkEnforceable: (composed at: 'entities').
+  (Smalltalk at: #PBConstraints) checkExpressions: (composed at: 'entities') modules: { module }.
+  ^ self.
 
 "=== the precedence of inherited elements (_Precedence, :1346) ======================================"
 

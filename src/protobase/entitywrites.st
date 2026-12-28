@@ -723,6 +723,137 @@ PBEntityWriter >> _update: aHandleOrVersion changes: aPairs
   rekeys do: [:each | self _rekey: (each at: 1) info: (each at: 2) raw: (each at: 3) old: (each at: 4) new: (each at: 5)].
   ^ nil.
 
+"Reclassify the entity aHandleOrVersion as aTypeName (rc6 Operations.reclassify, entities.py :2017; phase 5, Task
+ 14): a new record of aTypeName in the same cell holding the same state and persisted parents. aTypeName is an entity
+ type the cell's type is, or a supertype of (the cell is named for a type and holds an entity of it or of a subtype);
+ the record holds only what aTypeName declares, and every required field of it (a default does not count: a
+ reclassification keeps only what the record stores); each end of the current type with an inverse links a type
+ aTypeName is; a link without an inverse into the entity whose declared target the current type satisfies and
+ aTypeName does not refuses it (_checkInbound:...). The same type writes nothing. rc6 _check_instantiable and
+ _check_not_disjoint refuse an abstract, complete or disjoint type: the gate refuses those features (Task 16)."
+PBEntityWriter >> reclassify: aHandleOrVersion as: aTypeName
+  ^ self _atomic: [self _reclassify: aHandleOrVersion as: aTypeName].
+
+PBEntityWriter >> _reclassify: aHandleOrVersion as: aTypeName
+  | handle where found record current entity cellType declared state stray missing new schema |
+  handle := self _handle: aHandleOrVersion where: 'reclassify'.
+  where := 'reclassify(' , (PBStatements repr: handle name) , ', ' , (PBStatements repr: aTypeName) , ')'.
+  found := self _record: handle where: where.
+  record := found first.
+  current := found last.
+  schema := self schema.
+  entity := self _entity: aTypeName.
+  (entity includesKey: 'roles') ifTrue: [
+    ^ PBValidationError signal: where , ': ' , (PBStatements repr: aTypeName)
+      , ' is a relationship; an entity is reclassified as an entity type'].
+  cellType := (PBMigrations cellTypeName: handle name) ifNil: [''].
+  (self _is: aTypeName a: cellType) ifFalse: [
+    ^ PBValidationError signal: where , ': the cell is named for ' , (PBStatements repr: cellType)
+      , ', and holds an entity of that type or one of its subtypes; ' , (PBStatements repr: aTypeName) , ' is not one'].
+  aTypeName = current ifTrue: [^ nil].
+  declared := Set new.
+  (self _elementsOf: aTypeName) do: [:element |
+    declared add: (PBEndIndex storageKey: schema type: aTypeName name: (element at: 'name'))].
+  state := record state.
+  stray := (state keys asArray reject: [:key |
+    (declared includes: key) or: [(self class lineageKeys includes: key) or: [PBObject parentsApiNames includes: key]]]).
+  stray isEmpty ifFalse: [
+    ^ PBValidationError signal: where , ': the record holds ' , (PBConstraints pyNames: (_PBNames sorted: stray))
+      , ', which ' , (PBStatements repr: aTypeName) , ' does not declare; a reclassification keeps every stored value'].
+  missing := ((self _elementsOf: aTypeName) select: [:element | | value |
+    ((element includesKey: 'target') not and: [(element at: 'kind' ifAbsent: ['field']) = 'field'
+      and: [(element at: 'required' ifAbsent: [false]) == true]])
+      and: [value := self _stored: (PBEndIndex storageKey: schema type: aTypeName name: (element at: 'name')) in: record.
+        PBEntityReader _isUnset: value]]) collect: [:element | element at: 'name'].
+  missing isEmpty ifFalse: [
+    missing := _PBNames sorted: missing asArray.
+    ^ PBConstraints missingRequired: missing type: aTypeName
+      text: where , ': ' , (PBStatements repr: aTypeName) , ' requires ' , (PBConstraints pyNames: missing)
+        , ', which the record does not hold'
+      cell: handle name].
+  (self _elementsOf: current) do: [:element | | inverse back |
+    inverse := (element includesKey: 'target') ifTrue: [element at: 'inverse' ifAbsent: [nil]] ifFalse: [nil].
+    back := inverse isNil ifTrue: [nil] ifFalse: [self _element: (element at: 'target') name: inverse].
+    (back notNil and: [(self _is: aTypeName a: (back at: 'target')) not]) ifTrue: [
+      ^ PBValidationError signal: where , ': the end ' , (PBStatements repr: (element at: 'name'))
+        , ' is the inverse of ' , (element at: 'target') , '.' , inverse , ', which links a '
+        , (PBStatements repr: (back at: 'target')) , '; ' , (PBStatements repr: aTypeName) , ' is not one']].
+  (self _is: aTypeName a: current) ifFalse: [
+    self _checkInbound: handle current: current type: aTypeName where: where].
+  new := (PBEntityRecord typeName: aTypeName state: state parents: record _persistedParents)
+    _publishStorage: record _storage.
+  self _set: handle record: new.
+  ^ nil.
+
+"LINEAGE_KEYS (entities.py :1072): the keys a record holds its lineage links under (validtime.st)."
+PBEntityWriter class >> lineageKeys
+  ^ #('~predecessors' '~successors').
+
+"Whether an entity of aCurrent satisfies the declared target aTarget and one of aTypeName does not (rc6 _stops)."
+PBEntityWriter >> _stops: aCurrent type: aTypeName target: aTarget
+  ^ (self _is: aCurrent a: aTarget) and: [(self _is: aTypeName a: aTarget) not].
+
+"rc6 _check_inbound (entities.py :2060): refuse the reclassification of aHandle from aCurrent to aTypeName (not a
+ subtype of aCurrent) while a link without an inverse designates it through an end or a role whose declared target
+ aCurrent satisfies and aTypeName does not (the links with an inverse are checked through the entity's own ends).
+ Only the cells that can hold such a link are read, each through the transaction (a CELL precondition), with the
+ cell names (CELL_NAMES): a link committed concurrently conflicts the reclassification."
+PBEntityWriter >> _checkInbound: aHandle current: aCurrent type: aTypeName where: aWhere
+  | entities broken tr names schema |
+  schema := self schema.
+  entities := self model at: 'entities'.
+  broken := OrderedCollection new.
+  (PBCatalogModel _keysOf: entities) do: [:owner | | entity |
+    entity := entities at: owner.
+    (((entity at: 'retired' ifAbsent: [false]) == true) or: [PBComposition atomsInEnds: entity]) ifFalse: [
+      (self _elementsOf: owner) do: [:element | | target |
+        ((element includesKey: 'target') and: [(PBStatements _truthy: (element at: 'inherited_from' ifAbsent: [nil])) not])
+          ifTrue: [
+            target := element at: 'target'.
+            ((self _isRelationship: target) and: [(PBComposition atomsInEnds: (entities at: target))])
+              ifTrue: [
+                ((entities at: target) at: 'roles' ifAbsent: [#()]) do: [:role |
+                  ((PBStatements _truthy: (role at: 'inverse' ifAbsent: [nil]))
+                      or: [(role at: 'name') = (element at: 'inverse' ifAbsent: [nil])]) ifFalse: [
+                    (self _stops: aCurrent type: aTypeName target: (role at: 'target')) ifTrue: [
+                      broken addLast: { owner. element at: 'name'. role at: 'name'. role at: 'target' }]]]]
+              ifFalse: [
+                ((PBStatements _truthy: (element at: 'inverse' ifAbsent: [nil])) not
+                    and: [self _stops: aCurrent type: aTypeName target: target]) ifTrue: [
+                  broken addLast: { owner. element at: 'name'. nil. target }]]]]]].
+  broken isEmpty ifTrue: [^ self].
+  tr := self _transaction.
+  names := tr mutableNames.
+  broken do: [:each | | owner end role target holders prefixes |
+    owner := each at: 1. end := each at: 2. role := each at: 3. target := each at: 4.
+    holders := PBComposition subtypesOf: owner in: self model.
+    prefixes := Set new.
+    holders do: [:kind | prefixes addAll: (PBComposition linearizationOf: kind in: self model)].
+    names do: [:name | | stored record |
+      (prefixes includes: (PBMigrations cellTypeName: name)) ifTrue: [
+        stored := tr getMutable: name.
+        (holders includes: (PBMigrations typeNameOf: stored)) ifTrue: [
+          record := reader convert: stored entity: (PBMutableObject name: name) schema: schema.
+          ((self _linked: (self _stored: (PBEndIndex storageKey: schema type: owner name: end) in: record) role: role)
+              anySatisfy: [:found | found name = aHandle name]) ifTrue: [
+            ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: name) , ' links it through ' , owner , '.'
+              , end , (role isNil ifTrue: [''] ifFalse: ['.' , role]) , ', which designates a '
+              , (PBStatements repr: target) , ', and ' , (PBStatements repr: aTypeName) , ' is not one; unlink it first']]]]].
+  ^ self.
+
+"The handles a stored end value designates (rc6 _linked): the handle of a one end (bound or not), the members of a
+ collection (entries unwrapped); with aRoleOrNil, the value of that role of each relationship atom it holds."
+PBEntityWriter >> _linked: aValue role: aRoleOrNil
+  | members |
+  (PBEntityReader _isUnset: aValue) ifTrue: [^ #()].
+  members := (aValue isClassObject not and: [(aValue isKindOf: PBList) or: [(aValue isKindOf: PBSet)
+      or: [aValue isKindOf: PBIndexedCollection]]])
+    ifTrue: [| out | out := OrderedCollection new. aValue do: [:e | out addLast: (PBExpressionEvaluator unwrapEntry: e)]. out asArray]
+    ifFalse: [{ aValue }].
+  aRoleOrNil isNil ifFalse: [
+    members := (members select: [:m | PBExpressionEvaluator _isAtom: m]) collect: [:m | self _stored: aRoleOrNil in: m]].
+  ^ (members collect: [:m | self _handleOf: m]) reject: [:h | h isNil].
+
 "Link (isAdd) or unlink aTarget to the role aRole of aSource: both ends and every maintained aggregate along the
  inverses (rc6 Operations.link)."
 PBEntityWriter >> link: aSource role: aRole target: aTarget add: isAdd
