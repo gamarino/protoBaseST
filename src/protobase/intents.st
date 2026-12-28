@@ -143,6 +143,15 @@ PBIntentContext >> _value: aPBIntent arguments: anArguments
   names allButFirst do: [:each | keywords at: each put: (anArguments at: each)].
   ^ block value: self value: (anArguments at: names first) value: keywords.
 
+"Whether invoke answers the target's current version for aResult (rc6 Operations.invoke: a DBObject of the
+ receiver's class, the receiver included, entities.py:2132): the receiver itself, this context (the intent's
+ receiver here, rc6's self) or its version, or a record of the receiver's type (Task 11 fix round 1)."
+PBIntentContext >> _answersTheTarget: aResult
+  aResult isClassObject ifTrue: [^ false].
+  (aResult == self or: [aResult == version]) ifTrue: [^ true].
+  (aResult isKindOf: PBEntityRecord) ifFalse: [^ false].
+  ^ aResult typeName = version record typeName.
+
 "Whether aResult is a new record of the receiver's type: a record, not the receiver's, of the same type."
 PBIntentContext >> _isNewRecord: aResult
   aResult isClassObject ifTrue: [^ false].
@@ -255,7 +264,7 @@ PBEntityWriter >> _invoke: aName on: aTarget call: aPBCall
       , ': ' , (PBStatements repr: typeName) , ' has no intent named ' , (PBStatements repr: aName)].
   context := PBIntentContext writer: self target: handle version: version resolved: hit.
   result := context _run: hit value call: aPBCall.
-  (context _isNewRecord: result) ifTrue: [^ reader versionAt: handle name].
+  (context _answersTheTarget: result) ifTrue: [^ reader versionAt: handle name].
   ^ result.
 
 "rc6 _check_requires: the intent's requires on aRecord, the target's current version: false (absent counts false) is

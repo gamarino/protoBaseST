@@ -489,40 +489,63 @@ PBTransaction >> attribution
 "=== the semantic layer's hooks (phase 5, Task 6) =============================="
 
 "The field version the semantic layer bound for the entity of the cell aName in this transaction, nil when
- none (rc6 semantic_field_version, transactions.py:3596). PBUserError when the transaction is not active."
+ none (rc6 semantic_field_version, transactions.py:3596, under the transaction's lock). Read under a session read's
+ claim (_reading:), taken in the swap that checks the transaction, so no operation of another thread starts between
+ the check and the read: it never reads a binding an operation in progress may still undo (decision P5-32; Task 11
+ fix round 1). PBUserError when the transaction is not active or another thread holds an operation or a staging
+ claim on it."
 PBTransaction >> semanticFieldVersion: aName
-  | map |
-  self _activeState.
-  map := semanticVersions value.
-  ^ (map includesKey: aName) ifTrue: [map at: aName] ifFalse: [nil].
+  ^ self _reading: [| map |
+    self _activeState.
+    map := semanticVersions value.
+    (map includesKey: aName) ifTrue: [map at: aName] ifFalse: [nil]].
 
 "Store aRecord as the field version of the cell aName when the one stored is anExpected (nil: none stored),
  compared by identity; answer the one stored afterwards (rc6 set_semantic_field_version, transactions.py:3607,
- a compare-and-set). PBUserError when the transaction is not active. Inside a semantic operation of this thread the
- version bound before is remembered in the operation's claim, so the operation's undo restores it (rc6
- _semantic_undo.versions; phase 5, Task 11)."
+ a compare-and-set under the transaction's lock). PBUserError when the transaction is not active.
+
+ The check of the claim and the compare-and-set are one step (decision P5-32; Task 11 fix round 1): inside a
+ semantic operation of this thread they run under its claim, which excludes every other thread, and the version
+ bound before is remembered in the claim, so the operation's undo restores it (rc6 _semantic_undo.versions);
+ outside one, the call takes a staging claim for the compare-and-set (_underStagingClaim:), in the swap that checks
+ the transaction as any write does. An operation of another thread is refused while it holds; it is never
+ interleaved between the check and the set, where its undo would erase the binding."
 PBTransaction >> setSemanticFieldVersion: aName expected: anExpected record: aRecord
-  | answer mine |
-  self _activeState.
+  | mine |
   mine := self _scopeToken.
-  (mine notNil and: [(mine at: 2) == #operation]) ifTrue: [
-    bookkeeping swap: [:st | | claim undo |
-      self _checkWrite: st.
-      claim := st claim.
-      undo := claim at: 6.
-      (undo includesKey: aName)
-        ifTrue: [st]
-        ifFalse: [| map had |
-          map := semanticVersions value.
-          had := map includesKey: aName.
-          st withClaim: { #operation. claim at: 2. claim at: 3. claim at: 4. claim at: 5.
-            undo _with: aName value: { had. had ifTrue: [map at: aName] ifFalse: [nil] } }]]].
+  (mine notNil and: [(mine at: 2) == #operation]) ifFalse: [
+    ^ self _underStagingClaim: [
+      self _betweenClaimAndBinding.
+      self _bindFieldVersion: aName expected: anExpected record: aRecord]].
+  bookkeeping swap: [:st | | claim undo |
+    self _checkWrite: st.
+    claim := st claim.
+    undo := claim at: 6.
+    (undo includesKey: aName)
+      ifTrue: [st]
+      ifFalse: [| map had |
+        map := semanticVersions value.
+        had := map includesKey: aName.
+        st withClaim: { #operation. claim at: 2. claim at: 3. claim at: 4. claim at: 5.
+          undo _with: aName value: { had. had ifTrue: [map at: aName] ifFalse: [nil] } }]].
+  self _betweenClaimAndBinding.
+  ^ self _bindFieldVersion: aName expected: anExpected record: aRecord.
+
+"The compare-and-set of setSemanticFieldVersion:expected:record:, run under a claim of this thread."
+PBTransaction >> _bindFieldVersion: aName expected: anExpected record: aRecord
+  | answer |
   semanticVersions swap: [:map | | current |
     current := (map includesKey: aName) ifTrue: [map at: aName] ifFalse: [nil].
     current == anExpected
       ifTrue: [answer := aRecord. map _with: aName value: aRecord]
       ifFalse: [answer := current. map]].
   ^ answer.
+
+"A seam between the claim a field-version binding holds and its compare-and-set: nothing here. A test subclass
+ pauses in it to drive another thread's call into that window deterministically (tests/unit/semantic_tx_reads.st,
+ Task 11 fix round 1); the claim makes that call a refusal."
+PBTransaction >> _betweenClaimAndBinding
+  ^ self.
 
 "The value of the root aName, one whose name starts with '__' (reserved for the format: the semantic
  catalog, statements, reports, notes, the module list), in the version this transaction started from, nil
@@ -889,20 +912,27 @@ PBTransaction >> _stagingState
  claim, restored after the step. Inside an operation of this thread, whose claim already excludes every other
  thread, the compare-and-set runs under it."
 PBTransaction >> _stage: aNext over: aState
-  | mine token previous installed |
+  | mine |
   mine := self _scopeToken.
   (mine notNil and: [(mine at: 2) == #operation]) ifTrue: [
     self _checkWrite: bookkeeping value.
     ^ installs value: aNext ifCurrent: aState].
+  ^ self _underStagingClaim: [installs value: aNext ifCurrent: aState].
+
+"aBlock's value with this thread holding a staging claim on the transaction ({ #staging. token. the claim it
+ found }), taken in the swap that checks the claim as any write does (_checkWrite:) and restored after aBlock: a
+ session read of this thread keeps its claim. While it holds, every call of another thread is refused (decision
+ P5-32). Outside an operation of this thread only."
+PBTransaction >> _underStagingClaim: aBlock
+  | token previous |
   token := { self. #staging }.
   bookkeeping swap: [:st | previous := (self _checkWrite: st) claim. st withClaim: { #staging. token. previous }].
-  [installed := installs value: aNext ifCurrent: aState] ensure: [
+  ^ [aBlock value] ensure: [
     bookkeeping swap: [:st | | claim |
       claim := st claim.
       ((claim isKindOf: Array) and: [(claim at: 1) == #staging and: [(claim at: 2) == token]])
         ifTrue: [st withClaim: previous]
         ifFalse: [st]]].
-  ^ installed.
 
 "The commit's start (_commitThrough:, after the #preparing swap): the install state is frozen, so every later read
  of it by the commit (the intention test, the pre-pass, the build, the written atoms, the adoption) reads one value,

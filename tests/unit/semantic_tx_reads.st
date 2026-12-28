@@ -1,4 +1,4 @@
-"EXPECT: ok 37"
+"EXPECT: ok 39"
 "A semantic session over a transaction (phase 5, Task 6; plan S5-W 'semantic(tr)'; proto_db v2.0.0rc6
  semantic/session.py semantic :112, _read :187, _notes_of :390, version :653; transactions.py _notes_unit :4008,
  _semantic_notes :4020, semantic_field_version :3596, set_semantic_field_version :3607, new_transaction :2816,
@@ -26,8 +26,23 @@ Import from: '_check'.
 Import from: 'protobase/modules/erp_model'.
 Import from: '_entitycases'.
 
+Object subclass: #SeamCompetitor.
+"The value of aBlock on the actor's own thread, or { the refusal's class name. its text }."
+SeamCompetitor >> answer: aBlock
+  ^ [aBlock value] on: Error do: [:e | e return: { e class name. e messageText }].
+
+"A transaction that runs a block once, on the binding thread, in the window between the claim a field-version
+ binding holds and its compare-and-set (PBTransaction >> _betweenClaimAndBinding; Task 11 fix round 1)."
+PBTransaction subclass: #BindingSeamTransaction instanceVariableNames: 'hook'.
+BindingSeamTransaction >> hook: aBlock
+  hook := Atom on: aBlock.
+BindingSeamTransaction >> _betweenClaimAndBinding
+  | block |
+  hook isNil ifFalse: [block := hook value. hook swap: [:old | nil]. block isNil ifFalse: [block value]].
+  ^ super _betweenClaimAndBinding.
+
 | c json refusal scratch tree made written deal ann pat space db tr s snap sn units report conflictUnit b a first
-  second cas row read readBack history attribution tutorial crossed ran support bump viaAnn names |
+  second cas seam recorded go inside other row read readBack history attribution tutorial crossed ran support bump viaAnn names |
 c := Check new.
 json := (Import from: 'json') JSON.
 "The class and text of what aBlock signals, or 'no error'."
@@ -57,6 +72,34 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/plain').
    (tr semanticFieldVersion: 'x') == second }.
  c that: 'rc6 test_semantic_field_version_compare_and_set' is: cas equals: { nil. true. true. true. true }.
  tr abort.
+ "P5-32, Task 11 fix round 1: the claim check and the compare-and-set of a binding are one step. In the window
+  between them (the seam), another thread starts an operation that remembers 'x' unbound in its undo, waits there
+  and then fails. Were the window open, the operation would start, the binding would land, and the operation's undo
+  would erase it; the claim refuses the operation at its start instead (rc6 holds its lock for the check and the
+  set, transactions.py:3607-3625). No timing: the window is a hook, each step waits for the one before it."
+ seam := BindingSeamTransaction _on: db.
+ recorded := Future new. go := Future new.
+ seam hook: [
+   other := SeamCompetitor new asActor answer: [| entered answer |
+     entered := false.
+     answer := [seam _semanticOperation: [
+         seam setSemanticFieldVersion: 'x' expected: second record: second.
+         entered := true. recorded resolve: #entered.
+         go waitWithin: 60000.
+         Error signal: 'the operation fails after the binding landed']]
+       on: Error do: [:e | e return: { e class name. e messageText }].
+     entered ifFalse: [recorded resolve: #refused].
+     answer].
+   "The operation either remembered 'x' and waits (the window open), or was refused at its start."
+   inside := recorded waitWithin: 60000].
+ cas := seam setSemanticFieldVersion: 'x' expected: nil record: first.
+ go resolve: true.
+ c that: 'a field-version binding holds the transaction from its check to its compare-and-set: another thread''s operation started in that window is refused (P5-32)'
+   is: { (other waitWithin: 60000) first. ((other waitWithin: 60000) last includesSubstring: 'P5-32'). inside }
+   equals: { #PBUserError. true. #refused }.
+ c that: '... and the binding stays: no operation''s undo erased it'
+   is: { cas == first. (seam semanticFieldVersion: 'x') == first } equals: #(true true).
+ seam abort.
  c that: 'semantic_field_version on an ended transaction is PBUserError (rc6 _check_active)'
    is: (refusal value: [tr semanticFieldVersion: 'x']) first equals: #PBUserError.
  c that: 'set_semantic_field_version on an ended transaction is PBUserError'

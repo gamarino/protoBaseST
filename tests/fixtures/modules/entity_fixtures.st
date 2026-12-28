@@ -84,6 +84,28 @@ EwLateMaker class >> typeName ^ 'ew.Maker'.
 EwLateMaker class >> descriptors
   ^ { PBAggregateDescriptor named: 'made_count' with: { 'over' -> 'made'. 'count' -> true. 'maintained' -> true } }.
 
+"ew_intents (depends on ew_base; phase 5, Task 11 fix round 1): the Smalltalk version of
+ tests/interop/rc6_entity_modules/ew_intents.py: ew.Box, whose intents answer the receiver (itself: the context,
+ its_record: the context's record; both rc6's return self), a new record of its type (unchanged, bumped) or a value
+ (label_of)."
+PBModule subclass: #EwIntentsModule.
+EwIntentsModule class >> moduleName ^ 'ew_intents'.
+EwIntentsModule class >> depends ^ #('ew_base').
+EwIntentsModule class >> extensions ^ { EwIntentsBox }.
+
+PBExtension subclass: #EwIntentsBox.
+EwIntentsBox class >> typeName ^ 'ew.Box'.
+EwIntentsBox class >> descriptors
+  ^ { PBFieldDescriptor named: 'label' type: 'str' with: { 'required' -> true }.
+      PBFieldDescriptor named: 'qty' type: 'int' with: { 'default' -> 0 }.
+      PBIntent named: 'itself' with: { 'meaning' -> 'Answer the receiver' } do: [:this | this].
+      PBIntent named: 'its_record' with: { 'meaning' -> 'Answer the receiver''s record' } do: [:this | this record].
+      PBIntent named: 'unchanged' with: { 'meaning' -> 'Answer a new record of the receiver''s class, unchanged' }
+        do: [:this | this with: #()].
+      PBIntent named: 'bumped' with: { 'meaning' -> 'Answer a new record with one more in qty' }
+        do: [:this | this with: { 'qty' -> ((this record at: 'qty') + 1) }].
+      PBIntent named: 'label_of' with: { 'meaning' -> 'Answer the label' } do: [:this | this record at: 'label'] }.
+
 "er_rel (no dependencies; phase 5, Task 10): the Smalltalk version of tests/interop/rc6_entity_modules/er_rel.py,
  the model of the crossed scenario task10_relationship_writes, which the writes of Task 10 reach entirely
  (relationships with and without identity, a relationship key, a period, a lineage; no invariant, rule, D84 feature

@@ -1,4 +1,4 @@
-"EXPECT: ok 25"
+"EXPECT: ok 26"
 "The rows of Task 11's deferred-rows round crossed as entity-write cases (phase 5, Task 11; the coordinator's ruling:
  no row stays deferred 11). The cases (tests/fixtures/entity_write_cases.json, group 'task11_rows') run on both sides
  (_entitycases.st, tests/interop/py_rc6_entity_writes.py) and the outcome of every step is compared exactly. They
@@ -14,7 +14,10 @@
      test_semantic_relationship_rules.py: the install audits and value-type checks, several over a database an
      earlier writer left (its Module items unmarked: rc6 writes it, py_rc6_entity_writes.py seed, since no install
      of this revision leaves them unmarked; the case's steps then run over it on both sides).
- The rows whose observation is no step of the case language are crossed in tests/unit/semantic_rows_probed.st."
+ The rows whose observation is no step of the case language are crossed in tests/unit/semantic_rows_probed.st.
+ Group 'task11_fr1' (fix round 1, module ew_intents): an intent whose result is its receiver (rc6's return self:
+ here the context or its record) or a record of its type answers the target's current version, as rc6's
+ Operations.invoke does (entities.py:2132), through the session and through a version."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_entitycases'.
@@ -95,4 +98,8 @@ c that: 'rc6 test_a_restating_install_binds_the_atoms_its_transaction_relates: e
   is: (caseOf value: 'rules_restating_install_binds_the_atoms_its_transaction_relates') equals: #().
 c that: 'rc6 test_a_concurrent_violating_relate_conflicts_the_restating_install: every step answers or refuses as rc6''s does'
   is: (caseOf value: 'rules_concurrent_violating_relate_conflicts_the_restating_install') equals: #().
+mine := EntityCases run: cases group: 'task11_fr1' in: tree.
+theirs := EntityCases rc6: cases group: 'task11_fr1'.
+c that: 'rc6 Operations.invoke: an intent answering its receiver or a record of its class answers the target''s current version, every step as rc6''s'
+  is: (EntityCases differences: mine from: (theirs ifNil: [#()])) equals: #().
 c report displayNl.

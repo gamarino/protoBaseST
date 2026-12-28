@@ -1777,6 +1777,21 @@
       {"op": "relate", "tx": "b", "type": "acme.rel.Lot", "with": [["good", {"ref": "i"}], ["depot", {"ref": "p"}], ["qty", 0]]},
       {"op": "commit", "tx": "b"},
       {"op": "commit", "tx": "i"}
+    ]},
+    {"group": "task11_fr1", "module": "ew_intents", "name": "intent_answering_its_receiver_answers_the_current_version", "steps": [
+      {"op": "create", "type": "ew.Box", "label": "box", "with": [["label", "a"], ["qty", 1]], "tx": "main"},
+      {"op": "invoke", "target": "box", "intent": "itself", "tx": "main"},
+      {"op": "invoke", "target": "box", "intent": "itself", "tx": "main", "via": "version"},
+      {"op": "invoke", "target": "box", "intent": "its_record", "tx": "main"},
+      {"op": "invoke", "target": "box", "intent": "its_record", "tx": "main", "via": "version"},
+      {"op": "invoke", "target": "box", "intent": "unchanged", "tx": "main"},
+      {"op": "invoke", "target": "box", "intent": "bumped", "tx": "main"},
+      {"op": "read", "target": "box", "attr": "qty", "tx": "main"},
+      {"op": "invoke", "target": "box", "intent": "bumped", "tx": "main", "via": "version"},
+      {"op": "invoke", "target": "box", "intent": "label_of", "tx": "main"},
+      {"op": "commit", "tx": "main"},
+      {"op": "read", "target": "box", "attr": "qty", "tx": "b"},
+      {"op": "invoke", "target": "box", "intent": "itself", "tx": "b"}
     ]}
   ]
 }
