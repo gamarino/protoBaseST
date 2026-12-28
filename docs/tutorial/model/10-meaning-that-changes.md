@@ -1,9 +1,7 @@
 # M10. Meaning that changes
 
-> **Status:** draft. Example 1 and the exercises run since phase 5, Task 13 (statements, attribution, notes
-> and the acceptance policy). Examples 2 and 3 declare and accept migrations, so they skip until Task 15.
-
-<!-- pending: phase 5, Task 15 (examples 2 and 3); example 1 and the exercises run -->
+> **Status:** draft. Every example and the exercises run: example 1 since phase 5, Task 13 (statements,
+> attribution, notes and the acceptance policy), examples 2 and 3 since Task 15 (migrations and the backfill).
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · concept
 page: [Meaning that changes](../../concepts/05-meaning-that-changes.md) · previous:
@@ -238,13 +236,13 @@ it is not a fact of the kind, so no program that reads facts is affected.
 
 Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
-- **Migrations do not run yet.** Example 1 and the exercises run. Examples 2 and 3 declare and accept
-  migrations, which Task 15 of phase 5 ports, and they skip until then.
 - **The acceptance policy is set once, before the space's first transaction.** `proto_db` takes it when the
   space is opened; `acceptPolicy:` refuses a second policy, and a policy after a transaction has begun.
 - **History is never rewritten.** A version before a backfill still holds the old records, converted when
   read.
 - **A migration is not retracted.**
-- **Previewing a migration without accepting it** (`proto_db`'s dry run) has no Smalltalk spelling planned.
+- **Previewing a migration is a separate call.** `proto_db`'s dry run is `aDatabase dryRun: aMigration` (or
+  `dryRun: aMigration asOf: anEntry sample: n`): it converts a sample in memory, writes nothing and is not shown here.
 
-*For maintainers:* phase 5 Tasks 13 (decision P5-39) and 15. The acceptance policy is decision P5-23.
+*For maintainers:* phase 5 Tasks 13 (decision P5-39) and 15 (decision P5-42). The acceptance policy is decision
+P5-23.

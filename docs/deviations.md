@@ -298,23 +298,12 @@ explicit.
   so it has no counterpart. The format's compatibility is checked by rc6 reading the spaces protoBaseST writes
   (tests/interop/st_intent_writes_to_py.sh, st_semantic_to_py.sh).
   Statements, attribution and notes are written since Task 13 (decision P5-39), with rc6's checks and texts. They
-  differ from rc6 in four places. *The acceptance policy is set once, before the space's first transaction:* rc6 takes
+  differ from rc6 in two places. *The acceptance policy is set once, before the space's first transaction:* rc6 takes
   it as an argument of the `ObjectSpace` constructor (`accept_policy=`). protoBaseST sets it with
   `PBObjectSpace >> acceptPolicy:`, so it refuses a second policy and refuses a policy after a transaction has begun.
   In both cases the policy cannot change while transactions run. *Another thread's statement or note write is
-  refused:* rc6 waits for an operation of another thread, and protoBaseST refuses the write (P5-32). *Data extensions
-  are Task 15's:* `extend` and the `data_extension` kind stay refused with the gate text naming Task 15. Accepting an
-  extension needs `mark_data_extension` and the value-type audit of `audit_transaction`, which Task 15 ports.
-  *A statement change that makes a structural rule stricter is refused:* the commit compares two compositions.
-  The first has the transaction's installs and the stored statements, without its statement changes. The second is
-  the final composition. A commit is refused when a structural rule (an enforced invariant) is in the second and
-  not in the first, or reads a different shape there (`PBMigrations rulesReaudited:after:`). rc6 audits such a rule
-  over the stored data and refuses only when a stored entity breaks it. protoBaseST refuses every such commit, even
-  over a type with no stored entity, with the gate text naming Task 15. A rule that an install in the same
-  transaction adds is not listed: audit_install checks it (Task 8), so an install and an unrelated acceptance in one
-  transaction commit, as in rc6 (`tests/unit/statements_write.st`, the cases
-  `a_concept_change_is_audited_over_the_atoms_of_a_relationship` and
-  `an_install_with_a_structural_rule_and_an_acceptance_in_one_transaction_commit`).
+  refused:* rc6 waits for an operation of another thread, and protoBaseST refuses the write (P5-32). Data extensions
+  and the audit of a statement change over the stored data are written since Task 15, as rc6 writes them (below).
   Rule levels, rule exceptions, verified queries, audits and the commit and write reports are written since Task 12
   (decision P5-40), with rc6's checks, texts and records; rc6 reads back and verifies every space they write
   (`tests/unit/rules_reports_to_py.st`). They differ from rc6 in two places. *Another thread's audit or rule
@@ -324,9 +313,8 @@ explicit.
   transaction: their concurrent rows (an audit against a new entity, two audits of one rule or of two rules, an
   exception against a data write, two violating writes) use two transactions and are crossed as rc6's
   (`tests/unit/rules_reports.st`, and in group and cluster mode `rules_reports_group_*.st`,
-  `rules_reports_cluster_*.st`). *Four rows wait for data extensions:* the rc6 rows whose world accepts a data
-  extension (three of `test_semantic_concept_audit.py`, one of `test_semantic_data_modules.py`) are Task 15's,
-  which ports data extensions (P5-39).
+  `rules_reports_cluster_*.st`). The four rows whose world accepts a data extension are crossed since Task 15
+  (`tests/unit/concept_audit_write.st`, `tests/unit/data_modules_write.st`).
   *Entity types as data* (Task 14; decisions D110, P5-14 to P5-17, P5-24, P5-41): `proposeType:...`,
   `reclassify:as:` and the five statement operations of `data_type` pass, with rc6's checks and texts. They deviate
   from rc6 in three places. *No record class* (G3, P5-15): rc6 builds a Python class for a data type from the catalog
@@ -338,15 +326,33 @@ explicit.
   type named like the type name of a Python class the code of the process registers; protoBaseST refuses one named
   like the type a module class of the space's module directory declares, or a class `PBTypeRegistry` registers,
   with the text naming the Smalltalk class and its module. A module class that is loaded but outside the space's
-  directory does not count, as a Python class that was never imported does not. *The audit of a new type's rules*
-  (P5-41): rc6 audits at commit every rule a statement change makes structural; protoBaseST audits there the rules
-  of a type the transaction's statements declare (its family is empty in the version read, so each report checks
-  none, and an exception in force refuses with rc6's text), and still refuses any other with Task 15's gate text.
+  directory does not count, as a Python class that was never imported does not. The audit at commit of every rule
+  a statement change makes structural is rc6's since Task 15 (P5-42; Task 14 audited only a new type's rules).
   The reclassification is rc6's, its D84 checks (an abstract, complete or disjoint target) left to Task 16's gate.
   The implicit parents of a record read through a plain view are rc6's (G4): they come from the catalog the view
   reads, the declaring transaction's own included, not from a class.
   Tests: `tests/unit/data_types_write.st` (and `_group`, `_cluster`, `_cluster_code_str`, `_cluster_code_int`,
   `_p532`), `tests/unit/data_types_one_transaction.st`, `tests/interop/st_data_type_to_py.sh`.
+  *Migrations, promotion, backfill and data extensions* (Task 15; decision P5-42): `proposeMigration:...`,
+  `promote:reason:` and `promote:reason:to:`, `backfill:attributedTo:batch:`, `dryRun:...`, `proposeExtensionOf:...`
+  and the five statement operations of `migration` and `data_extension` pass, with rc6's checks and texts, and the
+  commit audits every statement change over the stored data as rc6's `audit_transaction` does, first in
+  `checkCommit:`. Every rc6 row is crossed step by step with rc6 in the standalone, group and cluster modes
+  (`tests/fixtures/migration_cases.json`). They differ from rc6 in four places, none of them in what a write checks.
+  *Another thread's write is refused:* as every semantic write since Task 13 (P5-32). *The dry run's spelling:*
+  rc6's `dry_run(db, id, as_of=, sample=)` is `aDatabase dryRun: anId asOf: anEntryOrNil sample: n`. *Four rows check
+  a property rc6 observes with a Python hook:* rc6's `test_promotion_audit_runs_outside_the_root_lock` and
+  `test_the_audit_evaluates_outside_the_root_lock` spy on `rules.evaluate_rule` with `monkeypatch`; protoBaseST checks
+  that the audit refuses with the space root held and that the commit audits outside it
+  (`tests/unit/promotion_write.st`). rc6's `test_batches_visit_each_cell_once` counts the calls of
+  `migrations.pending`; protoBaseST crosses the number of batches and records a backfill writes with rc6's,
+  which shows each batch resumes after the last cell it processed but does not count
+  the per-cell selections (`tests/unit/backfill_b.st`, as the property row below). rc6's property test `test_read_time_conversion_equals_backfill` draws its rows with
+  hypothesis; protoBaseST crosses one fixed set of rows that holds its edges (negative, zero and large quantities,
+  empty and non-ASCII labels, updated records). *The schedule tests run actors:* rc6's threaded tests release
+  threads with a barrier; protoBaseST starts actors on one Future and retries each write up to 1000 times (the
+  actors run in parallel, with no interpreter lock to serialise them), and checks rc6's end state, which no retry
+  budget changes (`tests/unit/promotion_concurrency.st`).
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its

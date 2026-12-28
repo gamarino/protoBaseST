@@ -17,9 +17,9 @@ the chapters is explained in [Reading the Smalltalk of the model track](reading-
 
 > **Status:** the terms of chapters M0 to M6 and M8 are taught in drafts, whose programs run (M8's install program
 > since protoBaseST writes the catalog an install adds); those of M7 are taught in a draft whose programs run but one
-> (protoBaseST writes entities of a kind whose rules it checks), those of M9 in a draft whose programs run but the one
-> that promotes a rule (Task 15), and those of M10 and M12 in drafts whose programs wait for protoBaseST to check the
-> rest of a kind's rules (M12's kind declared as data runs since phase 5, Task 14). A term of a chapter
+> (protoBaseST writes entities of a kind whose rules it checks), those of M9 and M10 in drafts whose programs run
+> (promotion and migrations since phase 5, Task 15), and those of M12 in a draft whose programs wait for protoBaseST
+> to check the rest of a kind's rules (M12's kind declared as data runs since phase 5, Task 14). A term of a chapter
 > not written yet is defined here ahead of it.
 
 | Term | Plain definition | Taught in | Smalltalk analogue |
@@ -81,6 +81,7 @@ the chapters is explained in [Reading the Smalltalk of the model track](reading-
 | perennial name | A name that is never removed or reused, even when what it named is retired. | M10 | a selector that stays reserved, but enforced by the database |
 | plain value | A value with no identity: 12000, "proposal", 18 March. It is only what it is. | M2 | a SmallInteger, a String or a Date: an object compared by what it is, not by which one it is |
 | precondition | What a transaction relied on in its base version, which must still hold when it commits: "this key held this value", "this cell was absent". | concepts | the expected value of a compare-and-swap, one for each thing the transaction relied on |
+| promotion | Making a rule structural, so that every later write is refused when it breaks it; refused while a stored entity still breaks it, or an exception to it is in force. | M9 | no analogue |
 | proposal | A suggestion for a change of meaning that waits for acceptance and changes nothing until then. | M10 | a Monticello branch awaiting a merge, but kept as a statement in the model |
 | provenance | Where a definition comes from: the module that brought it, and the record of each meaning stated for it later, with who stated it and when. | M1 | a method's author and timestamp in the source, but kept for every definition in the database |
 | qualifier | The condition under which a definition holds, such as "for the Retail unit"; a question names it to get that definition. | M1 | no analogue |

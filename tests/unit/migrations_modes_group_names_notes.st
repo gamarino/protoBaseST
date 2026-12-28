@@ -1,0 +1,21 @@
+"EXPECT: ok 2"
+"Task 15's cases (tests/fixtures/migration_cases.json, task15_names, task15_notes; every case) in the group mode, each step
+ compared with rc6's (phase 5, Task 15; the standalone mode is backfill.st, migrations_write.st). See _task15modes.st."
+Import from: 'protobase'.
+Import from: '_check'.
+Import from: '_task15modes'.
+
+| c scratch tree |
+c := Check new.
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 2 checks not run' displayNl.
+  Smalltalk exit: 0].
+scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
+scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
+scratch asFileReference ensureCreateDirectory.
+tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/migrations-group-names_notes.XXXXXX' }) output trimSeparators.
+#('task15_names' 'task15_notes') do: [:group | | result |
+  result := Task15Modes compare: MigrationGroupCases group: group in: tree part: 1 of: 1 seeded: true.
+  c that: 'every step of every ' , group , ' case answers or refuses as rc6''s does [group]'
+    is: ((result at: 2) > 0 ifTrue: [result first] ifFalse: [#('no case ran')]) equals: #()].
+c report displayNl.

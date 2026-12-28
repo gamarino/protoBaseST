@@ -36,8 +36,23 @@ EntityCases class >> json
 EntityCases class >> casesOf: aCasesPath group: aGroup
   ^ ((self json parse: aCasesPath asFileReference contents) at: 'cases') select: [:case | (case at: 'group') = aGroup].
 
+"As run:group:in:, over the cases of aGroup named in aNames only (a group too long for one file runs in two)."
+EntityCases class >> run: aCasesPath group: aGroup in: aDirectory only: aNames
+  ^ self run: aCasesPath cases: ((self casesOf: aCasesPath group: aGroup) select: [:case | aNames includes: (case at: 'name')])
+    in: aDirectory.
+
+"As rc6:group:, keeping the cases named in aNames only."
+EntityCases class >> rc6: aCasesPath group: aGroup only: aNames
+  | all |
+  all := self rc6: aCasesPath group: aGroup.
+  all isNil ifTrue: [^ nil].
+  ^ (all select: [:each | aNames includes: each first]) asArray.
+
 EntityCases class >> run: aCasesPath group: aGroup in: aDirectory
-  ^ ((self casesOf: aCasesPath group: aGroup) collect: [:case | | runner outcomes path |
+  ^ self run: aCasesPath cases: (self casesOf: aCasesPath group: aGroup) in: aDirectory.
+
+EntityCases class >> run: aCasesPath cases: aCases in: aDirectory
+  ^ (aCases collect: [:case | | runner outcomes path |
     path := aDirectory , '/' , (case at: 'name').
     runner := ((case includesKey: 'earlier') or: [case includesKey: 'seed_steps'])
       ifTrue: [self new _seed: aCasesPath case: (case at: 'name') directory: path

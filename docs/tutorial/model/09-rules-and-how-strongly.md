@@ -1,11 +1,9 @@
 # M9. Rules and how strongly
 
 > **Status:** draft. protoBaseST writes the model, checks its enforced rules (phase 5, Tasks 9 to 11) and checks,
-> reports and audits its warned and audited rules (Task 12): examples 1 and 2 and the exercises run and their
-> figures are checked. Promotion (example 3) is planned for Task 15, and that program skips until then. The figures
-> repeat those of `proto_db`'s tutorial on the same data.
-
-<!-- pending: phase 5 Task 15 (protoBaseST 0.7.0); the program of example 3 skips until then -->
+> reports and audits its warned and audited rules (Task 12), and promotes a rule to structural (Task 15): every
+> example and the exercises run and their figures are checked. The figures repeat those of `proto_db`'s tutorial on
+> the same data.
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · concept
 page: [Rules and how strongly they hold](../../concepts/04-rules-and-how-strongly.md) · previous:
@@ -241,9 +239,6 @@ audit still does.
 
 Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
-- **Promotion does not run yet.** Writing from Smalltalk checks the enforced rules since phase 5, Task 11, and
-  the warned and audited rules, their reports, exceptions and audits since Task 12; promoting a rule to
-  structural is planned for protoBaseST 0.7.0 (Task 15), so example 3 skips.
 - **Rules in Python code are not run.** A rule whose condition is a Python function is evaluated by
   `proto_db` only.
 - **A report is not a live score.** It says what was true of one version.

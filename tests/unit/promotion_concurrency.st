@@ -187,7 +187,7 @@ results := #(2 8) collect: [:n | | runner d start futures outcomes errors promot
 c that: 'rc6 test_no_value_of_another_kind_survives_a_promotion_under_any_schedule: with 2 and 8 writers, no error, and when the promotion commits every stored number is an int (else a value of another kind was stored)'
   is: results equals: #(#(#() true) #(#() true)).
 "test_semantic_value_types_concurrency.py::test_a_promotion_that_wins_the_race_refuses_every_later_value_of_another_kind"
-results := [| runner d start futures outcomes |
+results := [| runner d start futures outcomes answer |
   runner := prepared value: 'an_old_catalog_for_a_schedule' value: 'value-types-won'.
   d := runner db.
   order value: runner value: 1.
@@ -197,7 +197,8 @@ results := [| runner d start futures outcomes |
     [order value: runner value: 'n' , i printString. 'stored'] on: PBConstraintError do: [:e | e return: 'refused']]].
   start resolve: true.
   outcomes := answers value: futures.
-  [{ outcomes asArray. (numbers value: d) asArray }] ensure: [runner close]] value.
+  [answer := { outcomes asArray. (numbers value: d) asArray }] ensure: [runner close].
+  answer] value.
 c that: 'rc6 test_a_promotion_that_wins_the_race_refuses_every_later_value_of_another_kind: four racing writes of a text are all refused and the stored numbers stay [1]'
   is: results equals: #(#('refused' 'refused' 'refused' 'refused') #(1)).
 c report displayNl.

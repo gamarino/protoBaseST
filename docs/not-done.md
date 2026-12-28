@@ -179,11 +179,11 @@ Not tested, or not proven:
   the types whose writes reach no feature still refused); relate, unrelate, supersede, keys, periods, identity,
   lineage and the end indexes since Task 10; invoke, invariants, relationship invariants and version binding Task 11; audit,
   warned and audited rules, the rule and verified-query statements and the commit and write reports since Task 12
-  (decision P5-40; four rc6 rows whose world accepts a data extension wait for Task 15); notes, the acceptance policy and the
+  (decision P5-40); notes, the acceptance policy and the
   other statement kinds since Task 13; reclassify, declared types and data types since Task 14 (decision P5-41);
   migrations, promote,
-  backfill, extensions and data extensions Task 15 (moved from Task 13, decision P5-39), which also ports the audit of
-  a statement change over the stored data (refused with Task 15's gate text until then); abstract, complete, disjoint, bounds, enumerations and transitions Task
+  backfill, extensions and data extensions since Task 15 (decisions P5-39, P5-42), with the audit of a statement
+  change over the stored data; abstract, complete, disjoint, bounds, enumerations and transitions Task
   16 (the table in [the reference](reference.md#the-loading-rule-and-the-semantic-session-pbsemanticstore-pbsemanticsession);
   see [deviations](deviations.md#transactions-and-storage)). Of the
   runtime registry, the C3 resolution over object parents (`PBResolution`, phase 2 Task 3), the module declarations
@@ -438,7 +438,7 @@ which protoBaseST keeps on purpose, and the row says so.
 | A question's checks cover what the model states | M5 | By design (`proto_db`) | A question that can never hold, or compares kinds that never compare, is refused; a value the model lists but does not enforce gets a warning. A well-formed question that asks the wrong thing is not caught: no model knows what the asker meant. |
 | A currency the model does not record is not checked | M5 | By design (`proto_db`), a model choice | An order's total is in `currency:order`, a unit whose source the model does not store, so every sum of totals carries the `mixed_units` warning "unit not checked". Recording the currency is a change to the model, written from Python until phase 5. |
 | The assistant's `history` operation | M6 | Gap: phase 6 | M6 reads the versioned history a program reads (`snapshotAt:`, `since:`, `validAt:`, `lineageOf:`, phase 3). The agent operation that lists the history of a term for an assistant is phase 6 (protoBaseST 0.8.0, planned). |
-| Stored records are not rewritten after a migration | M6 | Gap: phase 5 | A migration is applied when a record is read (phase 3, Task 10); rewriting the records in the new shape, the backfill that makes a migration `complete`, is a write (phase 5). |
+| Stored records are not rewritten after a migration | M6 | **Done** in phase 5, Task 15 (decision P5-42) | A migration is applied when a record is read (phase 3, Task 10); `aDatabase backfill: anId attributedTo: anAttribution batch: n` rewrites the records in the new shape, one commit per batch, and makes the migration `complete` when nothing is left to convert, as rc6's `migrations.backfill` (`tests/unit/backfill.st`). |
 | A lineage is a chain | M6 | By design (`proto_db`) | One fact is succeeded by one fact (`supersede`); splitting or merging lineages is not built in `proto_db` 2.0.0rc6 either. |
 
 ## Fixed issues

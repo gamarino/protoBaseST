@@ -69,8 +69,8 @@ v7 ensureCreateDirectory.
 '../../tests/conformance/rc6/vectors/registry' asFileReference files do: [:f | f copyTo: v7 / f basename].
 space := PBObjectSpace storage: (PBFileStorage path: v7 pathString).
 lesson check: 'a space of format 7 is read' isTrue: space listDatabases notEmpty.
-lesson check: 'a write proto_db''s semantic layer checks (a migration declared through a transaction)'
-    signals: PBNotSupportedError containing: 'This write is checked by the semantic layer in proto_db (semantic/session.py:324 declare_migration and semantic/migrations.py:1389 check_declarable); protoBaseST refuses it until phase 5, Task 15, ports that check' during: [
+lesson check: 'a semantic write over a model this image cannot load (a migration declared through a transaction)'
+    signals: PBNotSupportedError containing: 'lists modules this process cannot load' during: [
       (space openDatabase: space listDatabases first) newTransaction semanticSession
         proposeMigration: 'rename' about: 'erp.Person.name' to: 'full_name' conversion: nil reason: 'a clearer name'].
 space close.

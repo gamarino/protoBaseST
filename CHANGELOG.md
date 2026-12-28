@@ -22,6 +22,29 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **Migrations, promotion, perennial names, backfill and data extensions** (phase 5, Task 15; decisions P5-39,
+  P5-42). A transaction's semantic session declares a migration (`proposeMigration:about:to:conversion:reason:`:
+  rename, retire, change of value type, relax, tighten, attribute to role, relation to relationship, note promoted
+  to a field) and accepts, replaces or withdraws it, with rc6's checks and texts; a migration is never retracted.
+  `promote:reason:` (and `promote:reason:to:`) proposes and accepts a tighten in one transaction: a rule becomes
+  structural, a field required or its value type enforced, refused while a stored entity violates it or an exception
+  is in force. `aDatabase backfill: aMigration attributedTo: anAttribution batch: n` rewrites the stored records in
+  the new shape, one commit per batch, resumes where an interrupted one stopped, conflicts with a concurrent change
+  of a record it converts, and marks the migration complete only when nothing is left to convert;
+  `aDatabase dryRun: aMigration` (and `dryRun:asOf:sample:`) converts a sample in memory and writes nothing. A name
+  a rename or a retirement leaves is perennial: no later statement, module, subtype or supertype extension takes it,
+  and an alias is written until its rename is complete, then refused. `proposeExtensionOf:elements:entity:` (and
+  `...module:`) writes a data extension, which changes only what needs no code and no audit, and is never replaced
+  or retracted. At commit, before anything else and outside the space root, every statement change is audited over
+  the stored data as rc6's `audit_transaction` does: a replacement or acceptance that makes a structural rule refuse
+  a stored entity, a fallible conversion that fails on a stored record and a data extension's value type broken by a
+  stored value are refused, and the transaction's own writes are checked against the new rules. Task 13's refusal of
+  every statement change that made a structural rule stricter, and Task 14's limit to a new type's rules, are gone.
+  A write now stores a field under its storage key when a migration moved it (an indexed rename, a change of value
+  type), as rc6 does. Every rc6 row of these features (151) is crossed step by step with rc6 in the standalone, group
+  and cluster modes (`tests/fixtures/migration_cases.json`), and the threaded rows check rc6's end state under
+  actors started together. Chapters M9 and M10 of the model track run in full. The D84 features (abstract,
+  complete, disjoint, bounds, enumerations, transitions) stay refused by the write gate, for Task 16.
 - **Entity types as data and reclassification** (phase 5, Task 14; decisions D110, P5-14 to P5-17, P5-24, P5-41). A
   transaction's semantic session declares a new entity type as data: `proposeType:supertypes:elements:entity:`
   (and `...module:`) proposes a `data_type` statement, and its acceptance makes the type compose, with its fields,

@@ -91,7 +91,8 @@ no other lock exists in the protoST layer.
 | `newTransaction` | A `PBTransaction` on the current version. |
 | `newTransactionAttributedTo: anAttribution` | A `PBTransaction` whose commit declares anAttribution (rc6 `new_transaction(attribution=)`, D75): a `PBAttribution`, its fields (a Dictionary, or an Array of Associations, as `PBAttribution class >> fields:` takes them) or `nil` for none. Anything else is `PBValidationError` "Invalid attribution: <problem>" with rc6's texts (`PBTransaction class >> checkedAttribution:`), before the database is read. The new version's `DatabaseRoot` carries the `Attribution` record (between `origin` and `previous`), read back by `PBHistoryEntry >> attribution` and by rc6's `HistoryEntry.attribution`; a commit without one carries none. |
 | `run: aBlock attributedTo: anAttribution`, `run: aBlock retries: n backoff: pair attributedTo: anAttribution` | As `run:`, every attempt's commit declaring anAttribution, checked once before the first attempt (rc6 `Database.run(attribution=)`): an invalid one runs no attempt. |
-| `backfill: aStatementId attributedTo: anAttribution batch: n` | rc6's `migrations.backfill` (`semantic/migrations.py:1848`): refused by the write gate until phase 5, Task 15 (`PBSemanticWriteGate`). |
+| `backfill: aStatementId attributedTo: anAttribution batch: n` | rc6's `migrations.backfill` (`semantic/migrations.py:1848`; phase 5, Task 15, P5-42): rewrites the stored records an accepted migration still converts, as ordinary commits of at most n records each (`run:attributedTo:`), each batch resuming after the last cell the previous one processed, until none is left; the last batch marks the migration complete. Answers a `PBItemMap` {converted, remaining: 0, state: complete}; `backfill:attributedTo:` uses batches of 100. A concurrent change of a record a batch converts conflicts the batch; a record left unconvertible (a dangling link, a failed fallible conversion) blocks completion until it is repaired. |
+| `dryRun: aStatementId`, `dryRun: aStatementId asOf: anEntryOrNil sample: n` | rc6's `migrations.dry_run`: evaluates the migration whose chain starts at aStatementId, proposed or in force, over the current version or the one anEntry names, writing nothing and recording no precondition: a map {version, converted, failures: [{cell, error}], sample: [{cell, before, after}]}, at most n conversions shown (20 by default). |
 | `newTransactionDo: aBlock` | Runs the block with a new transaction and answers its value. Commits when the block ends, also by a non-local return (`^`); aborts when an exception unwinds the block, and lets the exception go on. A resumable exception that an enclosing handler resumes does not end the block. Never retries. |
 | `run: aBlock`, `run: aBlock retries: n`, `run: aBlock retries: n backoff: pair` | As `newTransactionDo:`, but on `PBConflictError` aborts and retries with a fresh transaction, at most `n` times (default 10), waiting `d * (0.5 + random / 2)` ms with `d = min(high, low * 2^attempt)` and `pair` = `#(low high)` (default `#(1 200)`). After the last retry the conflict is signalled. `PBOutcomeUnknownError` is never retried. The block may run more than once. |
 | `PBDatabase class >> backoffFor: attempt low: l high: h random: aRandom` | The wait in milliseconds; the random source is a parameter so tests need no clock. |
@@ -2382,7 +2383,8 @@ are pinned).
 `'state'`, `'from'`, `'to'`, ...). A stored record is never rewritten here: a conversion answers a new, unsaved record
 of the same type in the new shape, or the record itself when no migration applies (rc6's is), so converting a
 converted record answers it unchanged. Writing the converted shape back, the backfill that moves a migration to
-complete, is phase 5's. The record-level selectors depart from the brief's field-level ones (decision P3-14).
+complete, is `PBDatabase >> backfill:attributedTo:batch:` (phase 5, Task 15). The record-level selectors depart from
+the brief's field-level ones (decision P3-14).
 
 | Message | Meaning |
 |---|---|
@@ -2500,8 +2502,8 @@ statement is stamped with the new version (the field transaction), its position 
 transaction's attribution (`PBSemanticCommit class >> stampStatements:version:attribution:`). The statements are
 stored in `__semanticStatements`. `__semanticCatalog` is recomposed when the in-force set changes: code modules,
 then layer 2, then statements, in the one entry point `mergeCatalogUnderRoot:with:names:changes:`. A commit whose
-statement changes alter what a structural rule evaluates is refused with Task 15's gate text
-(`auditStatementChanges:`; rc6 audits the stored data there). `note:named:value:` (and `PBEntityVersion >>
+statement changes alter what a structural rule evaluates audits that rule over the stored data first, as rc6's
+audit_transaction does (Task 15, below). `note:named:value:` (and `PBEntityVersion >>
 note:value:`) sets a note of an entity (`nil` removes it), checked by rc6's `check_name` and `checked_value`
 (`PBEntityWriter class >> checkNoteName:type:model:`, `checkedNoteValue:`). Notes are stored in `__semanticNotes`
 (cell, then note name, then value), and the transaction's session reads its own pending notes.
@@ -2671,7 +2673,7 @@ a data type (P5-15, [deviations](deviations.md#transactions-and-storage)).
 
 At commit, the rules of a type the transaction's statements declare are audited over its family in the version read
 (empty: each report checks none and is stored in `__semanticReports`), and an exception in force to one of them is
-refused with rc6's text. A plain object view gives an entity record its type's implicit parents (its type name, then
+refused with rc6's text; since Task 15 this is part of the audit of every statement change (below). A plain object view gives an entity record its type's implicit parents (its type name, then
 a data type's supertypes) from the catalog rc6's record classes are built from (G4, P5-16, P5-41): a transaction's
 view the catalog its session composes, its own accepted data types included; a snapshot's its version's; a space's
 those of the current versions of the databases bound to its fallback's module set. The catalog a transaction's
@@ -2683,6 +2685,28 @@ and `data_types_write_cluster_code_int.st` the other modes, `data_types_write_p5
 `tests/interop/st_data_type_to_py.sh` (rc6's verifier and sweeps over a space protoBaseST wrote, and a fresh rc6
 process with no code for the data types reading them).
 
+**Migrations, promotion, perennial names, backfill and data extensions** (phase 5, Task 15; decisions P5-39, P5-42).
+
+| Message | Meaning |
+|---|---|
+| `aSession proposeMigration: anOp about: aSubject to: aTo conversion: aConversion reason: aReason` | rc6 declare_migration: checks the migration with `PBMigrations declared:op:subject:to:conversion:` (rc6 declared and check_declarable, with rc6's texts) and writes it as an open migration statement; answers its id. anOp is one of rc6's operations (`'rename'`, `'retire'`, `'change_type'`, `'relax'`, `'tighten'`, `'attribute_to_role'`, `'relation_to_relationship'`, `'promote_note'`); aTo and aConversion may be an Array of Associations, a Dictionary or a `PBItemMap`. `accept:`, `replace:with:reason:` and `withdraw:reason:` take it as any statement; `retract:reason:` refuses it, as rc6's. |
+| `aSession promote: aRule reason: aReason`, `promote: aRule reason: aReason to: aTo` | rc6 promote: a tighten of aRule (a rule, `'<type>.<field>.required'` or a value type) proposed and accepted in this transaction; answers its id. The commit audits it over the stored data (below): a violating entity, or an exception in force, refuses it. |
+| `aSession proposeExtensionOf: aTypeName elements: anElements entity: anEntity` (and `...module:`) | rc6 extend: a data_extension statement adding elements or descriptive fields to a type, checked by rc6's _check_data_extension; its acceptance marks it (mark_data_extension). Never replaced or retracted. |
+| `aDatabase backfill:attributedTo:batch:`, `dryRun:`, `dryRun:asOf:sample:` | See `PBDatabase` above. |
+
+A name a rename or a retirement leaves is perennial (rc6 check_free_name, `PBMigrations class >>
+checkFreeName:...`): no later statement, install, data type or extension takes it. Until its rename is complete, a
+write may still use the old name of a renamed field, read and written under the field's storage key; after, the old
+name is refused. A write stores each field under its storage key (`PBEntityWriter >> _keys:fields:`, rc6
+`Schema.keys`). At commit, first and outside the space root (`PBConstraints class >> checkCommit:`), `PBMigrations
+class >> auditTransaction:` (rc6 audit_transaction) re-audits, over the stored data of the version read through the
+transaction's final composition (`PBComposedEntityReader`), every rule a statement change makes structural or reads
+in another shape, every value type a data extension or tighten enforces, and every conversion of a fallible migration
+the transaction accepts; then `checkTightened:` and `checkReaudited:` check the transaction's own writes against them.
+Tests: `tests/unit/migrations_write.st`, `backfill.st` and `backfill_b.st`, `promotion_write.st`, `concept_audit_write.st`,
+`data_modules_write.st` and `promotion_concurrency.st` (the cases of `tests/fixtures/migration_cases.json`, crossed
+with rc6 step by step), and their group and cluster modes `migrations_modes_{group,cluster}_*.st`.
+
 | Key | Task | rc6 check |
 |---|---|---|
 | `#installModule`, `#setCatalogObject` (enabled) | 7 | `transactions.py:3694` install_module, `registry.py:1141`, `:1154`; `transactions.py:3922` set_catalog_object; the semantic catalog an install writes: Task 8 (`semantic/store.py:107` merged_model, `transactions.py:4146`) |
@@ -2691,17 +2715,17 @@ process with no code for the data types reading them).
 | `#invoke` (enabled) | 11 | `semantic/entities.py:2113` Operations.invoke, `semantic/constraints.py:621` requires_error |
 | `#audit` (enabled) | 12 | `semantic/rules.py:459` audit |
 | `#note`, `#acceptPolicy` (enabled) | 13 | `semantic/session.py:399` note, `semantic/notes.py:53`, `:70`; `transactions.py:2497` accept_policy, `semantic/statements.py:1663` |
-| `#proposeExtension` | 15 (moved from 13, P5-39) | `session.py:340` extend |
+| `#proposeExtension` (enabled) | 15 (moved from 13, P5-39) | `session.py:340` extend |
 | `#reclassify`, `#proposeType` (enabled) | 14 | `semantic/entities.py:2017`; `semantic/session.py:357` declare_type |
-| `#proposeMigration`, `#promote`, `#backfill` | 15 | `semantic/session.py:324`, `semantic/migrations.py:1389`; `session.py:1106`, `migrations.py:2072`; `migrations.py:1848` |
-| `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query (enabled); 14 data_type (enabled); 15 migration and data_extension (P5-39); 13 every other kind (enabled) | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
+| `#proposeMigration`, `#promote`, `#backfill` (enabled) | 15 | `semantic/session.py:324`, `semantic/migrations.py:1389`; `session.py:1106`, `migrations.py:2072`; `migrations.py:1848` |
+| `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query (enabled); 14 data_type (enabled); 15 migration and data_extension (enabled, P5-39, P5-42); 13 every other kind (enabled) | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
 | `{ #maintainedAggregate }` (enabled) | 9 | `semantic/entities.py:1254` _write and _propagate (computed_stored), `:609` |
 | `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }`, `{ #endIndex }` (enabled) | 10 | `semantic/constraints.py:409`, `:149`; `entities.py:1731` (D108), `:1835`, `:1700-1706` (index_by) |
 | `{ #invariants }`, `{ #relationshipInvariants }`, `{ #versionBinding }` (enabled) | 11 | `semantic/constraints.py:203`, `:610`; `semantic/entities.py:1266` |
 | `{ #warnedRules }`, `{ #auditedRules }` (enabled) | 12 | `semantic/rules.py:162` commit_reports |
-| `{ #dataExtensions }` | 15 (moved from 13, P5-39) | `semantic/statements.py:626` |
+| `{ #dataExtensions }` (enabled) | 15 (moved from 13, P5-39) | `semantic/statements.py:626` |
 | `{ #dataTypes }` (enabled) | 14 | `semantic/statements.py:609`; an entity a data module declares, and an element whose every statement is the declaring data_type statement of a data-declared entity; an element a data extension adds or changes reaches `{ #dataExtensions }` (P5-41) |
-| `{ #migrations }` | 15 | `semantic/entities.py:553` |
+| `{ #migrations }` (enabled) | 15 | `semantic/entities.py:553` |
 | `{ #abstract }`, `{ #complete }`, `{ #disjoint }`, `{ #bounds }`, `{ #enumerations }`, `{ #transitions }` | 16 | `semantic/entities.py:2882`, `:2893`, `semantic/constraints.py:519`, `entities.py:2905`, `:2929` |
 
 | Message | Meaning |
