@@ -258,6 +258,31 @@ AcmeZlateNumber class >> extends ^ 'acme.sales.Order'.
 AcmeZlateNumber class >> descriptors
   ^ { PBFieldDescriptor named: 'number' type: 'int' with: { 'label' -> 'Late no.' } }.
 
+"=== acme_x_foo, acme_a_sub (acme_x_foo.py, acme_a_sub.py; phase 5, Task 13: concept names) ==========="
+
+PBModule subclass: #AcmeXFooFixture.
+AcmeXFooFixture class >> moduleName ^ 'acme_x_foo'.
+AcmeXFooFixture class >> depends ^ #('acme_sales').
+AcmeXFooFixture class >> extensions ^ { AcmeXFooAddFoo }.
+
+"acme_x_foo.py class AddFoo(Extension)."
+PBExtension subclass: #AcmeXFooAddFoo.
+AcmeXFooAddFoo class >> extends ^ 'acme.sales.Order'.
+AcmeXFooAddFoo class >> descriptors
+  ^ { PBFieldDescriptor named: 'foo' type: 'int' with: { 'label' -> 'Foo of the order' } }.
+
+PBModule subclass: #AcmeASubFixture.
+AcmeASubFixture class >> moduleName ^ 'acme_a_sub'.
+AcmeASubFixture class >> depends ^ #('acme_sales').
+AcmeASubFixture class >> extensions ^ { AcmeASubFooOrder }.
+
+"acme_a_sub.py class FooOrder(Order)."
+PBExtension subclass: #AcmeASubFooOrder.
+AcmeASubFooOrder class >> typeName ^ 'acme.sales.FooOrder'.
+AcmeASubFooOrder class >> supertypes ^ #('acme.sales.Order').
+AcmeASubFooOrder class >> descriptors
+  ^ { PBFieldDescriptor named: 'foo' type: 'int' with: { 'label' -> 'Foo of the subtype' } }.
+
 "=== acme_diamond (acme_diamond.py) =============================================================="
 
 PBModule subclass: #AcmeDiamondFixture.

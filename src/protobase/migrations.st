@@ -1181,3 +1181,69 @@ PBMigrations class >> _givenKind: aValue
   ^ kind notNil
     ifTrue: [PBStatements repr: kind]
     ifFalse: ['a ' , (PBRegistryRoots _pyTypeName: aValue) , ' (no value kind of the model)'].
+
+"=== the rules a statement change makes stricter (phase 5, Task 13; migrations.py :2201 _read_shape, :2226
+ rules_reaudited) ==="
+
+"What the expression aTree of a rule of the composed anEntity evaluates through (_read_shape): for each name it reads,
+ directly or through a computed attribute, the expression of the computed attribute that name resolves to (by its
+ current name or an alias), 'stored' for any other element, or #absent. Two compositions in which a rule has the same
+ shape evaluate it the same way on any record."
+PBMigrations class >> readShape: anEntity tree: aTree
+  | shape pending elements |
+  shape := Dictionary new.
+  pending := (PBExpressionText dependencies: aTree) asOrderedCollection.
+  elements := ((anEntity at: 'attributes' ifAbsent: [#()]) asArray) , ((anEntity at: 'roles' ifAbsent: [#()]) asArray).
+  [pending isEmpty] whileFalse: [| name element |
+    name := pending removeLast.
+    (shape includesKey: name) ifFalse: [
+      element := elements detect: [:e | (e at: 'name') = name or: [(e at: 'aliases' ifAbsent: [#()]) includes: name]]
+        ifNone: [nil].
+      element isNil
+        ifTrue: [shape at: name put: #absent]
+        ifFalse: [
+          ((element at: 'kind' ifAbsent: [nil]) = 'computed' and: [element includesKey: 'expression'])
+            ifTrue: [| ast |
+              ast := (element at: 'expression') at: 'ast'.
+              shape at: name put: (PBStatements plain: ast).
+              pending addAll: (PBExpressionText dependencies: ast)]
+            ifFalse: [shape at: name put: 'stored']]]].
+  ^ shape.
+
+"Whether two read shapes are equal (Python's dict ==: the same names, the same expression or marker under each)."
+PBMigrations class >> _sameShape: aShape as: anotherShape
+  aShape size = anotherShape size ifFalse: [^ false].
+  ^ aShape keys allSatisfy: [:name |
+    (anotherShape includesKey: name) and: [PBStatements _pyEqual: (aShape at: name) to: (anotherShape at: name)]].
+
+"{ type name. constraint. newly } of each rule the composition anAfter holds structural (enforced and enforceable),
+ declared on the type itself, that is stricter over stored data than in aBefore: absent from it, not structural in it,
+ or evaluating differently on the type or one of its subtypes (readShape:tree:). Retired types are skipped
+ (rules_reaudited)."
+PBMigrations class >> rulesReaudited: aBefore after: anAfter
+  | out structural |
+  out := OrderedCollection new.
+  structural := [:entity :constraint |
+    (PBComposition effectiveLevel: constraint) = 'structural'
+      and: [(PBComposition unenforcedReason: entity of: constraint) isNil]].
+  (_PBNames sorted: (anAfter at: 'entities') keys asArray) do: [:typeName | | entity old |
+    entity := (anAfter at: 'entities') at: typeName.
+    (self isRetired: entity) ifFalse: [
+      old := (aBefore at: 'entities') at: typeName ifAbsent: [nil].
+      (entity at: 'constraints' ifAbsent: [#()]) do: [:constraint |
+        ((constraint includesKey: 'inherited_from') not and: [structural value: entity value: constraint]) ifTrue: [
+          | previous |
+          previous := old isNil ifTrue: [nil] ifFalse: [
+            (old at: 'constraints' ifAbsent: [#()]) detect: [:c | (c at: 'name') = (constraint at: 'name')] ifNone: [nil]].
+          (previous isNil or: [(structural value: old value: previous) not])
+            ifTrue: [out add: { typeName. constraint. true }]
+            ifFalse: [| tree kinds |
+              tree := (constraint at: 'expression') at: 'ast'.
+              kinds := Set new.
+              kinds addAll: (PBComposition subtypesOf: typeName in: anAfter); add: typeName.
+              ((_PBNames sorted: kinds asArray) anySatisfy: [:kind |
+                  ((aBefore at: 'entities') includesKey: kind) and: [
+                    (self _sameShape: (self readShape: ((anAfter at: 'entities') at: kind) tree: tree)
+                      as: (self readShape: ((aBefore at: 'entities') at: kind) tree: tree)) not]])
+                ifTrue: [out add: { typeName. constraint. false }]]]]]].
+  ^ out asArray.

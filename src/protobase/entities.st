@@ -926,11 +926,19 @@ PBEntityReader >> _notesTable
 PBEntityReader class >> notesRoot
   ^ '__semanticNotes'.
 
-"The notes of the entity of the cell aCellName. Through a transaction's session the read records the entity's key
- in __semanticNotes first (rc6 _semantic_notes and _notes_unit: reading is declaring, P-E)."
+"The notes of the entity of the cell aCellName, with the pending notes of the session's transaction over them.
+ Through a transaction's session the read records the entity's key in __semanticNotes first (rc6 _semantic_notes and
+ _notes_unit: reading is declaring, P-E)."
 PBEntityReader >> _notesOf: aCellName
+  | out tr |
   session _recordNotesOf: aCellName.
-  ^ self _notesIn: self _notesTable cell: aCellName.
+  out := self _notesIn: self _notesTable cell: aCellName.
+  "A transaction's session sees its own notes (rc6 _semantic_notes: nil removes; phase 5, Task 13)."
+  tr := session transaction.
+  tr isNil ifFalse: [
+    (tr _pendingNotesOf: aCellName) do: [:change |
+      change value isNil ifTrue: [out removeKey: change key ifAbsent: [nil]] ifFalse: [out at: change key put: change value]]].
+  ^ out.
 
 "The notes of the entity of the cell aCellName in aTable (entity_notes), name -> value."
 PBEntityReader >> _notesIn: aTable cell: aCellName

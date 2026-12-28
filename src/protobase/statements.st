@@ -1155,6 +1155,286 @@ PBStatements class >> _dataLayer: aModel extensions: anExtensions
                 , 'data']]]]]].
   ^ entities.
 
+"=== the writes (phase 5, Task 13; statements.py :101-146 the constants, :156-334 the subjects, :358-410 the values,
+ :1086 check_statement, :1655-1670 the acceptance policy) =================================================="
+
+"Every kind of rc6's STATEMENT_KINDS (a frozenset), the kinds check_statement knows."
+PBStatements class >> statementKinds
+  ^ #('definition' 'scope_note' 'example' 'history_note' 'editorial_note' 'pref_label' 'alt_label' 'hidden_label'
+    'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin' 'verified_query' 'rule_level'
+    'rule_exception' 'migration' 'data_extension' 'data_type').
+
+"The kinds whose value is a map from language tag to text (LANGUAGE_KINDS)."
+PBStatements class >> languageKinds
+  ^ #('definition' 'scope_note' 'example' 'history_note' 'editorial_note' 'pref_label' 'alt_label' 'hidden_label'
+    'value_meaning').
+
+PBStatements class >> labelKinds
+  ^ #('pref_label' 'alt_label' 'hidden_label').
+
+PBStatements class >> mappingRelations
+  ^ #('exact' 'close' 'broader' 'narrower').
+
+PBStatements class >> origins
+  ^ #('entered' 'derived' 'imported' 'inferred').
+
+"POLICY_REFUSAL: the text of a status change the acceptance policy refuses."
+PBStatements class >> policyRefusal
+  ^ 'the acceptance policy refuses this statement'.
+
+"QUALIFIED_CONCEPT_REFUSAL (D101)."
+PBStatements class >> qualifiedConceptRefusal
+  ^ 'a defined concept takes no qualifiers: queries read the model without qualifiers, so no query would ever compute '
+    , 'a definition scoped by them, while describe would show it as if it were in force. State the concept without '
+    , 'qualifiers; when the computation differs by case, state one concept per case, each under its own name (for '
+    , 'example amount_ar and amount_us); to scope what a concept means rather than how it is computed, write a '
+    , 'definition or a scope note about it, which take qualifiers. A qualified defined concept already stored is '
+    , 'retracted, then stated again without qualifiers.'.
+
+"A new statement id (new_statement_id): 'stmt#' and the 32 hexadecimal digits of a fresh version-4 UUID."
+PBStatements class >> newStatementId
+  | out |
+  out := WriteStream on: String new.
+  out nextPutAll: 'stmt#'.
+  _PBOidPool next do: [:byte |
+    out nextPut: ('0123456789abcdef' at: byte // 16 + 1); nextPut: ('0123456789abcdef' at: byte \\ 16 + 1)].
+  ^ out contents.
+
+"check_statement (:1086): refuse (PBValidationError, rc6's texts, in rc6's order) the statement anItem (a map of its
+ fields; transaction and sequence are not needed) against the composed catalog aModel: its kind is one of
+ statementKinds, its subject one the kind takes (_checkSubject:kind:subject:stating:), its value of the kind's shape
+ (for a proposed or accepted statement), with the defined-concept checks (no qualifiers, D101; an expression over
+ the declared kinds, D90), its qualifiers a map from non-empty str, its evidence a sequence of non-empty str, its
+ reason a str, and a retracted or superseded statement states a reason. The checks of the kinds the write gate
+ still refuses (verified_query, rule_level and rule_exception: Task 12; migration and data_extension: Task 15;
+ data_type: Task 14) are those tasks': the session's gate refuses those kinds before this check runs."
+PBStatements class >> checkWrite: anItem model: aModel
+  | kind status stating qualifiers evidence reason value |
+  kind := anItem at: 'kind' ifAbsent: [nil].
+  ((self _isText: kind) and: [self statementKinds includes: kind]) ifFalse: [
+    ^ self _invalid: 'unknown kind ' , (self repr: kind) , '; this revision reads the kinds '
+      , (self repr: (_PBNames sorted: self statementKinds))].
+  status := anItem at: 'status' ifAbsent: [nil].
+  ((self _isText: status) and: [self statuses includes: status]) ifFalse: [
+    ^ self _invalid: 'status ' , (self repr: status) , ' is not one of ' , (self repr: self statuses)].
+  stating := #('proposed' 'accepted') includes: status.
+  self _checkSubject: aModel kind: kind subject: (anItem at: 'subject' ifAbsent: [nil]) stating: stating.
+  qualifiers := anItem at: 'qualifiers' ifAbsent: [nil].
+  stating ifTrue: [
+    value := anItem at: 'value' ifAbsent: [nil].
+    self _checkValue: aModel kind: kind value: value.
+    (kind = 'defined_concept' and: [(self _isFalsy: qualifiers) not]) ifTrue: [
+      ^ self _invalid: self qualifiedConceptRefusal].
+    (kind = 'defined_concept' and: [value notNil]) ifTrue: [| subject dot |
+      subject := anItem at: 'subject'.
+      dot := self _lastDot: subject.
+      (Smalltalk at: #PBConstraints) checkExpression: (aModel at: 'entities') type: (subject copyFrom: 1 to: dot - 1)
+        name: (subject copyFrom: dot + 1 to: subject size) ast: (self plain: value) rule: false]].
+  (qualifiers notNil and: [(self _isMap: qualifiers) not
+      or: [(self _keysOf: qualifiers) anySatisfy: [:k | ((self _isText: k) and: [k notEmpty]) not]]]) ifTrue: [
+    ^ self _invalid: 'qualifiers is a map from a non-empty str to a value, not ' , (self repr: qualifiers)].
+  evidence := anItem at: 'evidence' ifAbsent: [#()].
+  ((self _isSequence: evidence) not
+      or: [evidence asArray anySatisfy: [:ref | ((self _isText: ref) and: [ref notEmpty]) not]]) ifTrue: [
+    ^ self _invalid: 'evidence is a sequence of references, each a non-empty str'].
+  reason := anItem at: 'reason' ifAbsent: [nil].
+  (reason notNil and: [(self _isText: reason) not]) ifTrue: [
+    ^ self _invalid: 'reason is a str, not a ' , (PBRegistryRoots _pyTypeName: reason)].
+  ((#('retracted' 'superseded') includes: status) and: [self _isFalsy: reason]) ifTrue: [
+    ^ self _invalid: 'a ' , status , ' statement states its reason'].
+  ^ anItem.
+
+"The index of the last '.' of aString, 0 when it holds none (str.rpartition)."
+PBStatements class >> _lastDot: aString
+  aString size to: 1 by: -1 do: [:i | (aString at: i) = $. ifTrue: [^ i]].
+  ^ 0.
+
+"The gate text of a check a later task ports, for a kind the session's gate refuses before this check runs: never
+ reached through the session, and refused, never skipped, if it were."
+PBStatements class >> _laterTask: aKind check: aCheck
+  ^ PBNotSupportedError signal: (PBNotSupportedError semanticGateText: aCheck
+    task: ((Smalltalk at: #PBSemanticWriteGate) taskOfKind: aKind)).
+
+"_check_subject (:215): the subject grammar of spec section 4.1 for a statement of aKind."
+PBStatements class >> _checkSubject: aModel kind: aKind subject: aSubject stating: isStating
+  | entities resolved equals colon migrations |
+  entities := aModel at: 'entities'.
+  ((self _isText: aSubject) and: [aSubject notEmpty]) ifFalse: [
+    ^ self _invalid: 'the subject is an element path (a non-empty str), not ' , (self repr: aSubject)].
+  equals := aSubject indexOf: $=.
+  aKind = 'value_meaning' ifTrue: [| path value element values |
+    path := equals = 0 ifTrue: [aSubject] ifFalse: [aSubject copyFrom: 1 to: equals - 1].
+    value := equals = 0 ifTrue: [''] ifFalse: [aSubject copyFrom: equals + 1 to: aSubject size].
+    resolved := equals = 0 ifTrue: [nil] ifFalse: [self resolveSubject: path in: entities].
+    (resolved isNil or: [(resolved at: 2) ~= 'attributes']) ifTrue: [
+      ^ self _invalid: 'the subject of a ''value_meaning'' statement is ''Type.attr=value'', a value of an attribute '
+        , 'of the model, not ' , (self repr: aSubject)].
+    element := self _elementOf: entities resolved: resolved.
+    values := (element at: 'values' ifAbsent: [#()]) asArray.
+    (values includes: value) ifFalse: [
+      ^ self _invalid: (self repr: path) , ' declares no value ' , (self repr: value) , '; its values are '
+        , (self repr: values)].
+    ^ self].
+  equals = 0 ifFalse: [
+    ^ self _invalid: 'a subject ''Type.attr=value'' (' , (self repr: aSubject)
+      , ') is the subject of a ''value_meaning'' statement only'].
+  colon := aSubject indexOf: $:.
+  colon = 0 ifFalse: [| module name |
+    aKind = 'verified_query' ifFalse: [
+      ^ self _invalid: 'a subject ''module:name'' (' , (self repr: aSubject)
+        , ') is the subject of a ''verified_query'' statement only'].
+    module := aSubject copyFrom: 1 to: colon - 1.
+    name := aSubject copyFrom: colon + 1 to: aSubject size.
+    (((aModel at: 'modules' ifAbsent: [PBItemMap new]) includesKey: module) and: [name notEmpty]) ifFalse: [
+      ^ self _invalid: 'the subject ' , (self repr: aSubject) , ' is not ''module:name'' of an installed module'].
+    ^ self].
+  aKind = 'defined_concept' ifTrue: [^ self _checkFree: aModel subject: aSubject stating: isStating].
+  aKind = 'data_type' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:309 _check_new_type_name'].
+  resolved := self resolveSubject: aSubject in: entities.
+  (resolved isNil and: [aKind = 'data_extension']) ifTrue: [
+    ^ self _invalid: 'a data module extends a type of the model, and ' , (self repr: aSubject)
+      , ' is none; a new type is declared with declare_type (a statement of kind ''data_type'')'].
+  resolved isNil ifTrue: [
+    ^ self _invalid: 'the subject ' , (self repr: aSubject) , ' is not an element of the model (a type, or a type''s '
+      , 'attribute, role, intent or constraint: ''Type.name'')'].
+  migrations := Smalltalk at: #PBMigrations.
+  (isStating and: [aKind ~= 'migration']) ifTrue: [
+    ((migrations isRetired: (entities at: resolved first))
+        or: [migrations isRetired: (self _elementOf: entities resolved: resolved)]) ifTrue: [
+      ^ self _invalid: (self repr: aSubject) , ' is retired: a statement about it states nothing current (its name is '
+        , 'perennial)']].
+  (aKind = 'data_extension' and: [(resolved at: 2) notNil]) ifTrue: [
+    ^ self _invalid: 'the subject of a ''data_extension'' statement is the type it extends, not ' , (self repr: aSubject)].
+  (aKind = 'verified_query' and: [(resolved at: 2) notNil]) ifTrue: [
+    ^ self _invalid: 'the subject of a ''verified_query'' statement is a type or ''module:name'', not '
+      , (self repr: aSubject)].
+  ((self labelKinds includes: aKind) and: [#('intents' 'constraints') includes: (resolved at: 2)]) ifTrue: [
+    ^ self _invalid: 'an intent or a constraint has no label: the subject of a ' , (self repr: aKind)
+      , ' statement is a type, an attribute or a role, not ' , (self repr: aSubject)].
+  (#('rule_level' 'rule_exception') includes: aKind) ifTrue: [
+    (resolved at: 2) = 'constraints' ifFalse: [
+      ^ self _invalid: 'the subject of a ' , (self repr: aKind) , ' statement is a rule, ''Type.constraint'', not '
+        , (self repr: aSubject)].
+    ^ self _laterTask: aKind check: 'semantic/statements.py:269 _check_rule_subject'].
+  ^ self.
+
+"_check_free (:296): a defined_concept names Type.name, a type of the model and an identifier; when it states a
+ value, a name no element of the type, of its subtypes or of its linearization holds as an alias or a retired
+ element (perennial), and that no element of the type or of its subtypes holds but a defined concept (one of the
+ same name is replaced)."
+PBStatements class >> _checkFree: aModel subject: aSubject stating: isStating
+  | entities dot typeName name owners |
+  entities := aModel at: 'entities'.
+  dot := self _lastDot: aSubject.
+  typeName := dot = 0 ifTrue: [''] ifFalse: [aSubject copyFrom: 1 to: dot - 1].
+  name := aSubject copyFrom: dot + 1 to: aSubject size.
+  ((dot ~= 0 and: [entities includesKey: typeName])
+      and: [name notEmpty and: [PBExpressionText _isIdentifier: (name asArray collect: [:ch | ch asInteger])
+        from: 1 to: name size]]) ifFalse: [
+    ^ self _invalid: 'the subject of a ''defined_concept'' statement is ''Type.name'', a type of the model and a new '
+      , 'name, not ' , (self repr: aSubject)].
+  isStating ifFalse: [^ self].
+  owners := Set new.
+  owners addAll: (PBComposition subtypesOf: typeName in: aModel); addAll: (PBComposition linearizationOf: typeName in: aModel).
+  (_PBNames sorted: owners asArray) do: [:owner |
+    self elementFields do: [:field |
+      ((entities at: owner) at: field ifAbsent: [#()]) do: [:element |
+        (((element at: 'aliases' ifAbsent: [#()]) includes: name)
+            or: [(element at: 'name') = name and: [(self _isFalsy: (element at: 'retired' ifAbsent: [nil])) not]])
+          ifTrue: [
+            ^ self _invalid: 'the name ' , (self repr: name) , ' is perennial on ' , (self repr: owner)
+              , ' (an alias a rename left, or a retired element): a name in the model is never reused']]]].
+  (_PBNames sorted: (PBComposition subtypesOf: typeName in: aModel) asArray) do: [:owner |
+    self elementFields do: [:field |
+      (((entities at: owner) at: field ifAbsent: [#()]) anySatisfy: [:element |
+          (element at: 'name') = name and: [(self isDefinedConcept: element) not]]) ifTrue: [
+        ^ self _invalid: 'the name ' , (self repr: name) , ' is not free on ' , (self repr: owner)
+          , ': a defined concept takes a name that no element of the type or of its subtypes holds']]].
+  ^ self.
+
+"_VALUE_CHECKS[aKind] (:540): the value of a proposed or accepted statement of aKind."
+PBStatements class >> _checkValue: aModel kind: aKind value: aValue
+  (self languageKinds includes: aKind) ifTrue: [^ self _checkLanguageMap: aKind value: aValue].
+  aKind = 'not_to_confuse_with' ifTrue: [
+    ((self _isText: aValue) and: [(self resolveSubject: aValue in: (aModel at: 'entities')) notNil]) ifFalse: [
+      ^ self _invalid: 'the value of a ' , (self repr: aKind) , ' statement is the path of an element of the model '
+        , '(''Type'' or ''Type.name''), not ' , (self repr: aValue)].
+    ^ self].
+  aKind = 'mapping' ifTrue: [
+    ((self _isSequence: aValue) and: [aValue asArray size = 2
+        and: [(self _isText: aValue asArray first) and: [(self mappingRelations includes: aValue asArray first)
+        and: [(self _isText: aValue asArray last) and: [aValue asArray last notEmpty]]]]]) ifFalse: [
+      ^ self _invalid: 'the value of a ''mapping'' statement is a pair (relation, external term), the relation one of '
+        , (self repr: self mappingRelations) , ' and the term a non-empty str, not ' , (self repr: aValue)].
+    ^ self].
+  aKind = 'defined_concept' ifTrue: [
+    ((self _isSequence: aValue) and: [aValue asArray notEmpty]) ifFalse: [
+      ^ self _invalid: 'the value of a ''defined_concept'' statement is an expression tree, not ' , (self repr: aValue)].
+    [PBExpressionText check: (self plain: aValue)]
+      on: PBValidationError, PBNotSupportedError do: [:e |
+        ^ self _invalid: 'the value of a ''defined_concept'' statement is an expression of the model''s language: '
+          , e messageText].
+    ^ self].
+  aKind = 'origin' ifTrue: [
+    ((self _isText: aValue) and: [self origins includes: aValue]) ifFalse: [
+      ^ self _invalid: 'the value of an ''origin'' statement is one of ' , (self repr: self origins) , ', not '
+        , (self repr: aValue)].
+    ^ self].
+  aKind = 'verified_query' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:446 _check_verified_query'].
+  aKind = 'rule_level' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:396 _check_rule_level'].
+  aKind = 'rule_exception' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:402 _check_rule_exception'].
+  aKind = 'migration' ifTrue: [^ self _laterTask: aKind check: 'semantic/statements.py:546 _check_migration'].
+  ^ self _laterTask: aKind check: 'semantic/statements.py:560-623 the data extension and data type checks'.
+
+"rc6 canonical(aValue) for a statement's value and qualifiers: a map (a Dictionary, a PBItemMap) becomes a PBFrozenDict
+ in its key order (PBItemMap keysOf:), at any depth, then the whole is made canonical (PBCodec canonical:, which
+ freezes the sequences and refuses a value that cannot be stored)."
+PBStatements class >> canonical: aValue
+  ^ PBCodec canonical: (self _frozenMaps: aValue).
+
+PBStatements class >> _frozenMaps: aValue
+  aValue isClassObject ifTrue: [^ aValue].
+  (aValue isKindOf: Dictionary) ifTrue: [
+    ^ PBFrozenDict withAssociations: ((self _keysOf: aValue) asArray collect: [:k | k -> (self _frozenMaps: (aValue at: k))])].
+  (aValue isString not and: [(aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]]) ifTrue: [
+    ^ aValue asArray collect: [:each | self _frozenMaps: each]].
+  ^ aValue.
+
+"default_accept_policy (:1655; spec section 4.8): a status change is accepted when its commit is attributed and its
+ attribution has no on_behalf_of (a person acting for themselves). A new block at each call (a constant)."
+PBStatements class >> defaultAcceptPolicy
+  ^ [:statement :attribution | attribution notNil and: [(attribution includesKey: 'on_behalf_of') not]].
+
+"run_accept_policy (:1663): the acceptance policy aPolicy (user code, a block of two arguments) evaluated on copies
+ of the statement anItem and of the attribution (nil: none); anything but true is PBValidationError
+ (policyRefusal). PBUnexpectedError, before the policy runs, with the space root held: no user code runs there (P-C)."
+PBStatements class >> runAcceptPolicy: aPolicy statement: anItem attribution: anAttributionOrNil
+  | answer |
+  PBPurity checkNotHoldingRoot: 'The acceptance policy'.
+  answer := aPolicy value: (self _dictOf: anItem)
+    value: (anAttributionOrNil isNil ifTrue: [nil] ifFalse: [self _dictOf: anAttributionOrNil]).
+  answer == true ifFalse: [^ PBValidationError signal: self policyRefusal].
+  ^ true.
+
+"The Statement record of the stamped item anItem, unsaved (statement_record, :1783): no field written empty (absent
+ qualifiers, evidence, supersedes and reason are omitted; a nil value is kept when given); the attribution written
+ as a map, empty when the commit declared none (D95); the evidence a tuple. The value of a migration, a
+ data_extension or a data_type (a record) is Task 15's and 14's: their kinds are refused by the write gate. Engine
+ code: the item's values are canonical already."
+PBStatements class >> recordOf: anItem
+  | fields |
+  fields := OrderedCollection new.
+  self statementFields do: [:name | | value skip |
+    skip := (anItem includesKey: name) not or: [(anItem at: name) isNil and: [name ~= 'value']].
+    skip ifFalse: [
+      value := anItem at: name.
+      name = 'attribution' ifTrue: [value := self _frozenMaps: (self _dictOf: value)].
+      name = 'evidence' ifTrue: [value := PBTuple withAll: value asArray. value asArray isEmpty ifTrue: [skip := true]].
+      name = 'qualifiers' ifTrue: [
+        value isEmpty ifTrue: [skip := true] ifFalse: [value := self _frozenMaps: (self _dictOf: value)]].
+      skip ifFalse: [fields add: name -> value]]].
+  ^ PBStatement withFields: fields asArray.
+
 "=== the precedence of inherited elements (_Precedence, :1346) ======================================"
 
 Object subclass: #_PBStatementPrecedence instanceVariableNames: 'entities linearizations specific enumerations'.

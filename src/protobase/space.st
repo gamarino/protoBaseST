@@ -119,7 +119,7 @@ _PBNameCheck class >> check: aName what: aWhat
 
 "=== PBObjectSpace ============================================================"
 
-Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister moduleDirectory registries inRound verifyDelta commitTrace plant'.
+Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister moduleDirectory registries inRound verifyDelta commitTrace plant acceptPolicy'.
 
 PBObjectSpace class >> registerAtomClass: aClass
   ^ PBTypeRegistry register: aClass.
@@ -210,6 +210,10 @@ PBObjectSpace >> _setStorage: aStorage lockTimeout: milliseconds coordinator: aC
   verifyDelta := Atom on: false.
   commitTrace := Atom on: nil.
   plant := Atom on: nil.
+  "{ the acceptance policy of the space's statements (acceptPolicy:, nil: the default). whether a transaction of the
+   space has begun (_transactionBegins) }: one value, so the policy is set before the first transaction or not at
+   all, whatever the interleaving. Phase 5, Task 13."
+  acceptPolicy := Atom on: { nil. false }.
   runner := self _newRunner.
   persister := aCoordinator isNil ifTrue: [nil] ifFalse: [self _newPersister].
   ^ self.
@@ -262,11 +266,44 @@ PBObjectSpace >> _dropKept: aCaller
  a module class is compiled, and refused, only when a build needs its module name (decision P2-2), and the
  image's directory finds a class loaded later (rc6 parity phase 2, Task 9)."
 "Set the acceptance policy of the space's statements (rc6 ObjectSpace(accept_policy=), transactions.py:2497, run by
- semantic/statements.py:1663 run_accept_policy when a statement's status changes; spec section 4.8, D74): refused by
- the write gate until phase 5, Task 13 (PBSemanticWriteGate, semgate.st)."
+ semantic/statements.py:1663 run_accept_policy when a statement's status changes: an acceptance, a replacement, a
+ retraction; spec section 4.8, D74; phase 5, Task 13): aBlock is user code, a block of two arguments (the statement
+ and the attribution, copies, the attribution nil when the commit declares none) answering true to accept; anything
+ else refuses the status change (PBValidationError 'the acceptance policy refuses this statement'). It runs outside
+ every lock and never under the space root (PBStatements runAcceptPolicy:statement:attribution:). rc6 takes the
+ policy with the space; protoBaseST sets it once, before the space's first transaction begins (deviation G11): a
+ policy set while transactions run would decide some of their changes and not others. Refused (PBValidationError)
+ when aBlock is not a block of two arguments (rc6's text), when a transaction of the space has begun, and when a
+ policy was set already. The default (none set) is PBStatements defaultAcceptPolicy: a commit attributed to someone
+ acting for themselves."
 PBObjectSpace >> acceptPolicy: aBlock
   self _checkOpen.
-  ^ PBSemanticWriteGate check: #acceptPolicy in: nil for: nil.
+  PBSemanticWriteGate check: #acceptPolicy in: nil for: nil.
+  (aBlock isClassObject not and: [aBlock isKindOf: BlockClosure]) ifTrue: [
+    aBlock numArgs = 2 ifFalse: [
+      ^ PBValidationError signal: 'accept_policy must be a callable (statement, attribution) -> bool, not a block of '
+        , aBlock numArgs printString , (aBlock numArgs = 1 ifTrue: [' argument'] ifFalse: [' arguments'])]].
+  (aBlock isClassObject not and: [aBlock isKindOf: BlockClosure]) ifFalse: [
+    ^ PBValidationError signal: 'accept_policy must be a callable (statement, attribution) -> bool, not '
+      , (PBCatalogModel pyTypeName: aBlock)].
+  [| current |
+   current := acceptPolicy value.
+   current last ifTrue: [
+     ^ PBValidationError signal: 'The acceptance policy is set before the space''s first transaction (rc6 takes it '
+       , 'with the space: ObjectSpace(accept_policy=))'].
+   current first notNil ifTrue: [^ PBValidationError signal: 'The acceptance policy of the space is set once'].
+   acceptPolicy value: { aBlock. false } ifCurrent: current] whileFalse.
+  ^ self.
+
+"The acceptance policy of the space's statements: the one acceptPolicy: set, else PBStatements defaultAcceptPolicy."
+PBObjectSpace >> acceptPolicy
+  ^ acceptPolicy value first ifNil: [PBStatements defaultAcceptPolicy].
+
+"A transaction of the space begins (PBTransaction class >> _on:attribution:): from now on the acceptance policy is
+ fixed. Write-once, by compare-and-set from false."
+PBObjectSpace >> _transactionBegins
+  acceptPolicy value last ifTrue: [^ self].
+  acceptPolicy swap: [:current | current last ifTrue: [current] ifFalse: [{ current first. true }]].
 
 PBObjectSpace >> moduleDirectory
   ^ moduleDirectory.

@@ -1,0 +1,127 @@
+"EXPECT: ok 35"
+"The statement writes of phase 5, Task 13 (proto_db v2.0.0rc6 semantic/session.py propose :1058, accept :1087,
+ replace :1121, retract :1145, withdraw :1202, statements :1215; semantic/statements.py check_statement :1086,
+ default_accept_policy :1655, run_accept_policy :1663; transactions.py ObjectSpace(accept_policy=) :2497).
+
+ Each case of tests/fixtures/statement_write_cases.json, groups task13_statements and task13_concepts, runs on both
+ sides (tests/unit/_entitycases.st and tests/interop/py_rc6_entity_writes.py) and every step's outcome (an answer, or
+ a refusal's class and text) is compared exactly with rc6's: the lifecycle (an open proposal is accepted or
+ withdrawn, a statement in force is replaced or retracted, each with rc6's refusals), the default acceptance policy
+ (no attribution, or an agent acting on behalf of someone, refused) and a custom one (it sees a copy of the statement
+ and the attribution, and runs outside the space root), the value and subject checks of every kind this task ports,
+ the listing with the pending statements, and the defined concepts (read on a version, refused on a taken name, an
+ expression that reads a cell or a root, qualifiers, and a retraction while something describes it; an install that
+ takes a concept's name, in the same transaction, before, and racing the acceptance at commit).
+
+ Then what protoBaseST checks alone: a statement of a kind this task leaves refused (rule_level, rule_exception and
+ verified_query are Task 12's, migration Task 15's, data_type Task 14's, data_extension Task 15's) is refused with the
+ gate text naming its task, and the acceptance policy is set once, before the space's first transaction (G11)."
+Import from: 'protobase'.
+Import from: '_check'.
+Import from: '_entitycases'.
+
+| c scratch tree cases mine theirs caseOf space db tr s refused gate kinds ann |
+c := Check new.
+scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
+scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
+scratch asFileReference ensureCreateDirectory.
+tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/statements-write.XXXXXX' }) output trimSeparators.
+cases := '../fixtures/statement_write_cases.json'.
+caseOf := [:name | | a b |
+  a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
+  b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
+  EntityCases differences: { a } from: { b }].
+
+"=== the lifecycle, the policy and the kinds (crossed) ==="
+mine := EntityCases run: cases group: 'task13_statements' in: tree.
+theirs := EntityCases rc6: cases group: 'task13_statements'.
+c that: 'rc6 ran the cases of the group task13_statements' is: (theirs notNil and: [theirs size = mine size]) equals: true.
+#(
+  #('default_policy_refuses_acceptance_by_an_agent' 'test_the_default_policy_refuses_acceptance_by_an_agent')
+  #('acceptance_without_attribution_is_refused' 'test_acceptance_without_attribution_is_refused')
+  #('a_custom_policy_runs_outside_the_root_lock' 'test_a_custom_policy_runs_outside_the_root_lock')
+  #('retraction_needs_a_reason' 'test_retraction_needs_a_reason')
+  #('withdraw_closes_only_a_proposal_and_needs_no_policy' 'test_withdraw_closes_only_a_proposal_and_needs_no_policy')
+  #('the_statements_listing_shows_the_pending_ones' 'test_the_statements_listing_shows_the_pending_ones')
+  #('a_proposal_is_checked_against_the_model' 'test_a_proposal_is_checked_against_the_model (six parameters)')
+  #('only_an_open_proposal_is_accepted_and_only_a_statement_in_force_is_retracted' 'test_only_an_open_proposal_is_accepted_and_only_a_statement_in_force_is_retracted')
+  #('a_session_over_a_snapshot_cannot_write_statements' 'test_a_session_over_a_snapshot_cannot_write_statements')
+  #('the_policy_sees_the_statement_and_the_attribution' 'test_the_policy_sees_the_statement_and_the_attribution')
+  #('a_refusing_policy_refuses_and_a_proposal_never_meets_it' 'run_accept_policy (a policy that answers anything but true refuses; propose and withdraw never meet it)')
+  #('the_acceptance_policy_refuses_to_run_with_the_space_root_held' 'test_the_acceptance_policy_refuses_to_run_with_the_space_root_held')
+  #('the_value_checks_of_the_kinds' 'test_a_value_meaning_of_an_undeclared_value_is_refused, test_a_mapping_has_a_relation_and_a_term (three parameters), the element-path, origin, label-subject, qualifiers, evidence and reason checks')
+  #('equal_maps_stored_and_pending_are_the_same_value' 'test_equal_maps_stored_and_pending_are_the_same_value')
+  #('labels_and_replacements_compose' 'pref_label, alt_label, a replacement and two retractions composed (compose_statements over the in-force set)')
+  #('one_statement_is_closed_once_in_a_transaction' '_add_statement (a statement already superseded in the transaction)'))
+  do: [:pair |
+    c that: 'rc6 ' , pair last , ': every step answers or refuses as rc6''s does'
+      is: (caseOf value: pair first) equals: #()].
+
+mine := EntityCases run: cases group: 'task13_concepts' in: tree.
+theirs := EntityCases rc6: cases group: 'task13_concepts'.
+c that: 'rc6 ran the cases of the group task13_concepts' is: (theirs notNil and: [theirs size = mine size]) equals: true.
+#(
+  #('a_defined_concept_is_read_on_a_version' 'test_a_defined_concept_is_read_on_a_version')
+  #('a_defined_concept_names_a_free_name_with_an_expression' 'test_a_defined_concept_names_a_free_name_with_an_expression (four parameters), test_a_defined_concept_reads_no_cell, test_a_qualified_defined_concept_is_refused_with_the_reason_and_the_alternative')
+  #('a_described_defined_concept_is_retracted_only_with_what_describes_it' 'test_a_described_defined_concept_is_retracted_only_with_what_describes_it')
+  #('retracting_a_replaced_concept_restores_the_first' 'a replaced defined concept evaluates the replacement, and retracting the replacement restores the first')
+  #('an_install_that_takes_a_defined_concepts_name_is_refused' 'test_an_install_that_takes_a_defined_concepts_name_is_refused_naming_both_and_the_ways_out, test_a_subtype_a_module_adds_cannot_take_the_name_of_its_supertypes_concept')
+  #('one_transaction_that_accepts_the_concept_then_installs_is_refused' 'test_one_transaction_that_accepts_the_concept_then_installs_the_module_is_refused')
+  #('one_transaction_that_installs_then_accepts_the_concept_is_refused' 'test_one_transaction_that_installs_the_module_then_accepts_the_concept_is_refused')
+  #('an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit' 'test_an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit')
+  #('after_the_concept_is_retracted_the_install_goes_through' 'test_after_the_concept_is_retracted_the_install_goes_through'))
+  do: [:pair |
+    c that: 'rc6 ' , pair last , ': every step answers or refuses as rc6''s does'
+      is: (caseOf value: pair first) equals: #()].
+
+"=== what protoBaseST checks alone ==="
+refused := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e return: e messageText]].
+gate := [:aKey | PBSemanticWriteGate textOf: aKey].
+ann := { 'agent' -> 'ann' }.
+space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
+[db := space newDatabase: 'db'.
+ db run: [:t | t installModule: 'acme_sales'].
+ tr := db newTransactionAttributedTo: ann.
+ s := tr semanticSession.
+ "rule_level, rule_exception, verified_query (Task 12), migration (Task 15), data_type (Task 14) and data_extension
+  (Task 15): refused at propose, before rc6's own checks run, with the text of their (operation, kind) key."
+ kinds := #('rule_level' 'rule_exception' 'verified_query' 'migration' 'data_type' 'data_extension').
+ c that: 'a proposal of a kind this task leaves refused is refused with the gate text naming its task'
+   is: (kinds collect: [:k | (refused value: [s propose: k about: 'acme.sales.Customer' value: 'v']) = (gate value: { #propose. k })])
+   equals: (kinds collect: [:k | true]).
+ c that: 'the gate texts name Tasks 12, 12, 12, 15, 14 and 15'
+   is: (kinds collect: [:k | (PBSemanticWriteGate rowOf: { #propose. k } in: PBSemanticWriteGate table) at: 4])
+   equals: #(12 12 12 15 14 15).
+ c that: 'every operation of a kind this task ports is enabled, and every operation of the refused kinds is refused'
+   is: { (PBSemanticWriteGate statementOperations allSatisfy: [:op |
+       (#('definition' 'scope_note' 'example' 'history_note' 'editorial_note' 'pref_label' 'alt_label' 'hidden_label'
+         'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin') allSatisfy: [:k |
+         ((PBSemanticWriteGate rowOf: { op asSymbol. k } in: PBSemanticWriteGate table) at: 2) == #enabled])]).
+     (PBSemanticWriteGate statementOperations allSatisfy: [:op | kinds allSatisfy: [:k |
+       ((PBSemanticWriteGate rowOf: { op asSymbol. k } in: PBSemanticWriteGate table) at: 2) == #refused]]) }
+   equals: #(true true).
+ c that: 'an extension proposal stays refused (Task 15 ports mark_data_extension with the audit of its acceptance)'
+   is: (refused value: [s proposeExtensionOf: 'acme.sales.Customer' elements: #() entity: nil])
+   equals: (gate value: #proposeExtension).
+ "An accept of an id the transaction does not hold is refused by rc6's own text (_target): every kind it could be is
+  known to be enabled or not only once the statement is found."
+ c that: 'an accept of an id that names no statement is refused with rc6''s text'
+   is: (refused value: [s accept: 'stmt#' , (String new: 32 withAll: $9)])
+   equals: 'There is no statement ''stmt#99999999999999999999999999999999'''.
+ tr abort.
+ "G11: the acceptance policy is set once, before the space's first transaction."
+ c that: 'the acceptance policy of a space that began a transaction is refused'
+   is: (refused value: [space acceptPolicy: [:st :at | true]])
+   equals: 'The acceptance policy is set before the space''s first transaction (rc6 takes it with the space: ObjectSpace(accept_policy=))']
+  ensure: [space close].
+space := PBObjectSpace storage: (PBFileStorage path: tree , '/policy-once').
+[space acceptPolicy: [:st :at | true].
+ c that: 'the acceptance policy is set once'
+   is: (refused value: [space acceptPolicy: [:st :at | false]])
+   equals: 'The acceptance policy of the space is set once'.
+ c that: 'a policy that is not a block of two arguments is refused with rc6''s text'
+   is: { refused value: [space acceptPolicy: [:st | true]]. refused value: [space acceptPolicy: 3] }
+   equals: #('accept_policy must be a callable (statement, attribution) -> bool, not a block of 1 argument'
+     'accept_policy must be a callable (statement, attribution) -> bool, not int')]
+  ensure: [space close].
+c report displayNl.

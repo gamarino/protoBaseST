@@ -32,7 +32,29 @@
       stored type what the call's audit did not read is a retryable PBConflictError (decision P5-31, stricter than
       rc6). Its refusals are merged_model's, which the commit turns into the error of the union
       (PBTransaction >> _unionConflict:error:).
-      Task 13 extends it with the transaction's statements; no other under-root composition exists.
+      With the transaction's statements (phase 5, Task 13): aCurrentObjects is then the root map current at
+      publication with this commit's statements already stamped into __semanticStatements (stampStatements:version:
+      attribution:, then statementsRoot:with:), so the composition folds the stored statements and this commit's in
+      commit order, in one pass: the code modules, then layer 2 (the data modules), then the statements in force;
+      the prepared record is reused only when the commit changes no statement in force; aNames nil marks a commit
+      that installs nothing, whose catalog is recomposed over its code layer when the in-force set changes (rc6
+      recomposed_semantic_catalog). No other under-root composition exists.
+  PBSemanticCommit stampStatements: anArray version: anInteger attribution: aMapOrNil
+      The pending statement items anArray stamped for the commit that makes the version anInteger (rc6
+      _merged_semantic_catalog, transactions.py:4170): transaction anInteger, sequence the position in the
+      transaction (0 first), attribution a copy of aMapOrNil (an empty map when the commit declares none, D95).
+      Engine code only.
+  PBSemanticCommit statementsRoot: aRootOrNil with: aStampedArray
+      The __semanticStatements value with the Statement record of each stamped item added (PBStatements recordOf:).
+  PBSemanticCommit notesRoot: aRootOrNil with: aPendingNotes
+      The __semanticNotes value with the pending notes merged into each entity's entry (rc6 _notes_table): an entry
+      left empty is removed; nil when the root is absent and stays empty (removing notes that do not exist creates
+      no root).
+  PBSemanticCommit auditStatementChanges: aTransaction
+      At commit, outside the root, when the transaction changes the in-force set: the structural rules its final
+      composition makes stricter over the stored data (PBMigrations rulesReaudited:after:, rc6 rules_reaudited) are
+      refused with the write gate's text naming Task 15, which ports rc6's audit_transaction; none, the common case,
+      passes (decision P5-39).
   PBSemanticCommit checkInstalled: aTransaction model: aModel touched: anArray reader: aReader
       rc6 check_installed (F1): at commit, the entities the commit writes against what the transaction's installs
       add, an added invariant evaluated through aReader (PBMigrations checkInstalled:model:touched:reader:), called
@@ -49,6 +71,86 @@ Import from: 'protobase/semstore'.
 Import from: 'protobase/migrations'.
 
 Object subclass: #PBSemanticCommit.
+
+"=== _PBStatementState (phase 5, Task 13) ======================================================
+
+What a transaction's statement writes and notes hold until its commit (rc6 _statements_pending,
+_statements_change, _notes_pending): immutable, kept in the transaction's Atom and replaced by compare-and-set
+(PBTransaction >> _stage:over:in:). Frozen by the commit's start (PBTransaction >> _freezeInstalls), so a write
+that read the state before is refused, never lost.
+  items      the pending statements, in the order written: PBItemMaps of their fields, without transaction and
+             sequence (the commit stamps them)
+  changes    whether one of them changes the statements in force (an acceptance, a replacement, a retraction)
+  notes      the pending notes, { cell name. an Array of note name -> value (nil: removed) } per entity, in the
+             order of their first note; a name written again keeps its place and takes the last value (a dict)
+  frozen     whether the commit froze the state"
+Object subclass: #_PBStatementState instanceVariableNames: 'items changes notes frozen'.
+
+_PBStatementState class >> empty
+  ^ self basicNew _setItems: #() changes: false notes: #() frozen: false.
+
+_PBStatementState >> _setItems: anItems changes: aBoolean notes: aNotes frozen: isFrozen
+  "Runs once, on a fresh instance."
+  items isNil ifFalse: [^ PBUserError signal: '_PBStatementState is immutable'].
+  items := anItems.
+  changes := aBoolean.
+  notes := aNotes.
+  frozen := isFrozen.
+  ^ self.
+
+_PBStatementState >> items
+  ^ items.
+
+_PBStatementState >> changes
+  ^ changes.
+
+_PBStatementState >> notes
+  ^ notes.
+
+_PBStatementState >> isFrozen
+  ^ frozen.
+
+"Whether the commit writes nothing of this state."
+_PBStatementState >> isEmpty
+  ^ items isEmpty and: [notes isEmpty].
+
+"The pending items as rc6's _pending_items gives them: copies with transaction nil and sequence their position."
+_PBStatementState >> pendingItems
+  | out |
+  out := OrderedCollection new.
+  items doWithIndex: [:item :position | | copy |
+    copy := PBItemMap new.
+    (PBItemMap keysOf: item) do: [:k | copy at: k put: (item at: k)].
+    copy at: 'transaction' put: nil; at: 'sequence' put: position - 1.
+    out add: copy].
+  ^ out asArray.
+
+_PBStatementState >> withItem: anItem changes: aBoolean
+  ^ self class basicNew _setItems: (items copyWith: anItem) changes: (changes or: [aBoolean]) notes: notes frozen: frozen.
+
+_PBStatementState >> withNote: aCellName name: aName value: aValueOrNil
+  | out found |
+  found := false.
+  out := notes collect: [:pair |
+    pair first = aCellName
+      ifTrue: [found := true.
+        { pair first. (pair last anySatisfy: [:each | each key = aName])
+          ifTrue: [pair last collect: [:each | each key = aName ifTrue: [aName -> aValueOrNil] ifFalse: [each]]]
+          ifFalse: [pair last copyWith: aName -> aValueOrNil] }]
+      ifFalse: [pair]].
+  found ifFalse: [out := out copyWith: { aCellName. { aName -> aValueOrNil } }].
+  ^ self class basicNew _setItems: items changes: changes notes: out frozen: frozen.
+
+"The pending notes of aCellName, an Array of name -> value (nil: removed), in the order written."
+_PBStatementState >> notesOf: aCellName
+  ^ (notes detect: [:pair | pair first = aCellName] ifNone: [{ aCellName. #() }]) last.
+
+_PBStatementState >> frozen
+  ^ self class basicNew _setItems: items changes: changes notes: notes frozen: true.
+
+_PBStatementState >> printOn: aStream
+  aStream nextPutAll: '_PBStatementState('; print: items size; nextPutAll: ' statements, '; print: notes size;
+    nextPutAll: ' entities noted)'.
 
 "=== _PBPreparedInstall ==========================================================="
 
@@ -165,26 +267,37 @@ PBSemanticCommit class >> prepareInstall: aTransaction registry: aRegistryOrNil 
 "=== under the space root ========================================================="
 
 PBSemanticCommit class >> mergeCatalogUnderRoot: aCurrentObjects with: aPreparedOrNil names: aNames
+  ^ self mergeCatalogUnderRoot: aCurrentObjects with: aPreparedOrNil names: aNames changes: false.
+
+"mergeCatalogUnderRoot:with:names: when isChanging tells that the commit changes the statements in force (its
+ statements are stamped into aCurrentObjects' __semanticStatements already); aNames nil when it installs nothing."
+PBSemanticCommit class >> mergeCatalogUnderRoot: aCurrentObjects with: aPreparedOrNil names: aNames changes: isChanging
   | current stored statements source model |
   current := PBCatalogItems catalogValue: (aCurrentObjects getAt: PBCatalogItems catalogRoot).
   (current isNil and: [aPreparedOrNil isNil or: [aPreparedOrNil writes not]]) ifTrue: [^ nil].
-  (aPreparedOrNil notNil and: [aPreparedOrNil writes
+  (isChanging not and: [aPreparedOrNil notNil and: [aPreparedOrNil writes
       and: [(PBTokens same: aPreparedOrNil catalogToken as: (self _tokenOf: PBCatalogItems catalogRoot in: aCurrentObjects))
       and: [(PBTokens same: aPreparedOrNil statementsToken as: (self _tokenOf: PBStatements statementsRoot in: aCurrentObjects))
-      and: [aPreparedOrNil names = aNames asArray]]]])
+      and: [aPreparedOrNil names = aNames asArray]]]]])
     ifTrue: [^ aPreparedOrNil atoms].
   stored := current isNil ifTrue: [nil] ifFalse: [PBCatalogModel fromCatalog: current].
   statements := PBStatements itemsOf: (PBStatements statementsValue: (aCurrentObjects getAt: PBStatements statementsRoot)).
-  source := aPreparedOrNil isNil ifTrue: [nil] ifFalse: [aPreparedOrNil itemsFor: aNames].
-  model := PBSemanticStore mergedModel: stored names: aNames
-    code: [:name |
-      "A module of the committed list whose item was never computed for it: the commit computes the items of the
-       list outside the root and runs its lock step again (rc6 _commit_registry imports and reruns)."
-      source isNil ifTrue: [^ _PBModuleItemsNeeded new signal: 'module items needed'].
-      source at: name]
-    contributes: [true]
-    statements: statements.
-  model isNil ifTrue: [^ nil].
+  model := nil.
+  aNames isNil ifFalse: [
+    source := aPreparedOrNil isNil ifTrue: [nil] ifFalse: [aPreparedOrNil itemsFor: aNames].
+    model := PBSemanticStore mergedModel: stored names: aNames
+      code: [:name |
+        "A module of the committed list whose item was never computed for it: the commit computes the items of the
+         list outside the root and runs its lock step again (rc6 _commit_registry imports and reruns)."
+        source isNil ifTrue: [^ _PBModuleItemsNeeded new signal: 'module items needed'].
+        source at: name]
+      contributes: [true]
+      statements: statements].
+  model isNil ifTrue: [
+    "rc6 recomposed_semantic_catalog: the transaction's preconditions held, so the catalog is the one its statements
+     were checked against; its code layer is recomposed with the statements in force."
+    (isChanging and: [stored notNil]) ifFalse: [^ nil].
+    ^ PBCatalogModel toAtoms: (PBStatements compose: statements into: (PBSemanticStore codeModel: stored))].
   stored isNil ifFalse: [self _checkCovered: (aPreparedOrNil isNil ifTrue: [#()] ifFalse: [aPreparedOrNil covered])
     stored: stored model: model].
   ^ PBCatalogModel toAtoms: model.
@@ -201,6 +314,64 @@ PBSemanticCommit class >> _checkCovered: aCovered stored: aStored model: aModel
   ^ (PBConflictError text: 'The semantic catalog a concurrent commit changed makes this install add to the stored '
     , 'types what its audit at the installModule: call did not read (' , uncovered first , '); the retry audits it'
     unit: nil database: nil) signal.
+
+"=== the statements and notes a commit writes (phase 5, Task 13) ======================"
+
+PBSemanticCommit class >> stampStatements: anArray version: anInteger attribution: aMapOrNil
+  | out |
+  out := OrderedCollection new.
+  anArray asArray doWithIndex: [:item :position | | stamped attribution |
+    stamped := PBItemMap new.
+    (PBItemMap keysOf: item) do: [:k |
+      (#('transaction' 'sequence' 'attribution') includes: k) ifFalse: [stamped at: k put: (item at: k)]].
+    attribution := PBItemMap new.
+    aMapOrNil isNil ifFalse: [(PBItemMap keysOf: aMapOrNil) do: [:k | attribution at: k put: (aMapOrNil at: k)]].
+    stamped at: 'transaction' put: anInteger; at: 'sequence' put: position - 1; at: 'attribution' put: attribution.
+    out add: stamped].
+  ^ out asArray.
+
+PBSemanticCommit class >> statementsRoot: aRootOrNil with: aStampedArray
+  | root |
+  root := aRootOrNil isNil ifTrue: [PBDictionary new] ifFalse: [aRootOrNil].
+  aStampedArray do: [:item | root := root _engineAt: (item at: 'id') put: (PBStatements recordOf: item)].
+  ^ root.
+
+"aPendingNotes: an Array of { cell name. an Array of note name -> value (nil: removed) } (_PBStatementState notes),
+ merged in code-point order of the cells and of the names, as rc6's sorted() does."
+PBSemanticCommit class >> notesRoot: aRootOrNil with: aPendingNotes
+  | table byCell |
+  table := aRootOrNil isNil ifTrue: [PBDictionary new] ifFalse: [aRootOrNil].
+  byCell := Dictionary new.
+  aPendingNotes do: [:pair | byCell at: pair first put: pair last].
+  (_PBNames sorted: byCell keys asArray) do: [:cell | | entry changes byName |
+    entry := table getAt: cell.
+    entry isNil ifTrue: [entry := PBDictionary new].
+    byName := Dictionary new.
+    (byCell at: cell) do: [:change | byName at: change key put: change].
+    (_PBNames sorted: byName keys asArray) do: [:name | | change |
+      change := byName at: name.
+      change value isNil
+        ifTrue: [(entry has: name) ifTrue: [entry := entry _engineRemoveKey: name]]
+        ifFalse: [entry := entry _engineAt: name put: change value]].
+    entry count > 0
+      ifTrue: [table := table _engineAt: cell put: entry]
+      ifFalse: [(table has: cell) ifTrue: [table := table _engineRemoveKey: cell]]].
+  (aRootOrNil isNil and: [table count = 0]) ifTrue: [^ nil].
+  ^ table.
+
+PBSemanticCommit class >> auditStatementChanges: aTransaction
+  | session stored final found |
+  PBPurity checkNotHoldingRoot: 'the audit of a transaction''s statement changes'.
+  session := aTransaction semanticSession.
+  final := session _verified.
+  stored := (aTransaction database snapshotAt: aTransaction snapshotRef) semanticSession _verified.
+  found := PBMigrations rulesReaudited: stored after: final.
+  found isEmpty ifTrue: [^ self].
+  ^ PBNotSupportedError signal: (PBNotSupportedError
+    semanticGateText: 'semantic/migrations.py:2263 audit_transaction (the structural rule '
+      , (PBMigrations ruleName: found first first constraint: (found first at: 2))
+      , ', which this transaction''s statement changes make stricter over the stored data)'
+    task: 15).
 
 "=== at commit ===================================================================="
 

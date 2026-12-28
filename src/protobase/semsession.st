@@ -217,12 +217,12 @@ PBSemanticSession >> _verified
   ^ self _publishVerified: (PBSemanticStore verifiedModelOf: snapshot).
 
 "Whether the catalog the session reads is its transaction's own, not the stored catalog of the version it started
- from (session.py _pending_catalog): the transaction stages installs. Statement changes, rc6's other source, are
- refused by the write gate until their tasks port them."
+ from (session.py _pending_catalog): the transaction stages installs, or changes the statements in force (phase 5,
+ Task 13)."
 PBSemanticSession >> _pendingCatalog
   | transaction |
   transaction := snapshot _transactionOrNil.
-  ^ transaction notNil and: [transaction _installState isPending].
+  ^ transaction notNil and: [transaction _installState isPending or: [transaction _statementState changes]].
 
 "Publish aModel as the session's verified model, once, by compare-and-swap from nil; the loser of a race (two
  threads reading one session) answers the winner's model."
@@ -230,9 +230,19 @@ PBSemanticSession >> _publishVerified: aModel
   self compareAndSet: #verified from: nil to: aModel.
   ^ verified.
 
-"The items of the version's stored statements, read afresh (decision P3-13; a snapshot has no pending ones)."
+"The items of the version's stored statements, read afresh (decision P3-13), then the pending ones of the session's
+ transaction (transaction nil, sequence their position; rc6 _statement_items: stored + own; a snapshot has none).
+ Read without entering a read set."
 PBSemanticSession >> _statementItems
+  ^ self _storedStatementItems , self _ownStatementItems.
+
+PBSemanticSession >> _storedStatementItems
   ^ PBStatements itemsIn: snapshot.
+
+PBSemanticSession >> _ownStatementItems
+  | tr |
+  tr := self transaction.
+  ^ tr isNil ifTrue: [#()] ifFalse: [tr _pendingStatementItems].
 
 "The items of the version's accepted migrations (PBMigrations storedIn:), decoded at the first call and then kept
  by this session (finding 12a M6): a function of the immutable snapshot, so the kept items equal a fresh decode
@@ -456,15 +466,16 @@ PBSemanticSession >> verifiedQueriesOf: aTypeName
     ^ PBValidationError signal: 'The semantic catalog describes no type ' , (PBCatalogModel repr: aTypeName)].
   ^ PBStatements verifiedQueriesOf: aTypeName in: self _statementItems.]
 
-"rc6's statements(subject=, kind=, status=) over a snapshot (session.py :1215): the version's stored statements in
- commit order, those with the given subject, kind and status (nil for any), each rc6's statement view
- (statements.py statement_view :1814): every field of the record but ext, an absent one nil, qualifiers an empty
- map and evidence an empty Array when absent. A snapshot has no pending statements."
+"rc6's statements(subject=, kind=, status=) (session.py :1215): the version's stored statements in commit order,
+ then the pending ones of the session's transaction (transaction nil, sequence their position), those with the given
+ subject, kind and status (nil for any), each rc6's statement view (statements.py statement_view :1814): every field
+ of the record but ext, an absent one nil, qualifiers an empty map and evidence an empty Array when absent."
 PBSemanticSession >> statementsAbout: aSubjectOrNil kind: aKindOrNil status: aStatusOrNil
   ^ self _reading: [
   | out |
   out := OrderedCollection new.
-  (PBStatements _sorted: self _statementItems by: [:item | PBStatements _order: item]) do: [:item |
+  ((PBStatements _sorted: self _storedStatementItems by: [:item | PBStatements _order: item]) , self _ownStatementItems)
+    do: [:item |
     ((aSubjectOrNil isNil or: [(item at: 'subject' ifAbsent: [nil]) = aSubjectOrNil])
         and: [(aKindOrNil isNil or: [(item at: 'kind' ifAbsent: [nil]) = aKindOrNil])
         and: [aStatusOrNil isNil or: [(item at: 'status' ifAbsent: [nil]) = aStatusOrNil]]])
@@ -636,12 +647,22 @@ PBSemanticSession >> _gateStatement: anOperation kind: aKind
   self _writingTransaction.
   ^ PBSemanticWriteGate check: anOperation kind: aKind in: nil.
 
-"The kind of the statement aStatementId names in the version (nil when it names none): what its accept, replace,
- retract or withdraw is gated by."
+"The kind of the statement aStatementId names in the version or among the transaction's pending ones (nil when it
+ names none): what its accept, replace, retract or withdraw is gated by."
 PBSemanticSession >> _kindOfStatement: aStatementId
   | found |
   found := self _statementItems detect: [:item | (item at: 'id' ifAbsent: [nil]) = aStatementId] ifNone: [nil].
   ^ found isNil ifTrue: [nil] ifFalse: [found at: 'kind' ifAbsent: [nil]].
+
+"The gate of a statement operation anOperation on the statement aStatementId: the kind of the statement it names; an
+ id that names no statement is refused first by rc6's own texts (_target:wanted:), which write nothing, so no kind
+ of it needs to be known."
+PBSemanticSession >> _gateStatement: anOperation on: aStatementId wanted: aWanted
+  | kind |
+  self _writingTransaction.
+  kind := self _kindOfStatement: aStatementId.
+  kind isNil ifTrue: [^ self _target: aStatementId wanted: aWanted].
+  ^ self _gateStatement: anOperation kind: kind.
 
 "The type name of the entity a handle names in the version the session reads (nil when it names no record): the
  type a write about the handle reaches the features of. Read only once the operation's own key passes."
@@ -740,8 +761,17 @@ PBSemanticSession >> reclassify: aHandle as: aTypeName
   self _gate: #reclassify about: aHandle.
   ^ self _gate: #reclassify for: aTypeName.
 
+"Set the note aName of the entity aHandle (a handle, or a version of an entity from the session) to aValue, a
+ canonical value; nil removes it (session.py note :399; spec section 10.2, D82; phase 5, Task 13). A note lives in the
+ root __semanticNotes, never in the entity's record: reading the record's field still answers nil. A name the type
+ declares is refused (write the field), and so is a name a related type takes or a migration made perennial, a name
+ that is not an identifier or starts with '_', and a link to an entity at any depth (PBEntityWriter
+ checkNoteName:type:model:, checkedNoteValue:). The unit of the write is the entity's key in __semanticNotes; the
+ catalog roots are preconditions of it too. Answers nil."
 PBSemanticSession >> note: aHandle named: aName value: aValue
-  ^ self _gate: #note about: aHandle.
+  PBIntentContext checkNotRunning.
+  self _gate: #note about: aHandle.
+  ^ (PBEntityWriter on: self) note: aHandle name: aName value: aValue.
 
 "Invoke the intent anIntentName on the entity aTarget (a handle or a version from the session) with the arguments of
  aPBCall (session.py invoke :745; intents.st): its requires is checked on the target, its implementation runs with a
@@ -757,27 +787,176 @@ PBSemanticSession >> invoke: anIntentName on: aTarget with: aPBCall
 PBSemanticSession >> propose: aKind about: aSubject value: aValue
   ^ self propose: aKind about: aSubject value: aValue qualifiers: nil evidence: nil reason: nil.
 
+"Write a statement proposed about aSubject (an element path: Type, Type.name, Type.attr=value for a value_meaning)
+ of aKind stating aValue (a canonical value of the kind's shape), scoped by aQualifiers (a map, or nil), supported by
+ anEvidence (a sequence of references, or nil), with an optional reason; answer its id (session.py propose :1058). A
+ proposal changes nothing anyone reads: the acceptance policy never sees it, and its commit writes only
+ __semanticStatements. Gated by its kind first (P5-2), then rc6's checks (PBStatements checkWrite:model:)."
 PBSemanticSession >> propose: aKind about: aSubject value: aValue qualifiers: aQualifiers evidence: anEvidence reason: aReason
-  ^ self _gateStatement: #propose kind: aKind.
+  | item |
+  PBIntentContext checkNotRunning.
+  "A kind rc6 does not know writes nothing: rc6's own check refuses it (unknown kind), after the value is made
+   canonical, as rc6 orders them; a known kind is gated first."
+  ((PBStatements _isText: aKind) and: [PBStatements statementKinds includes: aKind])
+    ifTrue: [self _gateStatement: #propose kind: aKind]
+    ifFalse: [self _writingTransaction].
+  (anEvidence notNil and: [(PBStatements _isSequence: anEvidence) not]) ifTrue: [
+    ^ PBValidationError signal: 'evidence is a sequence of references, each a str'].
+  item := PBItemMap new.
+  item at: 'id' put: PBStatements newStatementId; at: 'kind' put: aKind; at: 'subject' put: aSubject;
+    at: 'value' put: (PBStatements canonical: aValue); at: 'status' put: 'proposed'.
+  (PBStatements _isFalsy: aQualifiers) ifFalse: [| qualifiers |
+    (PBStatements _isMap: aQualifiers) ifFalse: [
+      ^ PBValidationError signal: 'qualifiers is a map, not a ' , (PBCatalogModel pyTypeName: aQualifiers)].
+    qualifiers := PBItemMap new.
+    (PBItemMap keysOf: aQualifiers) do: [:k | qualifiers at: k put: (PBStatements canonical: (aQualifiers at: k))].
+    item at: 'qualifiers' put: qualifiers].
+  (anEvidence notNil and: [anEvidence asArray notEmpty]) ifTrue: [item at: 'evidence' put: anEvidence asArray].
+  aReason isNil ifFalse: [item at: 'reason' put: aReason].
+  ^ self _writeStatement: item changes: false.
 
 PBSemanticSession >> accept: aStatementId
   ^ self accept: aStatementId reason: nil.
 
+"Accept the open proposal aStatementId: write a statement accepted with its content that supersedes it, and answer
+ its id (session.py accept :1087). It changes the in-force set, so the space's acceptance policy is evaluated now
+ (PBObjectSpace >> acceptPolicy)."
 PBSemanticSession >> accept: aStatementId reason: aReason
-  self _writingTransaction.
-  ^ self _gateStatement: #accept kind: (self _kindOfStatement: aStatementId).
+  | target item |
+  PBIntentContext checkNotRunning.
+  self _gateStatement: #accept on: aStatementId wanted: 'proposed'.
+  target := self _target: aStatementId wanted: 'proposed'.
+  item := PBItemMap new.
+  #('kind' 'subject' 'value' 'qualifiers' 'evidence') do: [:k | (target includesKey: k) ifTrue: [item at: k put: (target at: k)]].
+  item at: 'id' put: PBStatements newStatementId; at: 'status' put: 'accepted'; at: 'supersedes' put: aStatementId.
+  aReason isNil ifFalse: [item at: 'reason' put: aReason].
+  ^ self _writeStatement: item changes: true.
 
+"Replace the statement in force aStatementId with one accepted stating aValue that supersedes it, for aReason
+ (required); answer its id (session.py replace :1121). The acceptance policy is evaluated as for accept:."
 PBSemanticSession >> replace: aStatementId with: aValue reason: aReason
+  | reason target item |
+  PBIntentContext checkNotRunning.
   self _writingTransaction.
-  ^ self _gateStatement: #replace kind: (self _kindOfStatement: aStatementId).
+  reason := self _reason: aReason what: 'A replacement'.
+  self _gateStatement: #replace on: aStatementId wanted: 'in force'.
+  target := self _target: aStatementId wanted: 'in force'.
+  item := PBItemMap new.
+  #('kind' 'subject' 'qualifiers') do: [:k | (target includesKey: k) ifTrue: [item at: k put: (target at: k)]].
+  item at: 'id' put: PBStatements newStatementId; at: 'value' put: (PBStatements canonical: aValue);
+    at: 'status' put: 'accepted'; at: 'supersedes' put: aStatementId; at: 'reason' put: reason.
+  ^ self _writeStatement: item changes: true.
 
+"Retract the statement in force aStatementId: write a statement retracted that supersedes it, for aReason (required);
+ answer its id (session.py retract :1145). A defined concept is retracted only once nothing in force describes it and
+ no rule reads it (_checkUndescribed:)."
 PBSemanticSession >> retract: aStatementId reason: aReason
+  | reason target item |
+  PBIntentContext checkNotRunning.
   self _writingTransaction.
-  ^ self _gateStatement: #retract kind: (self _kindOfStatement: aStatementId).
+  reason := self _reason: aReason what: 'A retraction'.
+  self _gateStatement: #retract on: aStatementId wanted: 'in force'.
+  target := self _target: aStatementId wanted: 'in force'.
+  item := PBItemMap new.
+  #('kind' 'subject' 'qualifiers') do: [:k | (target includesKey: k) ifTrue: [item at: k put: (target at: k)]].
+  item at: 'id' put: PBStatements newStatementId; at: 'status' put: 'retracted'; at: 'supersedes' put: aStatementId;
+    at: 'reason' put: reason.
+  (target at: 'kind') = 'defined_concept' ifTrue: [self _checkUndescribed: item].
+  ^ self _writeStatement: item changes: true.
 
+"Close the open proposal aStatementId without accepting it: write a statement superseded that supersedes it, for
+ aReason (required); answer its id (session.py withdraw :1202). The policy is not evaluated; the commit writes only
+ __semanticStatements."
 PBSemanticSession >> withdraw: aStatementId reason: aReason
+  | reason target item |
+  PBIntentContext checkNotRunning.
   self _writingTransaction.
-  ^ self _gateStatement: #withdraw kind: (self _kindOfStatement: aStatementId).
+  reason := self _reason: aReason what: 'A withdrawal'.
+  self _gateStatement: #withdraw on: aStatementId wanted: 'proposed'.
+  target := self _target: aStatementId wanted: 'proposed'.
+  item := PBItemMap new.
+  #('kind' 'subject' 'qualifiers') do: [:k | (target includesKey: k) ifTrue: [item at: k put: (target at: k)]].
+  item at: 'id' put: PBStatements newStatementId; at: 'status' put: 'superseded'; at: 'supersedes' put: aStatementId;
+    at: 'reason' put: reason.
+  ^ self _writeStatement: item changes: false.
+
+"session.py _reason: aReason, a non-empty String, or PBValidationError '<aWhat> states its reason, a non-empty str'."
+PBSemanticSession >> _reason: aReason what: aWhat
+  ((PBStatements _isText: aReason) and: [aReason notEmpty]) ifFalse: [
+    ^ PBValidationError signal: aWhat , ' states its reason, a non-empty str'].
+  ^ aReason.
+
+"The statement aStatementId (stored or pending), which must be an open proposal (aWanted 'proposed') or in force
+ ('in force'); PBValidationError with rc6's texts otherwise (session.py _target :1014)."
+PBSemanticSession >> _target: aStatementId wanted: aWanted
+  | everything found |
+  (PBStatements isStatementId: aStatementId) ifFalse: [
+    ^ PBValidationError signal: (PBStatements repr: aStatementId)
+      , ' is not a statement id (''stmt#'' and 32 hexadecimal digits)'].
+  everything := self _statementItems.
+  found := everything detect: [:item | (item at: 'id') = aStatementId] ifNone: [nil].
+  found isNil ifTrue: [^ PBValidationError signal: 'There is no statement ' , (PBStatements repr: aStatementId)].
+  (aWanted = 'proposed' and: [(found at: 'status') ~= 'proposed'
+      or: [everything anySatisfy: [:item | (item at: 'supersedes' ifAbsent: [nil]) = aStatementId]]]) ifTrue: [
+    ^ PBValidationError signal: 'The statement ' , (PBStatements repr: aStatementId) , ' is not an open proposal (it is '
+      , ((found at: 'status') = 'proposed' ifTrue: ['closed'] ifFalse: [found at: 'status'])
+      , '); only a statement still proposed is accepted or withdrawn'].
+  (aWanted = 'in force' and: [((PBStatements inForce: everything) anySatisfy: [:item | (item at: 'id') = aStatementId]) not])
+    ifTrue: [
+      ^ PBValidationError signal: 'The statement ' , (PBStatements repr: aStatementId)
+        , ' is not in force; only an accepted statement that nothing supersedes is replaced or retracted'].
+  ^ found.
+
+"Check anItem against the catalog the transaction sees, evaluate the acceptance policy when it changes the in-force
+ set (outside every lock: before the transaction is claimed), and add it to the transaction; answer its id
+ (session.py _write_statement :1035). What the change makes stricter over stored data is audited once, by the commit
+ (PBSemanticCommit auditStatementChanges:)."
+PBSemanticSession >> _writeStatement: anItem changes: isChanging
+  | tr |
+  tr := self _writingTransaction.
+  PBStatements checkWrite: anItem model: self _verified.
+  isChanging ifTrue: [
+    PBStatements runAcceptPolicy: tr database space acceptPolicy statement: anItem attribution: tr attribution].
+  ^ tr _addStatement: anItem changes: isChanging.
+
+"Refuse the retraction aRetraction of a defined concept when it removes the element (no defined concept of its
+ subject stays in force) while a statement in force describes that element (its subject is the element, or a value
+ of it), or while a rule of the type or a subtype reads it, directly or through a computed attribute (session.py
+ _check_undescribed :1166)."
+PBSemanticSession >> _checkUndescribed: aRetraction
+  | stored own path after describing model dot typeName name readers owners pending |
+  stored := self _storedStatementItems.
+  own := self _ownStatementItems.
+  path := aRetraction at: 'subject'.
+  pending := PBItemMap new.
+  (PBItemMap keysOf: aRetraction) do: [:k | pending at: k put: (aRetraction at: k)].
+  pending at: 'transaction' put: nil; at: 'sequence' put: own size.
+  after := PBStatements inForce: stored , own , { pending }.
+  (after anySatisfy: [:item | (item at: 'kind') = 'defined_concept' and: [(item at: 'subject') = path]]) ifTrue: [^ self].
+  describing := (after select: [:item | (item at: 'subject') = path or: [(item at: 'subject') beginsWith: path , '=']])
+    collect: [:item | item at: 'id'].
+  describing isEmpty ifFalse: [
+    ^ PBValidationError signal: 'The defined concept ' , (PBStatements repr: path)
+      , ' is retracted only with the statements in force that describe it: ' , (', ' join: describing asArray)
+      , '; retract them first, in this transaction or before'].
+  model := self _verified.
+  dot := PBStatements _lastDot: path.
+  typeName := path copyFrom: 1 to: dot - 1.
+  name := path copyFrom: dot + 1 to: path size.
+  owners := Set new.
+  owners addAll: (PBComposition subtypesOf: typeName in: model); add: typeName.
+  readers := OrderedCollection new.
+  (_PBNames sorted: owners asArray) do: [:owner |
+    (((model at: 'entities') at: owner) at: 'constraints' ifAbsent: [#()]) do: [:constraint |
+      ((constraint includesKey: 'inherited_from') not
+          and: [(PBMigrations readShape: ((model at: 'entities') at: owner)
+            tree: ((constraint at: 'expression') at: 'ast')) includesKey: name]) ifTrue: [
+        readers add: (PBMigrations ruleName: owner constraint: constraint)]]].
+  readers isEmpty ifFalse: [
+    ^ PBValidationError signal: 'The defined concept ' , (PBStatements repr: path) , ' is read by the rule'
+      , (readers size > 1 ifTrue: ['s'] ifFalse: ['']) , ' ' , (', ' join: readers asArray)
+      , ': a rule never reads a name that does not exist, so change or retract the rule first'].
+  ^ self.
 
 "--- the model's own statements (session.py extend :340, declare_type :357, declare_migration :324, promote
  :1106, audit :616): each is its operation's key, then the statement it proposes ---"

@@ -1239,3 +1239,78 @@ PBEndIndex >> check
 
 PBEndIndex >> printOn: aStream
   aStream nextPutAll: 'PBEndIndex('; nextPutAll: owner; nextPut: $.; nextPutAll: end; nextPut: $).
+
+"=== notes (session.py note :399; semantic/notes.py check_name :53, checked_value :70; phase 5, Task 13) ==="
+
+"Set the note aName of the entity aHandle to aValue (nil removes it), as one semantic operation: the handle, the
+ record (its cell must exist; the read records it), the name checked against the record's type in the composed
+ catalog, the value made canonical and checked, then the transaction's _addNote:name:value:."
+PBEntityWriter >> note: aHandle name: aName value: aValue
+  ^ self _atomic: [| handle typeName value |
+    handle := self _handle: aHandle where: 'note'.
+    typeName := (self _record: handle where: 'note(' , (PBStatements repr: handle name) , ')') last.
+    self class checkNoteName: aName type: typeName model: self model.
+    value := self class checkedNoteValue: aValue.
+    self _transaction _addNote: handle name name: aName value: value].
+
+"notes.py _invalid: PBValidationError 'Invalid note: <detail>'."
+PBEntityWriter class >> _invalidNote: aDetail
+  ^ PBValidationError signal: 'Invalid note: ' , aDetail.
+
+"check_name: aName is an identifier not starting with '_', no element of aTypeName (not retired) holds it, and it is
+ free on the type, its supertypes and its subtypes (migrations.py check_free_name: not perennial, not taken)."
+PBEntityWriter class >> checkNoteName: aName type: aTypeName model: aModel
+  | entities entity detail |
+  ((PBStatements _isText: aName) and: [aName notEmpty and: [aName first ~= $_
+      and: [PBExpressionText _isIdentifier: (aName asArray collect: [:ch | ch asInteger]) from: 1 to: aName size]]])
+    ifFalse: [^ self _invalidNote: 'a note name is an identifier that does not start with ''_'', not '
+      , (PBStatements repr: aName)].
+  entities := aModel at: 'entities'.
+  entity := entities at: aTypeName.
+  PBStatements elementFields do: [:field |
+    (entity at: field ifAbsent: [#()]) do: [:element |
+      ((element at: 'name') = aName and: [(PBMigrations isRetired: element) not]) ifTrue: [
+        ^ self _invalidNote: (PBStatements repr: aTypeName) , ' declares ' , (PBStatements repr: aName)
+          , '; write the field, not a note']]].
+  detail := nil.
+  (PBMigrations _related: aTypeName model: aModel) do: [:owner |
+    detail isNil ifTrue: [
+      PBStatements elementFields do: [:field |
+        ((entities at: owner) at: field ifAbsent: [#()]) do: [:element |
+          detail isNil ifTrue: [
+            ((element at: 'aliases' ifAbsent: [#()]) includes: aName) ifTrue: [
+              detail := 'the name ' , (PBStatements repr: aName) , ' is perennial: ' , owner , '.'
+                , (element at: 'name') , ' keeps it as an alias (renamed); a name in the model is never reused'].
+            (detail isNil and: [(element at: 'name') = aName and: [PBMigrations isRetired: element]]) ifTrue: [
+              detail := 'the name ' , (PBStatements repr: aName) , ' is perennial: ' , owner , '.' , aName
+                , ' is retired; a name in the model is never reused']]]]]].
+  detail isNil ifTrue: [
+    (PBMigrations _related: aTypeName model: aModel) do: [:owner |
+      detail isNil ifTrue: [
+        (PBStatements elementFields anySatisfy: [:field |
+            ((entities at: owner) at: field ifAbsent: [#()]) anySatisfy: [:element | (element at: 'name') = aName]])
+          ifTrue: [detail := 'the name ' , (PBStatements repr: aName) , ' is taken by ' , owner , '.' , aName]]]].
+  detail isNil ifFalse: [
+    ^ self _invalidNote: (PBStatements repr: aName) , ' is not free on ' , (PBStatements repr: aTypeName) , ': '
+      , detail].
+  ^ self.
+
+"checked_value: aValue as a note stores it, its canonical form (an entity's version is its handle first), or nil (the
+ note is removed). A handle at any depth is refused: a link is a role the model declares."
+PBEntityWriter class >> checkedNoteValue: aValue
+  | value out stack |
+  aValue isNil ifTrue: [^ nil].
+  value := (aValue isClassObject not and: [aValue isKindOf: PBEntityVersion]) ifTrue: [aValue entity] ifFalse: [aValue].
+  out := PBCodec canonical: value.
+  stack := OrderedCollection with: out.
+  [stack isEmpty] whileFalse: [| item |
+    item := stack removeLast.
+    (item isClassObject not and: [item isKindOf: PBMutableObject]) ifTrue: [
+      ^ self _invalidNote: 'a note holds a value, not a link to an entity: a link is a role, which the model declares'].
+    (item isClassObject not and: [(item isKindOf: PBFrozenDict) or: [item isKindOf: Dictionary]])
+      ifTrue: [item keysAndValuesDo: [:k :v | stack add: k; add: v]]
+      ifFalse: [
+        (item isClassObject not and: [item isString not and: [(item isKindOf: _PBSequence) or: [
+            (item isKindOf: Array) or: [(item isKindOf: OrderedCollection) or: [item isKindOf: Set]]]]])
+          ifTrue: [stack addAll: item asArray]]].
+  ^ out.

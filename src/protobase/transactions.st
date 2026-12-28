@@ -371,7 +371,7 @@ PBTxState _initializeMarks.
 "=== PBTransaction ============================================================="
 
 Object subclass: #PBTransaction
-  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built attribution semanticVersions installs installCommit semanticTouched'
+  instanceVariableNames: 'database snapshotPointer spaceRoot dbRoot objects mutables bookkeeping retry listed key origin binding resolved links prepared built attribution semanticVersions installs installCommit semanticTouched statements'
   classVariableNames: 'SemanticScope'.
 
 "A transaction on aDatabase's current version (PBDatabase >> newTransaction)."
@@ -402,6 +402,8 @@ PBTransaction class >> _on: aDatabase attribution: anAttribution
   key := { order first. dbRoot version }.
   binding := listed isNil ifTrue: [nil]
     ifFalse: [space registries started: aDatabase name names: listed key: key origin: order last].
+  "The acceptance policy is set before the space's first transaction (G11; PBObjectSpace >> acceptPolicy:)."
+  space _transactionBegins.
   ^ self basicNew _setDatabase: aDatabase record: record spaceRoot: spaceRoot root: dbRoot
     listed: listed key: key origin: order last binding: binding attribution: fields.
 
@@ -456,6 +458,9 @@ PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRo
    _committed_origin, _recorded): { { the committed list. its key. its origin } of the last build, or nil. the
    lists of every build, an Array }."
   installCommit := Atom on: { nil. #() }.
+  "The statements and notes the commit writes (semcommit.st, _PBStatementState; rc6 _statements_pending,
+   _statements_change, _notes_pending; phase 5, Task 13)."
+  statements := Atom on: _PBStatementState empty.
   ^ self.
 
 "Database.run's attempt this transaction is (cluster/round.st's held retries): aCaller, the one
@@ -880,10 +885,11 @@ PBTransaction >> semanticTouched
  signalled."
 PBTransaction >> _checkSemanticCommit
   | checker |
-  semanticTouched value isEmpty ifTrue: [^ self].
+  (semanticTouched value isEmpty and: [statements value changes not]) ifTrue: [^ self].
   self _activeState.
   checker := Smalltalk at: #PBConstraints.
-  [checker checkCommit: self] on: Error do: [:e |
+  [statements value changes ifTrue: [(Smalltalk at: #PBSemanticCommit) auditStatementChanges: self].
+   semanticTouched value isEmpty ifFalse: [checker checkCommit: self]] on: Error do: [:e |
     bookkeeping swap: [:current | current withState: #aborted].
     e pass].
 
@@ -912,12 +918,16 @@ PBTransaction >> _stagingState
  claim, restored after the step. Inside an operation of this thread, whose claim already excludes every other
  thread, the compare-and-set runs under it."
 PBTransaction >> _stage: aNext over: aState
+  ^ self _stage: aNext over: aState in: installs.
+
+"_stage:over: for the Atom anAtom (installs, or the statements of Task 13)."
+PBTransaction >> _stage: aNext over: aState in: anAtom
   | mine |
   mine := self _scopeToken.
   (mine notNil and: [(mine at: 2) == #operation]) ifTrue: [
     self _checkWrite: bookkeeping value.
-    ^ installs value: aNext ifCurrent: aState].
-  ^ self _underStagingClaim: [installs value: aNext ifCurrent: aState].
+    ^ anAtom value: aNext ifCurrent: aState].
+  ^ self _underStagingClaim: [anAtom value: aNext ifCurrent: aState].
 
 "aBlock's value with this thread holding a staging claim on the transaction ({ #staging. token. the claim it
  found }), taken in the swap that checks the claim as any write does (_checkWrite:) and restored after aBlock: a
@@ -940,6 +950,67 @@ PBTransaction >> _underStagingClaim: aBlock
  and staging is refused from here on."
 PBTransaction >> _freezeInstalls
   installs swap: [:current | current frozen].
+  statements swap: [:current | current frozen].
+
+"=== statements and notes (phase 5, Task 13; rc6 transactions.py :3960-4060) ===
+
+ A statement write or a note is staged in the transaction's _PBStatementState (semcommit.st) by compare-and-set
+ inside a semantic operation of this thread (_semanticOperation:, the claim of decision P5-32: every call of another
+ thread is refused while it holds), with the units it records; the commit stamps the statements and merges the notes
+ under the root (_appliedOn:log:)."
+
+"The statement state the commit writes: the current one (read without a claim: an immutable value)."
+PBTransaction >> _statementState
+  ^ statements value.
+
+"The statement state a write stages over: refused once the commit froze it (_stagingState's text)."
+PBTransaction >> _stagingStatements
+  | state |
+  state := statements value.
+  state isFrozen ifTrue: [self _activeState. ^ PBUserError signal: 'The transaction is committing; start a new one'].
+  ^ state.
+
+"The pending statement items as rc6's _pending_items gives them (transaction nil, sequence their position)."
+PBTransaction >> _pendingStatementItems
+  ^ statements value pendingItems.
+
+"Add the checked statement anItem to the commit (rc6 _add_statement, :3966): refused when a pending statement of this
+ transaction already supersedes the statement anItem supersedes; records the root __semanticStatements with its base
+ token, and, when isChanging (the in-force set changes), __semanticCatalog too: a concurrent statement write conflicts
+ the commit, and so does a concurrent catalog change of an acceptance. Runs as one semantic operation of this thread."
+PBTransaction >> _addStatement: anItem changes: isChanging
+  ^ self _semanticOperation: [| done |
+    done := false.
+    [done] whileFalse: [| state target |
+      state := self _stagingStatements.
+      target := anItem at: 'supersedes' ifAbsent: [nil].
+      (target notNil and: [state items anySatisfy: [:each | (each at: 'supersedes' ifAbsent: [nil]) = target]]) ifTrue: [
+        ^ PBValidationError signal: 'The statement ' , (PBCodec _pyRepr: target)
+          , ' is already superseded in this transaction'].
+      ({ PBStatements statementsRoot } , (isChanging ifTrue: [{ PBCatalogItems catalogRoot }] ifFalse: [#()])) do: [:name |
+        self _observe: (self _rootUnit: name) token: [PBTokens of: (objects getAt: name default: PBTxState missing)]].
+      done := self _stage: (state withItem: anItem changes: isChanging) over: state in: statements].
+    anItem at: 'id'].
+
+"Add to the commit the note aName of the entity of the cell aCellName with the checked canonical aValueOrNil (nil
+ removes it; rc6 _add_note, :4038): records the entity's key in __semanticNotes (_recordNotesOf:) and the catalog
+ roots, whole (R37): the note was checked against this version's catalog, so a concurrent declaration of its name
+ conflicts the commit and its retry is refused. Inside a semantic operation of this thread."
+PBTransaction >> _addNote: aCellName name: aName value: aValueOrNil
+  ^ self _semanticOperation: [| done |
+    self _recordNotesOf: aCellName.
+    #('__currentModules' '__catalog' '__semanticCatalog') do: [:name |
+      self _observe: (self _rootUnit: name) token: [PBTokens of: (objects getAt: name default: PBTxState missing)]].
+    done := false.
+    [done] whileFalse: [| state |
+      state := self _stagingStatements.
+      done := self _stage: (state withNote: aCellName name: aName value: aValueOrNil) over: state in: statements].
+    nil].
+
+"The notes of the entity of the cell aCellName this transaction writes, an Array of name -> value (nil: removed), in
+ the order written (rc6 _semantic_notes overlays them on the base's)."
+PBTransaction >> _pendingNotesOf: aCellName
+  ^ statements value notesOf: aCellName.
 
 "Install the registry module aName at commit, with the dependencies the list lacks (rc6 install_module,
  transactions.py:3694). The modules reachable from aName through their depends are looked up in the space's
@@ -1548,7 +1619,7 @@ PBTransaction >> _commitThrough: aBlock
    bookkeeping swap: [:current | st := current. current withState: #committing].
    "R23: no intention, nothing validated, nothing published; module installs and catalog changes count as
     intentions (rc6 N3)."
-   (st hasNoWrites and: [installs value isPending not]) ifFalse: [
+   (st hasNoWrites and: [installs value isPending not and: [statements value isEmpty]]) ifFalse: [
      [self _submitThrough: aBlock catchUps: catchUps space: space]
        on: PBOutcomeUnknownError do: [:e | unknown := true. e pass].
      self _rebindAfterCommit].
@@ -2015,7 +2086,15 @@ PBTransaction >> _appliedOn: aRoot log: aLog
   { PBTransaction intentLogRoot. PBTransaction commitReportRoot } do: [:name |
     ((st writes includesKey: name) not and: [currentObjects has: name]) ifTrue: [
       newObjects := newObjects _engineRemoveKey: name]].
-  installs value isPending ifTrue: [newObjects := self _mergedRegistryInto: newObjects current: currentObjects].
+  "Phase 5, Task 13: this commit's statements stamped into __semanticStatements and its notes merged into
+   __semanticNotes, then the semantic catalog recomposed when the in-force set changes, over the roots current here
+   (rc6 _merged_semantic_catalog, :4136; _notes_table, :4052)."
+  (statements value isEmpty and: [installs value isPending not]) ifFalse: [
+    newObjects := self _mergedStatementsInto: newObjects current: currentObjects version: aRoot version + 1].
+  installs value isPending
+    ifTrue: [newObjects := self _mergedRegistryInto: newObjects current: currentObjects]
+    ifFalse: [statements value changes ifTrue: [
+      newObjects := self _mergedSemanticCatalogInto: newObjects current: newObjects names: nil]].
   cells := aRoot mutables.
   st mwrites keysAndValuesDo: [:name :value |
     value == PBTxState removed
@@ -2045,8 +2124,9 @@ PBTransaction >> _mergedRegistryInto: anObjects current: aCurrentObjects
   catalog := PBRegistryMerge mergedCatalog: (PBRegistryRoots catalogIn: aCurrentObjects) additions: state catalogNew
     given: state given updates: state updates.
   catalog isNil ifFalse: [out := out _engineAt: PBRegistryRoots catalogRoot put: catalog].
-  (state additions notEmpty or: [state semantic notNil]) ifTrue: [
-    out := self _mergedSemanticCatalogInto: out current: aCurrentObjects
+  (state additions notEmpty or: [state semantic notNil or: [statements value changes]]) ifTrue: [
+    "The statements this commit stamped are in out's __semanticStatements: the merge composes over them."
+    out := self _mergedSemanticCatalogInto: out current: out
       names: (committed isNil ifTrue: [#()] ifFalse: [committed names])].
   ^ out.
 
@@ -2063,10 +2143,35 @@ PBTransaction >> _mergedSemanticCatalogInto: anObjects current: aCurrentObjects 
   | state written |
   state := installs value.
   database space _traceCommit: { #semanticCatalog. self. PBRootHeld isHeld }.
-  written := [PBSemanticCommit mergeCatalogUnderRoot: aCurrentObjects with: state semantic names: aNames]
+  aNames isNil ifTrue: [
+    "A commit that installs nothing and changes the statements in force: its catalog recomposed (rc6
+     recomposed_semantic_catalog); a refusal is the composition's own."
+    written := PBSemanticCommit mergeCatalogUnderRoot: aCurrentObjects with: nil names: nil changes: true.
+    ^ written isNil ifTrue: [anObjects] ifFalse: [anObjects _engineAt: PBCatalogItems catalogRoot put: written]].
+  written := [PBSemanticCommit mergeCatalogUnderRoot: aCurrentObjects with: state semantic names: aNames
+      changes: statements value changes]
     on: PBValidationError do: [:e | ^ (self _unionConflict: aNames error: e) signal].
   written isNil ifTrue: [^ anObjects].
   ^ anObjects _engineAt: PBCatalogItems catalogRoot put: written.
+
+"anObjects (the root map being built over aCurrentObjects, the roots current where the build runs) with this
+ commit's statements stamped for the version aVersion and written into __semanticStatements, and its notes merged
+ into __semanticNotes (PBSemanticCommit stampStatements:version:attribution:, statementsRoot:with:, notesRoot:with:;
+ rc6 _merged_semantic_catalog, :4167-4173, and _notes_table). Engine code only (P-C): the items and the values were
+ checked and made canonical at the writes; the attribution is the fields checked when the transaction began."
+PBTransaction >> _mergedStatementsInto: anObjects current: aCurrentObjects version: aVersion
+  | state out stamped notes |
+  state := statements value.
+  out := anObjects.
+  state items isEmpty ifFalse: [
+    stamped := PBSemanticCommit stampStatements: state items version: aVersion attribution: attribution.
+    out := out _engineAt: PBStatements statementsRoot put: (PBSemanticCommit
+      statementsRoot: (PBStatements statementsValue: (aCurrentObjects getAt: PBStatements statementsRoot))
+      with: stamped)].
+  state notes isEmpty ifFalse: [
+    notes := PBSemanticCommit notesRoot: (aCurrentObjects getAt: PBEntityReader notesRoot) with: state notes.
+    notes isNil ifFalse: [out := out _engineAt: PBEntityReader notesRoot put: notes]].
+  ^ out.
 
 "Checks that the merged module list aNames builds a registry, from the declarations this transaction compiled
  (rc6 _commit_registry, imports=False): _PBDeclarationsNeeded when it lacks one (the commit compiles them outside

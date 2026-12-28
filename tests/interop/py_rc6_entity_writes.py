@@ -89,7 +89,7 @@ def _unlabelled(text: str) -> str:
     return re.sub(r"#[0-9a-f]{32}", "#<new>", text)
 
 
-def _built(storage, module, database, source, earlier):
+def _built(storage, module, database, source, earlier, accept_policy=None):
     """A space over storage with the database 'database': 'module' installed (none when null), then each module of
     'earlier' installed as a writer of the revision before the install markers did (rc6's
     tests/support/semantic_statements.py installed_by_an_earlier_writer and test_semantic_relationship_rules.py
@@ -97,7 +97,9 @@ def _built(storage, module, database, source, earlier):
     and relationship invariants it states are described only; Task 11)."""
     from proto_db.semantic import store
     mapping = None if source is None else _load_rc6_module(source)
-    space = ObjectSpace(storage) if mapping is None else ObjectSpace(storage, modules_mapping=mapping)
+    options = {} if accept_policy is None else {"accept_policy": accept_policy}
+    space = ObjectSpace(storage, **options) if mapping is None else ObjectSpace(storage, modules_mapping=mapping,
+                                                                                **options)
     db = space.new_database(database)
     if module is not None:
         db.run(lambda tr: tr.install_module(module))
@@ -109,9 +111,10 @@ def _built(storage, module, database, source, earlier):
 
 class Case:
     def __init__(self, name: str, module: str = "ew_base", database: str = "ew", source: str = None,
-                 earlier: list = None):
+                 earlier: list = None, policy: str = None):
         self.name = name
-        self.space, self.db = _built(MemoryStorage(), module, database, source, earlier)
+        self.calls: list = []           # what the case's acceptance policy saw (Task 13)
+        self.space, self.db = _built(MemoryStorage(), module, database, source, earlier, self._policy(policy))
         self.txs: dict = {}
         self.labels: dict = {}          # label -> cell name
         self.versions: dict = {}        # label -> a version relate answered (an atom without identity has no cell)
@@ -198,6 +201,125 @@ class Case:
         if isinstance(key, str):
             key = self.text(key)
         return {"kind": unit.kind.value, "root": unit.root, "key": key, "index": unit.index}
+
+    def _policy(self, name):
+        """The acceptance policy a case's "policy" names (Task 13): None (the default policy), "always", "never",
+        "recording" (records [status, supersedes, attribution] and accepts) or "root-free" (records and answers
+        whether the space root is free)."""
+        if name is None:
+            return None
+        if name == "always":
+            return lambda statement, attribution: True
+        if name == "never":
+            return lambda statement, attribution: False
+        if name == "recording":
+            def recording(statement, attribution):
+                self.calls.append([statement["status"], statement.get("supersedes"), attribution])
+                return True
+            return recording
+        if name == "root-free":
+            from proto_db.transactions import Transaction
+
+            def root_free(statement, attribution):
+                free = not Transaction._holding_root_lock()
+                self.calls.append(free)
+                return free
+            return root_free
+        raise ValueError(f"unknown policy {name!r}")
+
+    def deep(self, value):
+        """``value`` (statement views, describe answers: JSON data) with every labelled cell name and statement id
+        written '<label>' and every other one '#<new>' (Task 13)."""
+        if isinstance(value, str):
+            return self.text(value)
+        if isinstance(value, dict):
+            return {(self.text(k) if isinstance(k, str) else k): self.deep(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [self.deep(v) for v in value]
+        if isinstance(value, Decimal):
+            return {"decimal": str(value)}
+        return value
+
+    def statement(self, step: dict, statement_id: str):
+        """The answer of a statement write: its id as text, kept under the step's label when it has one."""
+        if "label" in step:
+            self.labels[step["label"]] = statement_id
+        return self.text(statement_id)
+
+    def note_form(self, value):
+        """The form of a note's value: a sequence the forms of its items, a map the forms of its values."""
+        from collections.abc import Mapping
+        if isinstance(value, Mapping):
+            return {str(k): self.note_form(v) for k, v in value.items()}
+        if isinstance(value, (list, tuple)) or type(value).__name__ in ("FrozenList", "List"):
+            return [self.note_form(v) for v in value]
+        return self.form(value)
+
+    def sid(self, spec: str) -> str:
+        return self.labels.get(spec, spec)
+
+    def statement_step(self, op: str, step: dict, tr, s):
+        """The statement and note steps of Task 13, or NotImplemented."""
+        if op == "begin":                   # the named transaction, attributed with "attribution" (null: none)
+            self.txs[step.get("tx", "main")] = self.db.new_transaction(attribution=step.get("attribution"))
+            return None
+        if op == "propose":
+            options = {key: step[key] for key in ("qualifiers", "reason") if key in step}
+            if "evidence" in step:
+                options["evidence"] = tuple(step["evidence"])
+            return self.statement(step, s.propose(step["kind"], step["subject"], step["value"], **options))
+        if op == "accept":
+            return self.statement(step, s.accept(self.sid(step["id"]), reason=step.get("reason")))
+        if op == "replace":
+            return self.statement(step, s.replace(self.sid(step["id"]), step["value"], reason=step.get("reason")))
+        if op == "retract":
+            return self.statement(step, s.retract(self.sid(step["id"]), reason=step.get("reason")))
+        if op == "withdraw":
+            return self.statement(step, s.withdraw(self.sid(step["id"]), reason=step.get("reason")))
+        if op == "label-statement":         # the id of the one statement listed with these fields, labelled
+            found = [v for v in s.statements(subject=step.get("subject"), kind=step.get("kind"),
+                                             status=step.get("status"))]
+            self.labels[step["label"]] = found[0]["id"]
+            return len(found)
+        if op == "statements":
+            return self.deep(s.statements(subject=step.get("subject"), kind=step.get("kind"),
+                                          status=step.get("status")))
+        if op == "describe-type":           # the value of "key" in the type's describe (null when absent)
+            options = {"qualifiers": step["qualifiers"]} if "qualifiers" in step else {}
+            return self.deep(s.describe(step["type"], **options).get(step["key"]))
+        if op == "attribute":               # the field "key" of the described attribute "name" (or whether it is there)
+            options = {"qualifiers": step["qualifiers"]} if "qualifiers" in step else {}
+            found = next((a for a in s.describe(step["type"], **options)["attributes"] if a["name"] == step["name"]),
+                         None)
+            if "key" not in step:
+                return found is not None
+            return None if found is None else self.deep(found.get(step["key"]))
+        if op == "note":
+            s.note(self.entity(step["target"]), step["name"], self.value(step["value"]))
+            return None
+        if op == "notes":
+            return {name: self.note_form(v) for name, v in sorted(s.notes(self.entity(step["target"])).items())}
+        if op == "policy-calls":
+            return self.deep(self.calls)
+        if op == "policy-under-root":       # the default policy run with the space root held
+            from proto_db.purity import HOLDING_ROOT
+            from proto_db.semantic.statements import default_accept_policy, run_accept_policy
+            with HOLDING_ROOT:
+                run_accept_policy(default_accept_policy, {}, {"agent": "ann"})
+            return None
+        if op == "bad-policy":              # a space given an acceptance policy that is no callable
+            ObjectSpace(MemoryStorage(), accept_policy=step["value"])
+            return None
+        if op == "snapshot-propose":
+            snapshot = semantic(self.db.snapshot_at(tr.snapshot_ref))
+            return snapshot.propose(step["kind"], step["subject"], step["value"])
+        if op == "reserved-root":           # whether the version the database holds now holds the root "name"
+            current = self.db.new_transaction()
+            try:
+                return current._objects.has(step["name"])
+            finally:
+                current.abort()
+        return NotImplemented
 
     def step(self, step: dict):
         op = step["op"]
@@ -371,6 +493,9 @@ class Case:
             cell = self.labels[step["target"]]
             tr.set_mutable(cell, tr.get_mutable(cell).with_(**changes))
             return None
+        answer = self.statement_step(op, step, tr, s)
+        if answer is not NotImplemented:
+            return answer
         if op == "units":
             log = tr._read_log
             return sorted((self.unit_form(unit) for unit in log.preconditions()),
@@ -421,7 +546,7 @@ def run(cases_path: str, group: str) -> int:
         if case["group"] != group:
             continue
         outcomes = Case(case["name"], case.get("module", "ew_base"), case.get("database", "ew"),
-                        case.get("source"), case.get("earlier")).run(case["steps"])
+                        case.get("source"), case.get("earlier"), case.get("policy")).run(case["steps"])
         print(json.dumps({"name": case["name"], "outcomes": outcomes}, sort_keys=True, ensure_ascii=False))
     return 0
 

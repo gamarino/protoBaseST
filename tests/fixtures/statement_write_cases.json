@@ -1,0 +1,3868 @@
+{
+ "about": "The statement, attribution and note cases of phase 5, Task 13, over the kit's acme_sales (and rc6's fixture modules acme_x_foo, acme_a_sub, acme_rush, acme_qty and acme_migrate where a case's 'source' names them). They extend the step language of tests/fixtures/entity_write_cases.json: begin {tx, attribution} (a transaction attributed so; null: none), propose {kind, subject, value, qualifiers?, evidence?, reason?, label?}, accept {id, reason?, label?}, replace {id, value, reason, label?}, retract {id, reason, label?}, withdraw {id, reason, label?} (a statement's id is its label or the id itself; the answer is the new id as text), statements {subject?, kind?, status?} (the session's listing), describe-type {type, key, qualifiers?}, attribute {type, name, key?} (whether the described attribute exists, or its key), note {target, name, value}, notes {target}, policy-calls (what the case's 'policy' saw), policy-under-root, bad-policy {value}, snapshot-propose and reserved-root {name}. A case's 'policy' is the space's acceptance policy: always, never, recording or root-free. Every statement id and cell name a step labelled is written '<label>', every other one '#<new>'. Run by tests/interop/py_rc6_entity_writes.py (rc6) and tests/unit/_entitycases.st (protoBaseST); the outcomes are compared exactly.",
+ "cases": [
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "default_policy_refuses_acceptance_by_an_agent",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "mcp-agent",
+      "on_behalf_of": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "tx": "b"
+    },
+    {
+     "op": "statements",
+     "tx": "b"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "acceptance_without_attribution_is_refused",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "tx": "b"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_custom_policy_runs_outside_the_root_lock",
+   "policy": "root-free",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "d_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "d_p",
+     "label": "d",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "policy-calls"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "retraction_needs_a_reason",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "d_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "d_p",
+     "label": "d",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "c",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "retract",
+     "id": "d",
+     "reason": "",
+     "tx": "c"
+    },
+    {
+     "op": "retract",
+     "id": "d",
+     "tx": "c"
+    },
+    {
+     "op": "replace",
+     "id": "d",
+     "value": {
+      "en": "x"
+     },
+     "reason": "",
+     "tx": "c"
+    },
+    {
+     "op": "withdraw",
+     "id": "d_p",
+     "reason": "",
+     "tx": "c"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "withdraw_closes_only_a_proposal_and_needs_no_policy",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "mcp-agent",
+      "on_behalf_of": "ann"
+     }
+    },
+    {
+     "op": "withdraw",
+     "id": "p",
+     "reason": "duplicate",
+     "label": "w",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "c",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "d_p",
+     "tx": "c"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    },
+    {
+     "op": "begin",
+     "tx": "e",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "d_p",
+     "label": "d",
+     "tx": "e"
+    },
+    {
+     "op": "commit",
+     "tx": "e"
+    },
+    {
+     "op": "begin",
+     "tx": "f",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "withdraw",
+     "id": "d",
+     "reason": "x",
+     "tx": "f"
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "tx": "f"
+    },
+    {
+     "op": "statements",
+     "subject": "acme.sales.Customer",
+     "status": "superseded",
+     "tx": "f"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "the_statements_listing_shows_the_pending_ones",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "evidence": [
+      "doc:1"
+     ],
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "reason": "agreed",
+     "label": "acc",
+     "tx": "b"
+    },
+    {
+     "op": "statements",
+     "subject": "acme.sales.Customer",
+     "tx": "b"
+    },
+    {
+     "op": "statements",
+     "status": "accepted",
+     "tx": "b"
+    },
+    {
+     "op": "statements",
+     "kind": "example",
+     "tx": "b"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Customer",
+     "key": "meaning",
+     "tx": "b"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_proposal_is_checked_against_the_model",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "no_such_kind",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "x"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Nobody",
+     "value": {
+      "en": "x"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer.nothing",
+     "value": {
+      "en": "x"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": "a text"
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {}
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": 1
+     }
+    },
+    {
+     "op": "statements"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "only_an_open_proposal_is_accepted_and_only_a_statement_in_force_is_retracted",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "d_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "d_p",
+     "label": "d",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "c",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "d",
+     "tx": "c"
+    },
+    {
+     "op": "retract",
+     "id": "d",
+     "reason": "wrong",
+     "label": "r",
+     "tx": "c"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    },
+    {
+     "op": "begin",
+     "tx": "e",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "retract",
+     "id": "d",
+     "reason": "again",
+     "tx": "e"
+    },
+    {
+     "op": "retract",
+     "id": "stmt#99999999999999999999999999999999",
+     "reason": "x",
+     "tx": "e"
+    },
+    {
+     "op": "accept",
+     "id": "not-an-id",
+     "tx": "e"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Customer",
+     "key": "meaning",
+     "tx": "e"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_session_over_a_snapshot_cannot_write_statements",
+   "steps": [
+    {
+     "op": "snapshot-propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     }
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "the_policy_sees_the_statement_and_the_attribution",
+   "policy": "recording",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "policy-calls"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Customer",
+     "key": "meaning",
+     "tx": "c"
+    },
+    {
+     "op": "bad-policy",
+     "value": "yes"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_refusing_policy_refuses_and_a_proposal_never_meets_it",
+   "policy": "never",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "tx": "b"
+    },
+    {
+     "op": "withdraw",
+     "id": "p",
+     "reason": "no",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "the_acceptance_policy_refuses_to_run_with_the_space_root_held",
+   "steps": [
+    {
+     "op": "policy-under-root"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "the_value_checks_of_the_kinds",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "value_meaning",
+     "subject": "acme.sales.Order.state=closed",
+     "value": {
+      "en": "x"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "mapping",
+     "subject": "acme.sales.Customer",
+     "value": [
+      "same",
+      "x"
+     ]
+    },
+    {
+     "op": "propose",
+     "kind": "mapping",
+     "subject": "acme.sales.Customer",
+     "value": [
+      "exact"
+     ]
+    },
+    {
+     "op": "propose",
+     "kind": "mapping",
+     "subject": "acme.sales.Customer",
+     "value": "exact"
+    },
+    {
+     "op": "propose",
+     "kind": "not_to_confuse_with",
+     "subject": "acme.sales.Order.total",
+     "value": "acme.sales.Nothing"
+    },
+    {
+     "op": "propose",
+     "kind": "origin",
+     "subject": "acme.sales.Customer.credit_limit",
+     "value": "guessed"
+    },
+    {
+     "op": "propose",
+     "kind": "value_meaning",
+     "subject": "acme.sales.Order.state",
+     "value": {
+      "en": "x"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Order.state=open",
+     "value": {
+      "en": "x"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "pref_label",
+     "subject": "acme.sales.Order.confirm",
+     "value": {
+      "en": "x"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "x"
+     },
+     "qualifiers": {
+      "": 1
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "x"
+     },
+     "evidence": [
+      ""
+     ]
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "x"
+     },
+     "reason": 3
+    },
+    {
+     "op": "propose",
+     "kind": "value_meaning",
+     "subject": "acme.sales.Order.state=open",
+     "value": {
+      "en": "Open"
+     },
+     "label": "vm"
+    },
+    {
+     "op": "propose",
+     "kind": "mapping",
+     "subject": "acme.sales.Customer",
+     "value": [
+      "exact",
+      "schema:Customer"
+     ],
+     "label": "mp"
+    },
+    {
+     "op": "propose",
+     "kind": "origin",
+     "subject": "acme.sales.Customer.credit_limit",
+     "value": "entered",
+     "label": "or"
+    },
+    {
+     "op": "propose",
+     "kind": "not_to_confuse_with",
+     "subject": "acme.sales.Order.total",
+     "value": "acme.sales.OrderLine.amount",
+     "label": "nc"
+    },
+    {
+     "op": "propose",
+     "kind": "example",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "ACME Ltd"
+     },
+     "label": "ex"
+    },
+    {
+     "op": "statements"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "equal_maps_stored_and_pending_are_the_same_value",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "x",
+      "fr": "y"
+     },
+     "label": "d_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "d_p",
+     "label": "d",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "c",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "fr": "y",
+      "en": "x"
+     },
+     "label": "p2",
+     "tx": "c"
+    },
+    {
+     "op": "accept",
+     "id": "p2",
+     "tx": "c"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Customer",
+     "key": "conflicts",
+     "tx": "c"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Customer",
+     "key": "meaning",
+     "tx": "c"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "labels_and_replacements_compose",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "pref_label",
+     "subject": "acme.sales.Order",
+     "value": {
+      "en": "Sale"
+     },
+     "label": "l_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "l_p",
+     "label": "l",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "c",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "alt_label",
+     "subject": "acme.sales.Order",
+     "value": {
+      "en": "sales order"
+     },
+     "label": "al_p",
+     "tx": "c"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    },
+    {
+     "op": "begin",
+     "tx": "e",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "al_p",
+     "label": "al",
+     "tx": "e"
+    },
+    {
+     "op": "commit",
+     "tx": "e"
+    },
+    {
+     "op": "begin",
+     "tx": "f",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Order",
+     "value": {
+      "en": "first"
+     },
+     "label": "d_p",
+     "tx": "f"
+    },
+    {
+     "op": "commit",
+     "tx": "f"
+    },
+    {
+     "op": "begin",
+     "tx": "g",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "d_p",
+     "label": "d",
+     "tx": "g"
+    },
+    {
+     "op": "commit",
+     "tx": "g"
+    },
+    {
+     "op": "begin",
+     "tx": "h",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "replace",
+     "id": "d",
+     "value": {
+      "en": "second"
+     },
+     "reason": "clearer",
+     "label": "rep",
+     "tx": "h"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Order",
+     "key": "meaning",
+     "tx": "h"
+    },
+    {
+     "op": "commit",
+     "tx": "h"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Order",
+     "key": "label",
+     "tx": "i"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Order",
+     "key": "synonyms",
+     "tx": "i"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Order",
+     "key": "meaning",
+     "tx": "i"
+    },
+    {
+     "op": "begin",
+     "tx": "j",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "retract",
+     "id": "rep",
+     "reason": "back",
+     "tx": "j"
+    },
+    {
+     "op": "retract",
+     "id": "l",
+     "reason": "back",
+     "tx": "j"
+    },
+    {
+     "op": "commit",
+     "tx": "j"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Order",
+     "key": "label",
+     "tx": "k"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Order",
+     "key": "meaning",
+     "tx": "k"
+    },
+    {
+     "op": "statements",
+     "subject": "acme.sales.Order",
+     "tx": "k"
+    }
+   ]
+  },
+  {
+   "group": "task13_statements",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "one_statement_is_closed_once_in_a_transaction",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "withdraw",
+     "id": "p",
+     "reason": "one",
+     "tx": "b"
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "tx": "b"
+    },
+    {
+     "op": "withdraw",
+     "id": "p",
+     "reason": "two",
+     "tx": "b"
+    },
+    {
+     "op": "statements",
+     "tx": "b"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_defined_concept_is_read_on_a_version",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "product",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Order",
+     "label": "first",
+     "tx": "w",
+     "with": [
+      [
+       "number",
+       1
+      ],
+      [
+       "date",
+       {
+        "date": "2026-06-10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Order",
+     "label": "second",
+     "tx": "w",
+     "with": [
+      [
+       "number",
+       2
+      ],
+      [
+       "date",
+       {
+        "date": "2026-06-11"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "relate",
+     "type": "acme.sales.OrderLine",
+     "tx": "w",
+     "with": [
+      [
+       "order",
+       {
+        "ref": "first"
+       }
+      ],
+      [
+       "product",
+       {
+        "ref": "product"
+       }
+      ],
+      [
+       "quantity",
+       {
+        "decimal": "3"
+       }
+      ],
+      [
+       "price",
+       {
+        "decimal": "15"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "relate",
+     "type": "acme.sales.OrderLine",
+     "tx": "w",
+     "with": [
+      [
+       "order",
+       {
+        "ref": "second"
+       }
+      ],
+      [
+       "product",
+       {
+        "ref": "product"
+       }
+      ],
+      [
+       "quantity",
+       {
+        "decimal": "7"
+       }
+      ],
+      [
+       "price",
+       {
+        "decimal": "10"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.big",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       50
+      ]
+     ],
+     "label": "c_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "c_p",
+     "label": "c",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "read",
+     "target": "first",
+     "attr": "big",
+     "tx": "r"
+    },
+    {
+     "op": "read",
+     "target": "second",
+     "attr": "big",
+     "tx": "r"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Order",
+     "with": [
+      [
+       "number",
+       9
+      ],
+      [
+       "big",
+       true
+      ]
+     ],
+     "tx": "r"
+    },
+    {
+     "op": "attribute",
+     "type": "acme.sales.Order",
+     "name": "big",
+     "key": "kind",
+     "tx": "r"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_defined_concept_names_a_free_name_with_an_expression",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "product",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Order",
+     "label": "first",
+     "tx": "w",
+     "with": [
+      [
+       "number",
+       1
+      ],
+      [
+       "date",
+       {
+        "date": "2026-06-10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Order",
+     "label": "second",
+     "tx": "w",
+     "with": [
+      [
+       "number",
+       2
+      ],
+      [
+       "date",
+       {
+        "date": "2026-06-11"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "relate",
+     "type": "acme.sales.OrderLine",
+     "tx": "w",
+     "with": [
+      [
+       "order",
+       {
+        "ref": "first"
+       }
+      ],
+      [
+       "product",
+       {
+        "ref": "product"
+       }
+      ],
+      [
+       "quantity",
+       {
+        "decimal": "3"
+       }
+      ],
+      [
+       "price",
+       {
+        "decimal": "15"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "relate",
+     "type": "acme.sales.OrderLine",
+     "tx": "w",
+     "with": [
+      [
+       "order",
+       {
+        "ref": "second"
+       }
+      ],
+      [
+       "product",
+       {
+        "ref": "product"
+       }
+      ],
+      [
+       "quantity",
+       {
+        "decimal": "7"
+       }
+      ],
+      [
+       "price",
+       {
+        "decimal": "10"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.total",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       1
+      ]
+     ]
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order",
+     "value": [
+      "const",
+      true
+     ]
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.big",
+     "value": [
+      "attr",
+      "total",
+      [
+       "const",
+       1
+      ]
+     ]
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.big",
+     "value": [
+      "via",
+      [
+       "root",
+       "orders"
+      ],
+      "lines"
+     ]
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.big",
+     "value": [
+      "via",
+      [
+       "cell",
+       "acme.core.Company#00000000000000000000000000000000"
+      ],
+      "orders"
+     ]
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.big",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       50
+      ]
+     ],
+     "qualifiers": {
+      "region": "AR"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.big",
+     "value": []
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.big",
+     "value": "total"
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.1big",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       50
+      ]
+     ]
+    },
+    {
+     "op": "statements",
+     "kind": "defined_concept"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_described_defined_concept_is_retracted_only_with_what_describes_it",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.big",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       50
+      ]
+     ],
+     "label": "c_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "c_p",
+     "label": "c",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "e",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Order.big",
+     "value": {
+      "en": "A large order"
+     },
+     "label": "d_p",
+     "tx": "e"
+    },
+    {
+     "op": "commit",
+     "tx": "e"
+    },
+    {
+     "op": "begin",
+     "tx": "f",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "d_p",
+     "label": "d",
+     "tx": "f"
+    },
+    {
+     "op": "commit",
+     "tx": "f"
+    },
+    {
+     "op": "begin",
+     "tx": "g",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "retract",
+     "id": "c",
+     "reason": "unused",
+     "tx": "g"
+    },
+    {
+     "op": "begin",
+     "tx": "h",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "retract",
+     "id": "d",
+     "reason": "unused",
+     "tx": "h"
+    },
+    {
+     "op": "retract",
+     "id": "c",
+     "reason": "unused",
+     "tx": "h"
+    },
+    {
+     "op": "commit",
+     "tx": "h"
+    },
+    {
+     "op": "attribute",
+     "type": "acme.sales.Order",
+     "name": "big",
+     "tx": "i"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "retracting_a_replaced_concept_restores_the_first",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "product",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Order",
+     "label": "first",
+     "tx": "w",
+     "with": [
+      [
+       "number",
+       1
+      ],
+      [
+       "date",
+       {
+        "date": "2026-06-10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Order",
+     "label": "second",
+     "tx": "w",
+     "with": [
+      [
+       "number",
+       2
+      ],
+      [
+       "date",
+       {
+        "date": "2026-06-11"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ],
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "relate",
+     "type": "acme.sales.OrderLine",
+     "tx": "w",
+     "with": [
+      [
+       "order",
+       {
+        "ref": "first"
+       }
+      ],
+      [
+       "product",
+       {
+        "ref": "product"
+       }
+      ],
+      [
+       "quantity",
+       {
+        "decimal": "3"
+       }
+      ],
+      [
+       "price",
+       {
+        "decimal": "15"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "relate",
+     "type": "acme.sales.OrderLine",
+     "tx": "w",
+     "with": [
+      [
+       "order",
+       {
+        "ref": "second"
+       }
+      ],
+      [
+       "product",
+       {
+        "ref": "product"
+       }
+      ],
+      [
+       "quantity",
+       {
+        "decimal": "7"
+       }
+      ],
+      [
+       "price",
+       {
+        "decimal": "10"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.big",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       50
+      ]
+     ],
+     "label": "c_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "c_p",
+     "label": "c",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "g",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "replace",
+     "id": "c",
+     "value": [
+      ">",
+      [
+       "attr",
+       "total"
+      ],
+      [
+       "const",
+       60
+      ]
+     ],
+     "reason": "higher",
+     "label": "r",
+     "tx": "g"
+    },
+    {
+     "op": "read",
+     "target": "first",
+     "attr": "big",
+     "tx": "g"
+    },
+    {
+     "op": "read",
+     "target": "second",
+     "attr": "big",
+     "tx": "g"
+    },
+    {
+     "op": "commit",
+     "tx": "g"
+    },
+    {
+     "op": "begin",
+     "tx": "h",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "retract",
+     "id": "r",
+     "reason": "back",
+     "tx": "h"
+    },
+    {
+     "op": "commit",
+     "tx": "h"
+    },
+    {
+     "op": "attribute",
+     "type": "acme.sales.Order",
+     "name": "big",
+     "key": "expression",
+     "tx": "i"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_x_foo",
+    "acme_a_sub"
+   ],
+   "name": "an_install_that_takes_a_defined_concepts_name_is_refused",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.foo",
+     "value": [
+      "const",
+      true
+     ],
+     "label": "c_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "c_p",
+     "label": "c",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "i",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "install",
+     "module": "acme_x_foo",
+     "tx": "i"
+    },
+    {
+     "op": "install",
+     "module": "acme_a_sub",
+     "tx": "i"
+    },
+    {
+     "op": "attribute",
+     "type": "acme.sales.Order",
+     "name": "foo",
+     "key": "kind",
+     "tx": "i"
+    },
+    {
+     "op": "installed",
+     "tx": "i"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_x_foo",
+    "acme_a_sub"
+   ],
+   "name": "one_transaction_that_accepts_the_concept_then_installs_is_refused",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.foo",
+     "value": [
+      "const",
+      true
+     ],
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "label": "c",
+     "tx": "a"
+    },
+    {
+     "op": "install",
+     "module": "acme_x_foo",
+     "tx": "a"
+    },
+    {
+     "op": "attribute",
+     "type": "acme.sales.Order",
+     "name": "foo",
+     "key": "kind",
+     "tx": "a"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_x_foo",
+    "acme_a_sub"
+   ],
+   "name": "one_transaction_that_installs_then_accepts_the_concept_is_refused",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "install",
+     "module": "acme_x_foo",
+     "tx": "a"
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.foo",
+     "value": [
+      "const",
+      true
+     ],
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "attribute",
+     "type": "acme.sales.Order",
+     "name": "foo",
+     "key": "kind",
+     "tx": "a"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_x_foo",
+    "acme_a_sub"
+   ],
+   "name": "an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.foo",
+     "value": [
+      "const",
+      true
+     ],
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "inst",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "begin",
+     "tx": "acc",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "install",
+     "module": "acme_x_foo",
+     "tx": "inst"
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "label": "c",
+     "tx": "acc"
+    },
+    {
+     "op": "commit",
+     "tx": "acc"
+    },
+    {
+     "op": "commit",
+     "tx": "inst"
+    },
+    {
+     "op": "attribute",
+     "type": "acme.sales.Order",
+     "name": "foo",
+     "key": "kind",
+     "tx": "z"
+    },
+    {
+     "op": "installed",
+     "tx": "z"
+    }
+   ]
+  },
+  {
+   "group": "task13_concepts",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_x_foo",
+    "acme_a_sub"
+   ],
+   "name": "after_the_concept_is_retracted_the_install_goes_through",
+   "steps": [
+    {
+     "op": "begin",
+     "tx": "a",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "acme.sales.Order.foo",
+     "value": [
+      "const",
+      true
+     ],
+     "label": "c_p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "b",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "c_p",
+     "label": "c",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "begin",
+     "tx": "r",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "retract",
+     "id": "c",
+     "reason": "the code declares foo now",
+     "tx": "r"
+    },
+    {
+     "op": "commit",
+     "tx": "r"
+    },
+    {
+     "op": "install",
+     "module": "acme_x_foo",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "attribute",
+     "type": "acme.sales.Order",
+     "name": "foo",
+     "key": "kind",
+     "tx": "z"
+    }
+   ]
+  },
+  {
+   "group": "task13_notes",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "notes_are_written_read_and_removed",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "nickname",
+     "value": "Bobby",
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "since",
+     "value": {
+      "date": "2020-01-02"
+     },
+     "tx": "a"
+    },
+    {
+     "op": "notes",
+     "target": "bob",
+     "tx": "a"
+    },
+    {
+     "op": "read",
+     "target": "bob",
+     "attr": "name",
+     "tx": "a"
+    },
+    {
+     "op": "units",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "reserved-root",
+     "name": "__semanticNotes"
+    },
+    {
+     "op": "notes",
+     "target": "bob",
+     "tx": "b"
+    },
+    {
+     "op": "notes",
+     "target": "ann",
+     "tx": "b"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "nickname",
+     "value": null,
+     "tx": "b"
+    },
+    {
+     "op": "notes",
+     "target": "bob",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "notes",
+     "target": "bob",
+     "tx": "c"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "since",
+     "value": null,
+     "tx": "c"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    },
+    {
+     "op": "notes",
+     "target": "bob",
+     "tx": "d"
+    },
+    {
+     "op": "reserved-root",
+     "name": "__semanticNotes"
+    }
+   ]
+  },
+  {
+   "group": "task13_notes",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "removing_a_note_that_does_not_exist_creates_no_root",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "nickname",
+     "value": null,
+     "tx": "a"
+    },
+    {
+     "op": "units",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "reserved-root",
+     "name": "__semanticNotes"
+    }
+   ]
+  },
+  {
+   "group": "task13_notes",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "note_names_and_values_are_checked",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "name",
+     "value": "x",
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "orders",
+     "value": "x",
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "_hidden",
+     "value": "x",
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "not an identifier",
+     "value": "x",
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": 3,
+     "value": "x",
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "friend",
+     "value": {
+      "ref": "ann"
+     },
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "friends",
+     "value": {
+      "raw": [
+       1,
+       2
+      ]
+     },
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "ok",
+     "value": {
+      "decimal": "1.5"
+     },
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": {
+      "cell": "acme.sales.Customer#00000000000000000000000000000000"
+     },
+     "name": "x",
+     "value": 1,
+     "tx": "a"
+    },
+    {
+     "op": "notes",
+     "target": "bob",
+     "tx": "a"
+    }
+   ]
+  },
+  {
+   "group": "task13_notes",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "notes_on_two_entities_do_not_conflict_and_on_one_do",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "note",
+     "target": "ann",
+     "name": "seed",
+     "value": 0,
+     "tx": "s"
+    },
+    {
+     "op": "commit",
+     "tx": "s"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "n",
+     "value": 1,
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": "ann",
+     "name": "n",
+     "value": 2,
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "n",
+     "value": 3,
+     "tx": "c"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "m",
+     "value": 4,
+     "tx": "d"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    },
+    {
+     "op": "commit",
+     "tx": "d"
+    },
+    {
+     "op": "notes",
+     "target": "bob",
+     "tx": "e"
+    },
+    {
+     "op": "notes",
+     "target": "ann",
+     "tx": "e"
+    }
+   ]
+  },
+  {
+   "group": "task13_notes",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "two_first_notes_conflict_while_the_root_does_not_exist",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "n",
+     "value": 1,
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": "ann",
+     "name": "n",
+     "value": 2,
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "notes",
+     "target": "ann",
+     "tx": "e"
+    }
+   ]
+  },
+  {
+   "group": "task13_notes",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty",
+    "acme_migrate"
+   ],
+   "name": "a_note_conflicts_with_the_declaration_of_its_name",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "liked",
+     "value": 1,
+     "tx": "a"
+    },
+    {
+     "op": "install",
+     "module": "acme_migrate",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "note",
+     "target": "bob",
+     "name": "liked",
+     "value": 1,
+     "tx": "b"
+    }
+   ]
+  },
+  {
+   "group": "task13_notes",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_note_through_a_snapshot_is_refused_and_a_proposal_is_not_a_catalog_change",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "tx": "a"
+    },
+    {
+     "op": "units",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "reserved-root",
+     "name": "__semanticStatements"
+    }
+   ]
+  },
+  {
+   "group": "task13_concurrency",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "an_accepted_statement_conflicts_a_concurrent_data_write",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "acc",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "name",
+       "Robert"
+      ]
+     ],
+     "tx": "data"
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "tx": "acc"
+    },
+    {
+     "op": "units",
+     "tx": "acc"
+    },
+    {
+     "op": "commit",
+     "tx": "acc"
+    },
+    {
+     "op": "commit",
+     "tx": "data"
+    }
+   ]
+  },
+  {
+   "group": "task13_concurrency",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "a_proposal_and_a_data_write_do_not_conflict",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "label": "company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ],
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "name",
+       "Robert"
+      ]
+     ],
+     "tx": "data"
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "data"
+    },
+    {
+     "op": "update",
+     "target": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ]
+     ],
+     "tx": "data2"
+    },
+    {
+     "op": "commit",
+     "tx": "data2"
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "x"
+     },
+     "tx": "b"
+    },
+    {
+     "op": "update",
+     "target": "ann",
+     "with": [
+      [
+       "name",
+       "Annie"
+      ]
+     ],
+     "tx": "data3"
+    },
+    {
+     "op": "commit",
+     "tx": "data3"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    }
+   ]
+  },
+  {
+   "group": "task13_concurrency",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "two_concurrent_statements_conflict",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "first"
+     },
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "x"
+     },
+     "tx": "b"
+    },
+    {
+     "op": "propose",
+     "kind": "example",
+     "subject": "acme.sales.Order",
+     "value": {
+      "en": "y"
+     },
+     "tx": "c"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    },
+    {
+     "op": "propose",
+     "kind": "example",
+     "subject": "acme.sales.Order",
+     "value": {
+      "en": "y"
+     },
+     "tx": "c"
+    },
+    {
+     "op": "commit",
+     "tx": "c"
+    },
+    {
+     "op": "statements",
+     "tx": "d"
+    }
+   ]
+  },
+  {
+   "group": "task13_concurrency",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rush"
+   ],
+   "name": "an_acceptance_concurrent_with_an_install_conflicts",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "acc",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "tx": "acc"
+    },
+    {
+     "op": "install",
+     "module": "acme_rush",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "i"
+    },
+    {
+     "op": "commit",
+     "tx": "acc"
+    },
+    {
+     "op": "begin",
+     "tx": "acc2",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "label": "c",
+     "tx": "acc2"
+    },
+    {
+     "op": "commit",
+     "tx": "acc2"
+    },
+    {
+     "op": "describe-type",
+     "type": "acme.sales.Customer",
+     "key": "meaning",
+     "tx": "z"
+    },
+    {
+     "op": "installed",
+     "tx": "z"
+    }
+   ]
+  },
+  {
+   "group": "task13_concurrency",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "an_acceptance_and_a_withdrawal_of_one_proposal_conflict",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "p",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "begin",
+     "tx": "acc",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "tx": "acc"
+    },
+    {
+     "op": "withdraw",
+     "id": "p",
+     "reason": "no",
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "w"
+    },
+    {
+     "op": "commit",
+     "tx": "acc"
+    },
+    {
+     "op": "begin",
+     "tx": "acc2",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "tx": "acc2"
+    }
+   ]
+  },
+  {
+   "group": "task13_concurrency",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "name": "two_first_proposals_on_a_database_without_statements_conflict",
+   "steps": [
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "x"
+     },
+     "tx": "a"
+    },
+    {
+     "op": "propose",
+     "kind": "example",
+     "subject": "acme.sales.Order",
+     "value": {
+      "en": "y"
+     },
+     "tx": "b"
+    },
+    {
+     "op": "units",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "a"
+    },
+    {
+     "op": "commit",
+     "tx": "b"
+    }
+   ]
+  }
+ ]
+}

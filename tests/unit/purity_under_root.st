@@ -1,4 +1,4 @@
-"EXPECT: ok 100"
+"EXPECT: ok 102"
 "No user code under the space root (phase 4, Task 13; proto_db v2.0.0rc6 spec P-C, R24, R49, section 12 item
  3; ported from tests/unit/test_no_user_code_under_lock.py).
 
@@ -487,5 +487,23 @@ space := newSpace value: m key.
      ((PBEntityReader on: db newTransaction semanticSession) versionAt: order name) state }
    equals: #('open' 'confirmed' true 'confirmed')]
   ensure: [space close]].
+"The acceptance policy (phase 5, Task 13; rc6 test_user_code_entry_points_refuse_to_run_with_the_space_root_held, its
+ run_accept_policy half, and test_the_acceptance_policy_refuses_to_run_with_the_space_root_held, D74): user code, so
+ PBStatements runAcceptPolicy:statement:attribution:, its one entry point, refuses to run with the space root held,
+ before the policy runs; outside the root the same policy runs and its answer decides."
+[:calls | | refusedText |
+ refusedText := PBRootHeld during: [[PBStatements runAcceptPolicy: [:st :at | calls swap: [:old | old + 1]. true]
+     statement: PBItemMap new attribution: nil. 'no error']
+   on: PBUnexpectedError do: [:e | e return: e messageText]].
+ c that: 'the acceptance policy refuses to run with the space root held, with rc6''s text, and the policy never ran'
+   is: { refusedText. calls value }
+   equals: { 'The acceptance policy was reached with the space root held: no user code runs there (P-C); this is a defect of proto_db, please report it'. 0 }.
+ c that: 'outside the root the policy runs: true accepts, anything else refuses with rc6''s text'
+   is: { [PBStatements runAcceptPolicy: [:st :at | calls swap: [:old | old + 1]. true] statement: PBItemMap new
+       attribution: nil. 'accepted'] on: PBValidationError do: [:e | e return: e messageText].
+     [PBStatements runAcceptPolicy: [:st :at | 1] statement: PBItemMap new attribution: nil. 'accepted']
+       on: PBValidationError do: [:e | e return: e messageText].
+     calls value }
+   equals: #('accepted' 'the acceptance policy refuses this statement' 1)] value: (Atom on: 0).
 c report
 ] ensure: [base deleteAll].

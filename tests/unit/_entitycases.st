@@ -26,7 +26,7 @@ Import from: '_acmefixtures'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/erp_model'.
 
-Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids'.
+Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls'.
 
 EntityCases class >> json
   ^ (Import from: 'json') JSON.
@@ -40,7 +40,7 @@ EntityCases class >> run: aCasesPath group: aGroup in: aDirectory
     runner := (case includesKey: 'earlier')
       ifTrue: [self new _seed: aCasesPath case: (case at: 'name') directory: path
         database: (case at: 'database' ifAbsent: ['ew'])]
-      ifFalse: [self new _setDirectory: path
+      ifFalse: [(self new _policy: (case at: 'policy' ifAbsent: [nil])) _setDirectory: path
         database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base'])].
     [outcomes := { case at: 'name'. (runner run: (case at: 'steps')) collect: [:outcome | self canonical: outcome] }]
       ensure: [runner close].
@@ -121,6 +121,7 @@ EntityCases class >> _writeString: aString on: aStream
 
 EntityCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
   space := PBObjectSpace storage: (PBFileStorage path: aPath).
+  self _applyPolicy.
   db := space newDatabase: aDatabaseName.
   aModuleName isNil ifFalse: [db run: [:t | t installModule: aModuleName]].
   ^ self _setSteps.
@@ -147,6 +148,128 @@ EntityCases >> _setSteps
 
 EntityCases >> close
   space close.
+
+"=== the statement and note steps (phase 5, Task 13; tests/fixtures/statement_write_cases.json) ==="
+
+"The case's acceptance policy, by its name (nil: the space's default): set on the space before its first transaction
+ (_applyPolicy, which a subclass that opens its space in another mode calls too)."
+EntityCases >> _policy: aNameOrNil
+  policy := aNameOrNil.
+  calls := OrderedCollection new.
+
+EntityCases >> _applyPolicy
+  | block |
+  calls isNil ifTrue: [calls := OrderedCollection new].
+  policy isNil ifTrue: [^ self].
+  policy = 'always' ifTrue: [block := [:statement :attribution | true]].
+  policy = 'never' ifTrue: [block := [:statement :attribution | false]].
+  policy = 'recording' ifTrue: [block := [:statement :attribution |
+    calls add: { statement at: 'status'. statement at: 'supersedes' ifAbsent: [nil]. attribution }. true]].
+  policy = 'root-free' ifTrue: [block := [:statement :attribution | | free |
+    free := PBRootHeld isHeld not. calls add: free. free]].
+  block isNil ifTrue: [^ Error signal: 'unknown policy ' , policy].
+  space acceptPolicy: block.
+
+"A step's JSON value as the session takes it: a map a PBItemMap (its keys in code-point order), a list an Array."
+EntityCases >> plain: aValue
+  (aValue isKindOf: Dictionary) ifTrue: [| out |
+    out := PBItemMap new.
+    ((aValue keys asArray collect: [:k | k asString]) asSortedCollection: [:x :y | x <= y]) do: [:k |
+      out at: k put: (self plain: (aValue at: k))].
+    ^ out].
+  ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [^ aValue asArray collect: [:v | self plain: v]].
+  ^ aValue.
+
+"An answer as JSON data, every labelled cell name and statement id written '<label>', every other one '#<new>'."
+EntityCases >> deep: aValue
+  aValue isNil ifTrue: [^ nil].
+  (aValue == true or: [aValue == false]) ifTrue: [^ aValue].
+  aValue isInteger ifTrue: [^ aValue].
+  (aValue isString and: [aValue isSymbol not]) ifTrue: [^ self text: aValue].
+  aValue isSymbol ifTrue: [^ self text: aValue asString].
+  (aValue isKindOf: Decimal) ifTrue: [^ Dictionary new at: 'decimal' put: (PBSemanticJson toJson: aValue); yourself].
+  ((aValue isKindOf: Dictionary) or: [(aValue isKindOf: PBItemMap) or: [aValue isKindOf: PBFrozenDict]]) ifTrue: [| out |
+    out := Dictionary new.
+    aValue keysAndValuesDo: [:k :v | out at: (k isString ifTrue: [self text: k asString] ifFalse: [k]) put: (self deep: v)].
+    ^ out].
+  ((aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection) or: [(aValue isKindOf: PBTuple) or: [aValue isKindOf: PBFrozenList]]])
+    ifTrue: [^ aValue asArray collect: [:v | self deep: v]].
+  ^ self deep: (PBSemanticJson toJson: aValue).
+
+"The form of a note's value: a sequence the forms of its items, a map the forms of its values."
+EntityCases >> noteForm: aValue
+  ((aValue isKindOf: Dictionary) or: [(aValue isKindOf: PBItemMap) or: [aValue isKindOf: PBFrozenDict]]) ifTrue: [| out |
+    out := Dictionary new.
+    aValue keysAndValuesDo: [:k :v | out at: k asString put: (self noteForm: v)].
+    ^ out].
+  ((aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection) or: [(aValue isKindOf: PBTuple) or: [aValue isKindOf: PBFrozenList]]])
+    ifTrue: [^ aValue asArray collect: [:v | self noteForm: v]].
+  ^ self form: aValue.
+
+"The answer of a statement write: its id as text, kept under the step's label when it has one."
+EntityCases >> statement: aStep id: aStatementId
+  (aStep includesKey: 'label') ifTrue: [labels add: (aStep at: 'label') -> aStatementId].
+  ^ self text: aStatementId.
+
+EntityCases >> sid: aSpec
+  ^ (labels detect: [:a | a key = aSpec] ifNone: [nil]) ifNil: [aSpec] ifNotNil: [:a | a value].
+
+EntityCases >> attributionOf: aSpec
+  aSpec isNil ifTrue: [^ nil].
+  ^ ((aSpec keys asArray collect: [:k | k asString]) asSortedCollection: [:x :y | x <= y]) asArray
+    collect: [:k | k -> (aSpec at: k)].
+
+"The statement and note steps (Task 13), or #none for any other op."
+EntityCases >> statementStep: op step: aStep tr: tr session: s
+  | qualifiers evidence reason value |
+  op = 'begin' ifTrue: [
+    txs at: (aStep at: 'tx' ifAbsent: ['main'])
+      put: (db newTransactionAttributedTo: (self attributionOf: (aStep at: 'attribution' ifAbsent: [nil]))).
+    ^ nil].
+  qualifiers := (aStep includesKey: 'qualifiers') ifTrue: [self plain: (aStep at: 'qualifiers')] ifFalse: [nil].
+  evidence := (aStep includesKey: 'evidence') ifTrue: [(aStep at: 'evidence') asArray] ifFalse: [nil].
+  reason := aStep at: 'reason' ifAbsent: [nil].
+  value := self plain: (aStep at: 'value' ifAbsent: [nil]).
+  op = 'propose' ifTrue: [
+    ^ self statement: aStep id: (s propose: (aStep at: 'kind') about: (aStep at: 'subject') value: value
+      qualifiers: qualifiers evidence: evidence reason: reason)].
+  op = 'accept' ifTrue: [^ self statement: aStep id: (s accept: (self sid: (aStep at: 'id')) reason: reason)].
+  op = 'replace' ifTrue: [
+    ^ self statement: aStep id: (s replace: (self sid: (aStep at: 'id')) with: value reason: reason)].
+  op = 'retract' ifTrue: [^ self statement: aStep id: (s retract: (self sid: (aStep at: 'id')) reason: reason)].
+  op = 'withdraw' ifTrue: [^ self statement: aStep id: (s withdraw: (self sid: (aStep at: 'id')) reason: reason)].
+  op = 'statements' ifTrue: [
+    ^ self deep: (s statementsAbout: (aStep at: 'subject' ifAbsent: [nil]) kind: (aStep at: 'kind' ifAbsent: [nil])
+      status: (aStep at: 'status' ifAbsent: [nil]))].
+  op = 'describe-type' ifTrue: [
+    ^ self deep: ((s describe: (aStep at: 'type') qualifiers: qualifiers) at: (aStep at: 'key') ifAbsent: [nil])].
+  op = 'attribute' ifTrue: [| found |
+    found := ((s describe: (aStep at: 'type') qualifiers: qualifiers) at: 'attributes') asArray
+      detect: [:a | (a at: 'name') = (aStep at: 'name')] ifNone: [nil].
+    (aStep includesKey: 'key') ifFalse: [^ found notNil].
+    ^ found isNil ifTrue: [nil] ifFalse: [self deep: (found at: (aStep at: 'key') ifAbsent: [nil])]].
+  op = 'note' ifTrue: [
+    s note: (self entity: (aStep at: 'target')) named: (aStep at: 'name') value: (self value: (aStep at: 'value')).
+    ^ nil].
+  op = 'notes' ifTrue: [| out |
+    out := Dictionary new.
+    ((PBEntityReader on: s) notes: (self entity: (aStep at: 'target'))) keysAndValuesDo: [:k :v |
+      out at: k put: (self noteForm: v)].
+    ^ out].
+  op = 'policy-calls' ifTrue: [^ self deep: calls asArray].
+  op = 'policy-under-root' ifTrue: [
+    PBRootHeld during: [PBStatements runAcceptPolicy: PBStatements defaultAcceptPolicy statement: PBItemMap new
+      attribution: (PBItemMap new at: 'agent' put: 'ann'; yourself)].
+    ^ nil].
+  op = 'bad-policy' ifTrue: [space acceptPolicy: (aStep at: 'value'). ^ nil].
+  op = 'snapshot-propose' ifTrue: [
+    ^ (db snapshotAt: tr snapshotRef) semanticSession propose: (aStep at: 'kind') about: (aStep at: 'subject')
+      value: value].
+  op = 'reserved-root' ifTrue: [| t answer |
+    t := db newTransaction.
+    [answer := (t _reservedRoot: (aStep at: 'name')) notNil] ensure: [t abort].
+    ^ answer].
+  ^ #none.
 
 EntityCases >> tx: aName
   | tr |
@@ -468,6 +591,8 @@ EntityCases >> step: aStep
     tr setMutable: cell value: (PBEntityRecord typeName: (PBMigrations typeNameOf: record)
       state: (PBFrozenDict withAssociations: state asArray) parents: nil).
     ^ nil].
+  (self statementStep: op step: aStep tr: tr session: s) ifNotNil: [:answer | answer == #none ifFalse: [^ answer]]
+    ifNil: [^ nil].
   op = 'units' ifTrue: [
     ^ ((tr _readLog preconditions collect: [:p | self unitForm: p key]) asArray
       asSortedCollection: [:x :y | (self class canonical: x) <= (self class canonical: y)]) asArray].

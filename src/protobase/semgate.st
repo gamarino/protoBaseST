@@ -20,7 +20,8 @@
  and features alike; Task 7 enabled #installModule, for installs that write no semantic catalog, and
  #setCatalogObject; Task 9 #create, #update, #link, #unlink and the feature #maintainedAggregate; Task 10 #relate,
  #unrelate, #supersede and the features #keys, #periods, #identity, #lineage and #endIndex; Task 11 #invoke
- and the features #invariants, #relationshipInvariants and #versionBinding), and the table test
+ and the features #invariants, #relationshipInvariants and #versionBinding; Task 13 #note, #acceptPolicy and the
+ statement pairs of the kinds it ports, enabledStatementKinds), and the table test
  (tests/unit/semantic_write_gate.st) pins it against an independent list. The table is a constant: no state is
  kept anywhere (no mutable process-wide state); a test that needs an enabled key builds its own copy
  (table:enabling:) and passes it to the check:...table: seams."
@@ -41,10 +42,12 @@ PBSemanticWriteGate class >> statementOperations
   ^ #('propose' 'accept' 'replace' 'retract' 'withdraw').
 
 "The task that ports the statements of aKind (pre-flight F2): Task 12 the rule kinds and the verified queries,
- Task 14 data_type, Task 15 migration, Task 13 every other kind."
+ Task 14 data_type, Task 15 migration and data_extension (re-targeted from Task 13, decision P5-39: an accepted
+ extension needs mark_data_extension and the value-type audit of audit_transaction, which Task 15 ports), Task 13
+ every other kind."
 PBSemanticWriteGate class >> taskOfKind: aKind
   (#('rule_level' 'rule_exception' 'verified_query') includes: aKind) ifTrue: [^ 12].
-  aKind = 'migration' ifTrue: [^ 15].
+  (#('migration' 'data_extension') includes: aKind) ifTrue: [^ 15].
   aKind = 'data_type' ifTrue: [^ 14].
   ^ 13.
 
@@ -71,7 +74,7 @@ PBSemanticWriteGate class >> _operationRows
     { #reclassify. 'semantic/entities.py:2017 Operations.reclassify'. 14 }.
     { #note. 'semantic/session.py:399 note, semantic/notes.py:53 check_name and :70 checked_value'. 13 }.
     { #invoke. 'semantic/entities.py:2113 Operations.invoke and semantic/constraints.py:621 requires_error'. 11 }.
-    { #proposeExtension. 'semantic/session.py:340 extend'. 13 }.
+    { #proposeExtension. 'semantic/session.py:340 extend'. 15 }.
     { #proposeType. 'semantic/session.py:357 declare_type'. 14 }.
     { #proposeMigration. 'semantic/session.py:324 declare_migration and semantic/migrations.py:1389 check_declarable'. 15 }.
     { #promote. 'semantic/session.py:1106 promote and semantic/migrations.py:2072 promote'. 15 }.
@@ -100,7 +103,7 @@ PBSemanticWriteGate class >> _featureRows
     { #maintainedAggregate. 'semantic/entities.py:1254 _write and _propagate of the maintained aggregates (computed_stored), :609 has_aggregates_over'. 9 }.
     { #endIndex. 'semantic/entities.py:1700-1706 _rekey of the end indexes (index_by, R262), :388'. 10 }.
     { #migrations. 'semantic/entities.py:553 check_not_retired and the aliases of a rename'. 15 }.
-    { #dataExtensions. 'semantic/statements.py:626 mark_data_extension'. 13 }.
+    { #dataExtensions. 'semantic/statements.py:626 mark_data_extension'. 15 }.
     { #dataTypes. 'semantic/statements.py:609 _check_data_type'. 14 } }.
 
 "The keys a task's enabling rule turned #enabled, with the task that did: Task 7 enabled #installModule for the
@@ -111,7 +114,16 @@ PBSemanticWriteGate class >> _featureRows
  until the task ported it (decision P5-30; the keys, identity and invariant audits, Tasks 10 and 11)."
 PBSemanticWriteGate class >> enabledKeys
   ^ #(#installModule #setCatalogObject #create #update #link #unlink #maintainedAggregate #relate #unrelate #supersede
-    #keys #periods #identity #lineage #endIndex #invariants #relationshipInvariants #versionBinding #invoke).
+    #keys #periods #identity #lineage #endIndex #invariants #relationshipInvariants #versionBinding #invoke #note
+    #acceptPolicy).
+
+"The statement kinds whose five operations are #enabled, with the task that ported every rc6 check behind them:
+ Task 13 (check_statement's kind, subject, value, qualifier, evidence and reason checks, the defined-concept
+ checks D90 and D101, the lifecycle of session.py, the acceptance policy, and the commit's stamping and
+ recomposition; tests/unit/statements_write.st, tests/unit/statement_stamping.st)."
+PBSemanticWriteGate class >> enabledStatementKinds
+  ^ #('definition' 'scope_note' 'example' 'history_note' 'editorial_note' 'pref_label' 'alt_label' 'hidden_label'
+    'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin').
 
 "The table: { key. state. rc6 check. task } per key; the operations, then the statement pairs (operation by
  kind), then the features. A row is #refused until a task's enabling rule enables it (enabledKeys)."
@@ -122,7 +134,9 @@ PBSemanticWriteGate class >> table
     rows add: { row first. ((self enabledKeys includes: row first) ifTrue: [#enabled] ifFalse: [#refused]). row at: 2. row at: 3 }].
   self statementOperations do: [:op |
     self statementKinds do: [:kind |
-      rows add: { { op asSymbol. kind }. #refused. self _statementCheck: op. self taskOfKind: kind }]].
+      rows add: { { op asSymbol. kind }.
+        ((self enabledStatementKinds includes: kind) ifTrue: [#enabled] ifFalse: [#refused]).
+        self _statementCheck: op. self taskOfKind: kind }]].
   self _featureRows do: [:row |
     rows add: { { row first }. ((self enabledKeys includes: row first) ifTrue: [#enabled] ifFalse: [#refused]). row at: 2. row at: 3 }].
   ^ rows asArray.
