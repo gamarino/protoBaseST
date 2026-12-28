@@ -346,7 +346,7 @@ explicit.
   that the audit refuses with the space root held and that the commit audits outside it
   (`tests/unit/promotion_write.st`). rc6's property test `test_read_time_conversion_equals_backfill` draws its rows with
   hypothesis; protoBaseST crosses one fixed set of rows that holds its edges (negative, zero and large quantities,
-  empty and non-ASCII labels, updated records) (`tests/unit/backfill_b.st`). rc6's
+  empty and non-ASCII labels, updated records) (`tests/unit/backfill_c.st`, as the next row). rc6's
   `test_batches_visit_each_cell_once` counts the calls of `migrations.pending` per cell with `monkeypatch`; it is
   crossed with rc6's own bounds through a test-only block the backfill takes (`onPending:`), and protoBaseST counts
   the calls of its backfill's selections, not those of the completing replacement's check_nothing_left, which rc6's

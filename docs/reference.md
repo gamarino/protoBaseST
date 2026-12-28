@@ -2703,7 +2703,7 @@ class >> auditTransaction:` (rc6 audit_transaction) re-audits, over the stored d
 transaction's final composition (`PBComposedEntityReader`), every rule a statement change makes structural or reads
 in another shape, every value type a data extension or tighten enforces, and every conversion of a fallible migration
 the transaction accepts; then `checkTightened:` and `checkReaudited:` check the transaction's own writes against them.
-Tests: `tests/unit/migrations_write.st`, `backfill.st` and `backfill_b.st`, `promotion_write.st`, `concept_audit_write.st`,
+Tests: `tests/unit/migrations_write.st`, `backfill.st`, `backfill_b.st` and `backfill_c.st`, `promotion_write.st`, `concept_audit_write.st`,
 `data_modules_write.st` and `promotion_concurrency.st` (the cases of `tests/fixtures/migration_cases.json`, crossed
 with rc6 step by step), their group and cluster modes `migrations_modes_{group,cluster}_*.st`, and
 `migration_writes_to_py.st` (rc6's verifier, dumps, sweeps and recomposition over a space protoBaseST wrote).

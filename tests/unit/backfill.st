@@ -1,4 +1,4 @@
-"EXPECT: ok 24"
+"EXPECT: ok 19"
 "Backfill and dry run (phase 5, Task 15): proto_db v2.0.0rc6 semantic/migrations.py backfill_batch :1812,
  backfill :1849 (one commit per batch, a cursor held by the call, the state replaced by the acceptance policy),
  check_nothing_left (complete only when nothing is left to convert), dry_run :1947 (writes nothing, records no
@@ -10,7 +10,7 @@
  parameter, all in one check). The group and cluster modes of every group are migrations_write_group_*.st and
  migrations_write_cluster_*.st (_task15modes.st).
  The groups:
-   task15_backfill     test_semantic_backfill.py, its first half (backfill_b.st runs the second): an interrupted
+   task15_backfill     test_semantic_backfill.py, its first third (backfill_b.st and backfill_c.st the others): an interrupted
                        backfill resumes, idempotence, the acceptance policy, a batch conflicting with a concurrent
                        change, a batch's reads, completion
    task15_notes        test_semantic_notes.py rows: a perennial name is no note, a read converted by a note, a
@@ -24,7 +24,7 @@ c := Check new.
 "The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
  as a skip (semantic_write_gate.st)."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 24 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 19 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -39,10 +39,10 @@ caseOf := [:name | | a b |
 check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].
 
-"=== backfill and dry run (crossed; group task15_backfill, part 1 of 2: the rc6 tests in order, split in 2) ==="
-mine := EntityCases run: cases group: 'task15_backfill' in: tree only: #('an_interrupted_backfill_resumes_and_converges' 'a_backfill_is_idempotent' 'a_backfill_on_behalf_of_someone_is_refused' 'a_backfill_batch_conflicts_with_a_concurrent_change_and_retries' 'a_backfill_batch_records_its_reads' 'a_migration_is_complete_only_when_nothing_is_left_to_convert' 'a_snapshot_before_the_backfill_still_reads_the_old_shape' 'a_dry_run_writes_nothing' 'a_dry_run_reports_the_failures' 'a_migration_whose_conversion_fails_is_not_accepted' 'a_migration_whose_conversion_converts_every_record_is_accepted' 'a_record_written_before_the_acceptance_conflicts_it' 'an_earlier_failing_migration_does_not_block_a_later_one' 'a_dry_run_as_of_an_earlier_version' 'attribute_to_role_links_the_target').
-theirs := EntityCases rc6: cases group: 'task15_backfill' only: #('an_interrupted_backfill_resumes_and_converges' 'a_backfill_is_idempotent' 'a_backfill_on_behalf_of_someone_is_refused' 'a_backfill_batch_conflicts_with_a_concurrent_change_and_retries' 'a_backfill_batch_records_its_reads' 'a_migration_is_complete_only_when_nothing_is_left_to_convert' 'a_snapshot_before_the_backfill_still_reads_the_old_shape' 'a_dry_run_writes_nothing' 'a_dry_run_reports_the_failures' 'a_migration_whose_conversion_fails_is_not_accepted' 'a_migration_whose_conversion_converts_every_record_is_accepted' 'a_record_written_before_the_acceptance_conflicts_it' 'an_earlier_failing_migration_does_not_block_a_later_one' 'a_dry_run_as_of_an_earlier_version' 'attribute_to_role_links_the_target').
-c that: 'rc6 ran the cases of part 1 of 2 of the group task15_backfill' is: (theirs notNil and: [theirs size = mine size]) equals: true.
+"=== backfill and dry run (crossed; group task15_backfill, part 1 of 3: the rc6 tests in order, split in 3) ==="
+mine := EntityCases run: cases group: 'task15_backfill' in: tree only: #('an_interrupted_backfill_resumes_and_converges' 'a_backfill_is_idempotent' 'a_backfill_on_behalf_of_someone_is_refused' 'a_backfill_batch_conflicts_with_a_concurrent_change_and_retries' 'a_backfill_batch_records_its_reads' 'a_migration_is_complete_only_when_nothing_is_left_to_convert' 'a_snapshot_before_the_backfill_still_reads_the_old_shape' 'a_dry_run_writes_nothing' 'a_dry_run_reports_the_failures' 'a_migration_whose_conversion_fails_is_not_accepted').
+theirs := EntityCases rc6: cases group: 'task15_backfill' only: #('an_interrupted_backfill_resumes_and_converges' 'a_backfill_is_idempotent' 'a_backfill_on_behalf_of_someone_is_refused' 'a_backfill_batch_conflicts_with_a_concurrent_change_and_retries' 'a_backfill_batch_records_its_reads' 'a_migration_is_complete_only_when_nothing_is_left_to_convert' 'a_snapshot_before_the_backfill_still_reads_the_old_shape' 'a_dry_run_writes_nothing' 'a_dry_run_reports_the_failures' 'a_migration_whose_conversion_fails_is_not_accepted').
+c that: 'rc6 ran the cases of part 1 of 3 of the group task15_backfill' is: (theirs notNil and: [theirs size = mine size]) equals: true.
 check value: 'rc6 test_an_interrupted_backfill_resumes_and_converges: every step answers or refuses as rc6''s does'
   value: #('an_interrupted_backfill_resumes_and_converges').
 check value: 'rc6 test_a_backfill_is_idempotent: every step answers or refuses as rc6''s does'
@@ -63,16 +63,6 @@ check value: 'rc6 test_a_dry_run_reports_the_failures: every step answers or ref
   value: #('a_dry_run_reports_the_failures').
 check value: 'rc6 test_a_migration_whose_conversion_fails_is_not_accepted: every step answers or refuses as rc6''s does'
   value: #('a_migration_whose_conversion_fails_is_not_accepted').
-check value: 'rc6 test_a_migration_whose_conversion_converts_every_record_is_accepted: every step answers or refuses as rc6''s does'
-  value: #('a_migration_whose_conversion_converts_every_record_is_accepted').
-check value: 'rc6 test_a_record_written_before_the_acceptance_conflicts_it: every step answers or refuses as rc6''s does'
-  value: #('a_record_written_before_the_acceptance_conflicts_it').
-check value: 'rc6 test_an_earlier_failing_migration_does_not_block_a_later_one: every step answers or refuses as rc6''s does'
-  value: #('an_earlier_failing_migration_does_not_block_a_later_one').
-check value: 'rc6 test_a_dry_run_as_of_an_earlier_version: every step answers or refuses as rc6''s does'
-  value: #('a_dry_run_as_of_an_earlier_version').
-check value: 'rc6 test_attribute_to_role_links_the_target: every step answers or refuses as rc6''s does'
-  value: #('attribute_to_role_links_the_target').
 
 "=== notes promoted to fields (crossed; group task15_notes) ==="
 mine := EntityCases run: cases group: 'task15_notes' in: tree.
