@@ -1394,11 +1394,19 @@ PBStatements class >> canonical: aValue
 
 PBStatements class >> _frozenMaps: aValue
   aValue isClassObject ifTrue: [^ aValue].
+  (self _isAssociations: aValue) ifTrue: [
+    ^ PBFrozenDict withAssociations: (aValue asArray collect: [:a | a key -> (self _frozenMaps: a value)])].
   (aValue isKindOf: Dictionary) ifTrue: [
     ^ PBFrozenDict withAssociations: ((self _keysOf: aValue) asArray collect: [:k | k -> (self _frozenMaps: (aValue at: k))])].
   (aValue isString not and: [(aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]]) ifTrue: [
     ^ aValue asArray collect: [:each | self _frozenMaps: each]].
   ^ aValue.
+
+"Whether aValue is the S5-W spelling of a map: a non-empty Array of Associations ({ 'en' -> 'A sale' }), as
+ create:with: and PBAttribution fields: take one. No stored value is an Association, so the spelling is never a list."
+PBStatements class >> _isAssociations: aValue
+  ^ aValue isClassObject not and: [(aValue isKindOf: Array) and: [aValue notEmpty
+    and: [aValue allSatisfy: [:each | each isClassObject not and: [each isKindOf: Association]]]]].
 
 "default_accept_policy (:1655; spec section 4.8): a status change is accepted when its commit is attributed and its
  attribution has no on_behalf_of (a person acting for themselves). A new block at each call (a constant)."

@@ -297,6 +297,18 @@ explicit.
   pages and offsets. protoBaseST writes the same format through another writer, whose byte layout no rule fixes,
   so it has no counterpart. The format's compatibility is checked by rc6 reading the spaces protoBaseST writes
   (tests/interop/st_intent_writes_to_py.sh, st_semantic_to_py.sh).
+  Statements, attribution and notes are written since Task 13 (decision P5-39), with rc6's checks and texts. They
+  differ from rc6 in four places. *The acceptance policy is set once, before the space's first transaction:* rc6 takes
+  it as an argument of the `ObjectSpace` constructor (`accept_policy=`). protoBaseST sets it with
+  `PBObjectSpace >> acceptPolicy:`, so it refuses a second policy and refuses a policy after a transaction has begun.
+  In both cases the policy cannot change while transactions run. *Another thread's statement or note write is
+  refused:* rc6 waits for an operation of another thread, and protoBaseST refuses the write (P5-32). *Data extensions
+  are Task 15's:* `extend` and the `data_extension` kind stay refused with the gate text naming Task 15. Accepting an
+  extension needs `mark_data_extension` and the value-type audit of `audit_transaction`, which Task 15 ports.
+  *A statement change that re-audits a structural rule is refused:* rc6 audits it over the stored data, and refuses
+  it only when a stored entity breaks the rule. protoBaseST refuses every such commit with the gate text naming
+  Task 15 (`tests/unit/statements_write.st`, the case
+  `a_concept_change_is_audited_over_the_atoms_of_a_relationship`).
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its

@@ -792,9 +792,12 @@ PBSemanticSession >> propose: aKind about: aSubject value: aValue
  anEvidence (a sequence of references, or nil), with an optional reason; answer its id (session.py propose :1058). A
  proposal changes nothing anyone reads: the acceptance policy never sees it, and its commit writes only
  __semanticStatements. Gated by its kind first (P5-2), then rc6's checks (PBStatements checkWrite:model:)."
-PBSemanticSession >> propose: aKind about: aSubject value: aValue qualifiers: aQualifiers evidence: anEvidence reason: aReason
-  | item |
+PBSemanticSession >> propose: aKind about: aSubject value: aValue qualifiers: aQualifiersOrAssociations evidence: anEvidence reason: aReason
+  | item aQualifiers |
   PBIntentContext checkNotRunning.
+  "Qualifiers spelled as an Array of Associations (S5-W) are the map they spell."
+  aQualifiers := (PBStatements _isAssociations: aQualifiersOrAssociations)
+    ifTrue: [PBStatements _frozenMaps: aQualifiersOrAssociations] ifFalse: [aQualifiersOrAssociations].
   "A kind rc6 does not know writes nothing: rc6's own check refuses it (unknown kind), after the value is made
    canonical, as rc6 orders them; a known kind is gated first."
   ((PBStatements _isText: aKind) and: [PBStatements statementKinds includes: aKind])

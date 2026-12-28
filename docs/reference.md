@@ -2347,8 +2347,8 @@ record (alias 36). Every answer is a function of the items it is given, and noth
 P3-13: no statement cache). Items are `PBItemMap`s of a statement's fields in the record's order (`'id'`, `'kind'`,
 `'subject'`, `'value'`, `'qualifiers'`, `'status'`, `'supersedes'`, `'reason'`, `'evidence'`, `'transaction'`, `'sequence'`,
 `'attribution'`), as rc6's are dicts; a value that refers to an Extension or a Migration record is that record's
-item. Every map answered holds rc6's keys in rc6's order (decision P3-12). Writing statements (propose, accept,
-replace, retract, withdraw, the acceptance policy) is phase 5's.
+item. Every map answered holds rc6's keys in rc6's order (decision P3-12). Statements are written since phase 5,
+Task 13, through a transaction's semantic session (the statement writes below; decision P5-39).
 
 | Message | Meaning |
 |---|---|
@@ -2483,6 +2483,34 @@ backfill:attributedTo:batch:` and `PBObjectSpace >> acceptPolicy:`. `PBBoundInte
 the session that read the version (`invoke:on:with:`, as rc6's BoundIntent calls session.invoke): a snapshot's
 version is the read-only `PBUserError`, a transaction's passes the gate.
 
+**The statement writes and notes** (phase 5, Task 13; decision P5-39). `propose:about:value:qualifiers:evidence:reason:`
+writes an open proposal and answers its id (`stmt#<32 hex digits>`). `accept:reason:` writes an accepted statement
+that supersedes an open proposal, with its content. `replace:with:reason:` writes an accepted statement of a new
+value that supersedes one in force. `retract:reason:` closes one in force, and `withdraw:reason:` closes an open
+proposal. Each is checked as rc6's `check_statement` checks it (`PBStatements class >> checkWrite:model:`, over the
+model the transaction's session composes), with rc6's texts. Accept, replace and retract change the in-force set:
+they run the space's acceptance policy (`PBObjectSpace >> acceptPolicy`) with the item and the transaction's
+attribution. The policy must answer `true`; anything else is `PBValidationError` "the acceptance policy refuses this
+statement". A retraction of a defined concept that a statement in force or a rule still reads is refused (rc6
+`_check_undescribed`). The transaction's session lists its own pending statements after the stored ones
+(`statementsAbout:kind:status:`) and composes them into the catalog it reads. At commit, under the root, each
+statement is stamped with the new version (`transaction`), its position in the transaction (`sequence`) and the
+transaction's attribution (`PBSemanticCommit class >> stampStatements:version:attribution:`). The statements are
+stored in `__semanticStatements`. `__semanticCatalog` is recomposed when the in-force set changes: code modules,
+then layer 2, then statements, in the one entry point `mergeCatalogUnderRoot:with:names:changes:`. A commit whose
+statement changes alter what a structural rule evaluates is refused with Task 15's gate text
+(`auditStatementChanges:`; rc6 audits the stored data there). `note:named:value:` (and `PBEntityVersion >>
+note:value:`) sets a note of an entity (`nil` removes it), checked by rc6's `check_name` and `checked_value`
+(`PBEntityWriter class >> checkNoteName:type:model:`, `checkedNoteValue:`). Notes are stored in `__semanticNotes`
+(cell, then note name, then value), and the transaction's session reads its own pending notes.
+
+| Message | Meaning |
+|---|---|
+| `PBObjectSpace >> acceptPolicy: aBlock` | Set the space's acceptance policy: a block of two arguments (the statement item, the attribution map or nil), set once, before the space's first transaction (rc6 passes it to `ObjectSpace(accept_policy=)`). Another value is `PBValidationError` "accept_policy must be a callable (statement, attribution) -> bool, not ..."; a second policy, or one after a transaction began, is refused. |
+| `PBObjectSpace >> acceptPolicy` | The policy in force: `PBStatements defaultAcceptPolicy` when none was set, which refuses a statement with no attribution or with `on_behalf_of`. |
+| `PBStatements class >> runAcceptPolicy: aBlock statement: anItem attribution: aMapOrNil` | Run the policy outside every lock: with the space root held it is `PBUnexpectedError` (`PBPurity checkNotHoldingRoot:`) before the block runs. |
+| `PBSemanticCommit class >> stampStatements: anArray version: anInteger attribution: aMapOrNil` | Engine only, under the root: the pending items as statements stamped with the version, their position and the attribution. |
+
 **The write gate: PBSemanticWriteGate** (`src/protobase/semgate.st`; decision P5-2). rc6 checks a semantic write at
 each operation and at commit (`transactions.py:3580` `_check_semantic_commit`, `semantic/constraints.py:211`
 check_commit); until a task of phase 5 ports a check, every write it guards is refused with
@@ -2490,8 +2518,9 @@ check_commit); until a task of phase 5 ports a check, every write it guards is r
 row `{ key. state. rc6 check. task }` per key: each S5-W operation (a Symbol: `#create`, `#installModule`, ...), each
 statement operation by kind (`{ #propose. 'definition' }`, the five operations by the 19 kinds of rc6's
 `STATEMENT_KINDS`), and each model feature a write reaches (`{ #invariants }`, ..., `{ #maintainedAggregate }`, `{ #endIndex }`: 20). An operation passes only when its
-own key and every feature its write reaches are `#enabled`; a statement operation whose statement is not known (an
-id that names none) needs every kind of its operation enabled. Every row was `#refused` in Task 6; each later task
+own key and every feature its write reaches are `#enabled`. Through the session, a statement operation on an id
+that names no statement is refused with rc6's text ("There is no statement '<id>'") before the gate; the gate's own
+`check:kind:in:` with a nil kind needs every kind of its operation enabled. Every row was `#refused` in Task 6; each later task
 enables its own rows. Enabled: `#installModule` and `#setCatalogObject` (Task 7), and since Task 8 every install,
 the semantic catalog written (`PBSemanticCommit`, decision P5-30); an install check that needs a later task's
 evaluation refused under that feature's key until its task (`#keys` and `#identity`, Task 10; `#invariants` and
@@ -2606,15 +2635,16 @@ back as an opaque atom of its type name.
 | `#relate`, `#unrelate`, `#supersede` (enabled) | 10 | `semantic/entities.py:1731`, `:1877`, `:1775` and `:1835` link_lineage |
 | `#invoke` (enabled) | 11 | `semantic/entities.py:2113` Operations.invoke, `semantic/constraints.py:621` requires_error |
 | `#audit` | 12 | `semantic/rules.py:459` audit |
-| `#note`, `#proposeExtension`, `#acceptPolicy` | 13 | `semantic/session.py:399` note, `semantic/notes.py:53`, `:70`; `session.py:340` extend; `transactions.py:2497` accept_policy, `semantic/statements.py:1663` |
+| `#note`, `#acceptPolicy` (enabled) | 13 | `semantic/session.py:399` note, `semantic/notes.py:53`, `:70`; `transactions.py:2497` accept_policy, `semantic/statements.py:1663` |
+| `#proposeExtension` | 15 (moved from 13, P5-39) | `session.py:340` extend |
 | `#reclassify`, `#proposeType` | 14 | `semantic/entities.py:2017`; `semantic/session.py:357` declare_type |
 | `#proposeMigration`, `#promote`, `#backfill` | 15 | `semantic/session.py:324`, `semantic/migrations.py:1389`; `session.py:1106`, `migrations.py:2072`; `migrations.py:1848` |
-| `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query; 14 data_type; 15 migration; 13 every other kind | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
+| `{ op. kind }`, op one of propose, accept, replace, retract, withdraw | 12 for rule_level, rule_exception, verified_query; 14 data_type; 15 migration and data_extension (P5-39); 13 every other kind (enabled) | `semantic/session.py:1058`, `:1087`, `:1121`, `:1145`, `:1202`; `semantic/statements.py:1086` check_statement, `:1663` run_accept_policy |
 | `{ #maintainedAggregate }` (enabled) | 9 | `semantic/entities.py:1254` _write and _propagate (computed_stored), `:609` |
 | `{ #keys }`, `{ #periods }`, `{ #identity }`, `{ #lineage }`, `{ #endIndex }` (enabled) | 10 | `semantic/constraints.py:409`, `:149`; `entities.py:1731` (D108), `:1835`, `:1700-1706` (index_by) |
 | `{ #invariants }`, `{ #relationshipInvariants }`, `{ #versionBinding }` (enabled) | 11 | `semantic/constraints.py:203`, `:610`; `semantic/entities.py:1266` |
 | `{ #warnedRules }`, `{ #auditedRules }` | 12 | `semantic/rules.py:162` commit_reports |
-| `{ #dataExtensions }` | 13 | `semantic/statements.py:626` |
+| `{ #dataExtensions }` | 15 (moved from 13, P5-39) | `semantic/statements.py:626` |
 | `{ #dataTypes }` | 14 | `semantic/statements.py:609` |
 | `{ #migrations }` | 15 | `semantic/entities.py:553` |
 | `{ #abstract }`, `{ #complete }`, `{ #disjoint }`, `{ #bounds }`, `{ #enumerations }`, `{ #transitions }` | 16 | `semantic/entities.py:2882`, `:2893`, `semantic/constraints.py:519`, `entities.py:2905`, `:2929` |

@@ -41,8 +41,10 @@ design (spec section 2) or a cut made while building, with its reason.
   (`PBExpressionText`, `PBInvariant nameOf:`); evaluation, `to_planner(tree)` and composition came with phase 3
   (Tasks 7, 14a and 8).
   Since phase 3 (0.5.0) the statements of a version are read, put in force, viewed and composed over a code model
-  (`PBStatements`, Task 9); writing them (propose, accept, replace, retract, withdraw, the acceptance policy) is
-  phase 5; the loading rule that checks a stored composition against its statements came with Task 11.
+  (`PBStatements`, Task 9); they are written since phase 5, Task 13 (propose, accept, replace, retract, withdraw and
+  the acceptance policy, for every kind but the rule kinds, `verified_query`, `data_type`, `migration` and
+  `data_extension`, decision P5-39); the loading rule that checks a stored composition against its statements came with
+  Task 11.
   Migrations are read: a record converts to the shape its migrations declare when it is read, and describe's
   migrations are answered (`PBMigrations`, Task 10); an entity version is read through them (the converted record, an
   alias read, the refusal of a retired name, `PBEntityReader`, Task 12a); the other session reads that use them
@@ -176,9 +178,10 @@ Not tested, or not proven:
   catalog since Task 8; create, update, link and unlink and the maintained aggregates they move since Task 9, for
   the types whose writes reach no feature still refused); relate, unrelate, supersede, keys, periods, identity,
   lineage and the end indexes since Task 10; invoke, invariants, relationship invariants and version binding Task 11; audit,
-  warned and audited rules and the rule and verified-query statements Task 12; notes, extensions, the acceptance
-  policy, data extensions and the other statement kinds Task 13; reclassify, declared types and data types Task 14;
-  migrations, promote and backfill Task 15; abstract, complete, disjoint, bounds, enumerations and transitions Task
+  warned and audited rules and the rule and verified-query statements Task 12; notes, the acceptance policy and the
+  other statement kinds since Task 13; reclassify, declared types and data types Task 14; migrations, promote,
+  backfill, extensions and data extensions Task 15 (moved from Task 13, decision P5-39), which also ports the audit of
+  a statement change over the stored data (refused with Task 15's gate text until then); abstract, complete, disjoint, bounds, enumerations and transitions Task
   16 (the table in [the reference](reference.md#the-loading-rule-and-the-semantic-session-pbsemanticstore-pbsemanticsession);
   see [deviations](deviations.md#transactions-and-storage)). Of the
   runtime registry, the C3 resolution over object parents (`PBResolution`, phase 2 Task 3), the module declarations

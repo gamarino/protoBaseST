@@ -22,6 +22,19 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **Statements, attribution and notes are written** (phase 5, Task 13; decision P5-39). A transaction's semantic
+  session proposes, accepts, replaces, retracts and withdraws statements of thirteen kinds (`definition`,
+  `scope_note`, `example`, `history_note`, `editorial_note`, `pref_label`, `alt_label`, `hidden_label`,
+  `value_meaning`, `not_to_confuse_with`, `mapping`, `defined_concept`, `origin`). Each is checked as rc6's
+  `check_statement` checks it, with rc6's texts. The commit stamps each statement with its version, its position in
+  the transaction and the transaction's attribution, and recomposes `__semanticCatalog` when the in-force set
+  changes. `PBObjectSpace >> acceptPolicy:` sets the space's acceptance policy once, before its first transaction.
+  The policy runs at accept, replace and retract, never with the space root held; the default refuses an acceptance
+  with no attribution or on behalf of someone. `note:named:value:` of the session and `PBEntityVersion >>
+  note:value:` write notes into `__semanticNotes`, and the transaction's session reads its own pending notes. The
+  rule kinds and `verified_query` stay refused (Task 12), as do `data_type` (Task 14), `migration` and the data
+  extensions (Task 15). A statement change that alters what a structural rule evaluates is refused with Task 15's
+  gate text.
 - **Intents run, and enforced invariants are checked** (phase 5, Task 11; decisions P5-37, P5-38).
   `invoke:on:with:` of a transaction's session, `PBBoundIntent >> invoke:` and a keyword message to a version run an
   intent as one semantic operation, as rc6's `Operations.invoke` does: the intent's `requires` is checked on the

@@ -28,7 +28,7 @@ deals := db run: [:tr | | s ann pat |
     ann := s create: 'erp.User' with: { 'login' -> 'ann'. 'name' -> 'Ann Lee' }.
     pat := s create: 'erp.Person' with: { 'name' -> 'Pat Doe'. 'company' -> 'Globex' }.
     #(1 2 3) collect: [:n |
-        s create: 'erp.Opportunity' with: { 'number' -> n. 'title' -> 'Deal ' , n printString. 'amount' -> (Decimal fromString: (#('1000' '2000' '3000') at: n)). 'owner' -> ann. 'contact' -> pat }]]
+        s create: 'erp.Opportunity' with: { 'number' -> n. 'title' -> ('Deal ' , n printString). 'amount' -> (Decimal fromString: (#('1000' '2000' '3000') at: n)). 'owner' -> ann. 'contact' -> pat }]]
     attributedTo: (PBAttribution fields: { 'agent' -> 'loader'. 'activity' -> 'crm-import' }).
 
 "A definition accepted after a series of figures began travels with the next answer as a caveat."
