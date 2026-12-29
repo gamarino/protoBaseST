@@ -30,6 +30,10 @@ towards 0.7.0. Entries are per task, newest first.
   the whole lease by the round's seam instead. (b) `tests/unit/cluster_kept_permit.st` set its done gate as soon as the
   previous commit's `run:` answered, before that commit's done had been sent, and the gate could catch it; it now waits
   until the owner retired every permission it issued.
+- **`semantic_task11_group_mode.st` outgrew the runner's 600 s** (phase 5, Task 23). Run alone on a loaded machine
+  it timed out on protoST 0.19.3 and on 0.19.0 alike, without hanging: its six case groups are now two files of three,
+  `semantic_task11_group_mode_a.st` and `semantic_task11_group_mode_b.st` (250 s and 232 s at a load of 7), as the
+  cluster mode already was.
 
 - **A stored key value holding an atom counted as unchanged** (phase 5, Task 19 fix round 1; decision P5-46).
   `PBConstraints same:as:` compared exact tokens, which give every atom one token, so two tuples of different atoms
@@ -205,7 +209,7 @@ towards 0.7.0. Entries are per task, newest first.
   - An intent that answers its receiver, or a record of its type, answers the target's current version, as in rc6.
   - `diagnose` over a transaction records no read.
 
-  Task 11's entity-write cases also run in the group and cluster modes: `tests/unit/semantic_task11_group_mode.st` and `semantic_task11_cluster_mode.st`.
+  Task 11's entity-write cases also run in the group and cluster modes: `tests/unit/semantic_task11_group_mode_a.st`, `_b.st` and `semantic_task11_cluster_mode_a.st`, `_b.st`.
 
 - **Relationship writes pass the write gate** (phase 5, Task 10; decision P5-33). `relate:with:`, `unrelate:with:`
   and `supersede:at:with:` of a transaction's session no longer answer the gate's `PBNotSupportedError` naming Task
