@@ -265,6 +265,14 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Added
 
+- **The G6 demonstration, end to end** (phase 5, Task 20; decision P5-47). `examples/model/g6_demo.sh` (the test)
+  has proto_db 2.0.0rc6 write the ERP database (`build_erp.py`); `examples/model/g6_demo.st` opens it from
+  Smalltalk, describes `erp.Person` and `erp.Opportunity`, answers two questions about Ann's pipeline, proposes the
+  data type `erp.SupportTicket` and a data extension of `erp.Person` (a phone field) in a transaction attributed to
+  Ann, accepts both in a second one attributed to the model's reviewer, creates three tickets and queries them;
+  `examples/model/g6_python_reads_back.py`, with proto_db and no new model code, asks the same ten questions of the
+  same versions. The answers are identical (`compare_semantic.py --strict`), and proto_db's verifier accepts the
+  space with a dump equal to protoBaseST's. `examples/model/G6.md` is the talk script.
 - **The semantic history verifier, and a seeded experiment over every family of enabled writes** (phase 5, Task 18; decision
   P5-45). rc6's `benchmarks/semantic` history verifier and credit experiment are ported
   (`tests/unit/_semantic_serial_model.st`), and the 22 rows of `test_semantic_history_verifier.py` pass. rc6's

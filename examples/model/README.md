@@ -165,3 +165,15 @@ programs of M7 and M9 to M13 will wait for the phase of their chapter.
 `12_time_and_identity_*.st` and `08_modules_and_extension_4_install.st` write the model from Smalltalk. Each
 creates its own database in a new temporary directory, so none needs a builder. They run since phase 5 wrote
 the model: M12's first two examples and its exercises last, since Task 16 (enforced enumerations).
+
+## The G6 demonstration (phase 5)
+
+[`G6.md`](G6.md) is the script of the demonstration for the FAST talk, and [`g6_demo.sh`](g6_demo.sh) runs it
+and is its test (it needs the rc6 venv, exit 77 without it): `build_erp.py` writes the ERP database with
+`proto_db`; [`g6_demo.st`](g6_demo.st) opens it from Smalltalk, describes two types, answers two questions,
+proposes the data type `erp.SupportTicket` and a data extension of `erp.Person` in one attributed transaction,
+accepts both and fills them in a second, and asks about the result; then
+[`g6_python_reads_back.py`](g6_python_reads_back.py), with `proto_db` and no new model code, asks the same
+questions of the same versions. The two answer sets are compared strictly (`tests/interop/compare_semantic.py
+--strict`), and `proto_db`'s verifier accepts the space, with a dump equal to protoBaseST's. `g6_demo.st` takes
+its arguments from `g6_demo.sh`, so it is on the runner's exclusion list.
