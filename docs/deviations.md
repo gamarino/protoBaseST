@@ -242,11 +242,15 @@ explicit.
   *The semantic layer's writes:* `proto_db` checks what its semantic layer writes at commit
   (`transactions.py` 3580 `_check_semantic_commit`, `semantic/constraints.py` 211 `check_commit`: cardinality,
   enforced invariants, relationship keys, lifecycles, periods, the statements in force); raw writes keep the
-  raw rules (`constraints.py` 46-47). protoBaseST has the semantic layer's reads, a session over a transaction
-  included (phase 5, Task 6), but not yet those checks, so every semantic write passes the write gate
-  (`PBSemanticWriteGate`, decision P5-27), which refuses it with `PBNotSupportedError semanticGateText:task:`, naming
-  the rc6 check and the task of phase 5 that ports it: the writes of a transaction's semantic session, installs,
-  catalog objects, the acceptance policy, backfills and `PBBoundIntent >> invoke:`. Installs pass since Task 7 and
+  raw rules (`constraints.py` 46-47). protoBaseST ports those checks task by task (phase 5, Tasks 7 to 16); every
+  semantic write passes the write gate (`PBSemanticWriteGate`, decision P5-27), which refused each write with
+  `PBNotSupportedError semanticGateText:task:` until the task that ports its check: the writes of a transaction's
+  semantic session, installs, catalog objects, the acceptance policy, backfills and `PBBoundIntent >> invoke:`.
+  Since Task 16 every key of the gate is enabled, and since Task 19 the gate is its table alone (decision P5-46): no
+  key is left refused, so none deviates. Task 19 crossed every recorded rc6 refusal of the phase's write cases
+  (`tests/interop/semantic_refusals_crossed_part<n>.sh`: the same class and text, nothing written) and mapped every
+  rc6 raise a write reaches (`tests/interop/rc6_refusal_map.tsv`); the raises it did not reach are listed in
+  [not-done](not-done.md). Installs pass since Task 7 and
   write the semantic catalog since Task 8, which deviates from rc6 in one place (decision P5-30): rc6 recomposes
   the catalog under its commit lock from module declarations; protoBaseST computes every module's item outside the
   space root (a descriptor may be an application's subclass) and, under the root, composes plain items only, so a

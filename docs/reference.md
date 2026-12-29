@@ -2556,9 +2556,11 @@ check_commit); until a task of phase 5 ports a check, every write it guards is r
 row `{ key. state. rc6 check. task }` per key: each S5-W operation (a Symbol: `#create`, `#installModule`, ...), each
 statement operation by kind (`{ #propose. 'definition' }`, the five operations by the 19 kinds of rc6's
 `STATEMENT_KINDS`), and each model feature a write reaches (`{ #invariants }`, ..., `{ #maintainedAggregate }`, `{ #endIndex }`: 20). An operation passes only when its
-own key and every feature its write reaches are `#enabled`. Through the session, a statement operation on an id
-that names no statement is refused with rc6's text ("There is no statement '<id>'") before the gate; the gate's own
-`check:kind:in:` with a nil kind needs every kind of its operation enabled. Every row was `#refused` in Task 6; each later task
+own key and every feature key are `#enabled` (decision P5-46: until Task 19 the gate computed the features each write
+reached from the verified model; with every key enabled that computation could refuse nothing and was removed, so a
+feature key turned `#refused` again would refuse every gated write, a safe over-approximation). Through the session,
+a statement operation on an id that names no statement is refused with rc6's text ("There is no statement '<id>'")
+before the gate; the gate's own `check:kind:` with a nil kind needs every kind of its operation enabled. Every row was `#refused` in Task 6; each later task
 enables its own rows. Enabled: `#installModule` and `#setCatalogObject` (Task 7), and since Task 8 every install,
 the semantic catalog written (`PBSemanticCommit`, decision P5-30); an install check that needs a later task's
 evaluation refused under that feature's key until its task (`#keys` and `#identity`, Task 10; `#invariants` and
@@ -2716,7 +2718,7 @@ with rc6 step by step), their group and cluster modes `migrations_modes_{group,c
 `migration_writes_to_py.st` (rc6's verifier, dumps, sweeps and recomposition over a space protoBaseST wrote).
 
 **The ER/UML additions on writes** (phase 5, Task 16; D84, decision P5-43). Every write checks the features declared
-on its type and its ancestors, and a disjointness declared on either side (`PBSemanticWriteGate featuresReachedBy:`):
+on its type and its ancestors, and a disjointness declared on either side:
 
 | Check (`PBConstraints class >>`) | rc6 | What it refuses, with rc6's class and text |
 |---|---|---|
@@ -2775,16 +2777,18 @@ Tests: `tests/unit/semantic_history_verifier.st`, `semantic_history_{group,stale
 | Message | Meaning |
 |---|---|
 | `PBSemanticWriteGate class >> table` | The rows, operations then statement pairs then features. |
-| `check: anOperation in: aModel for: aTypeName` | `PBNotSupportedError` with the first refused key's text: the operation's, then each feature the write reaches; a nil model (none) or a nil type name reaches no feature. |
-| `check: aStatementOperation kind: aKind in: aModel` | The same for `{ aStatementOperation. aKind }`; a nil kind, or one that is not one of rc6's kinds, checks every kind of the operation. |
-| `featuresReachedBy: anOperation in: aModel for: aTypeName` | The feature keys, in table order, of the type and its ancestors (C3 linearization) and of every type of a closure guarded against cycles: every type a role or attribute of them targets, with the target's subtypes and the lineages of both (rc6 checks the actual target record: its inverse end, its invariants and rules), then, transitively, every owner a maintained aggregate climbs to (an end whose inverse the owner, or a subtype of it, keeps an aggregate over: Line -> Order.total -> Customer.total reaches Customer); `{ #disjoint }` when the type or any type that declares it disjoint does; `{ #maintainedAggregate }` when an aggregate (computed_stored) is kept over an end targeting the type, or by a reached type; `{ #endIndex }` when a reached type's element declares index_by. |
+| `check: anOperation` | `PBNotSupportedError` with the first refused key's text: the operation's, then each feature key in table order (decision P5-46); every key is enabled, so it refuses nothing. |
+| `check: aStatementOperation kind: aKind` | The same for `{ aStatementOperation. aKind }`; a nil kind, or one that is not one of rc6's kinds, checks every kind of the operation. |
 | `textOf: aKey`, `keyName: aKey`, `statementKinds`, `statementOperations`, `taskOfKind: aKind` | The refusal text of a key; its name; rc6's 19 kinds; the five operations; the task of a kind. |
-| `table: aTable enabling: keys`, `check:in:for:table:`, `check:kind:in:table:` | A test copy of the table with some keys enabled, and the checks over it. |
+| `table: aTable enabling: keys`, `check:table:`, `check:kind:table:` | A test copy of the table with some keys enabled, and the checks over it. |
 
 Tests: `tests/unit/semantic_write_gate.st` (the table pinned against an independent list: the S5-W operations, rc6's
 own `STATEMENT_KINDS` read from the venv, and P5-2's features, each with its task; every write refused through its
-public selector with its row's text; the features a write reaches over a model of one type per feature; plain writes
-over an rc6 space); `tests/unit/semantic_tx_reads.st`; the relationship writes: `tests/unit/entity_relations_write.st`
+public selector with its row's text; the checks over test copies of the table with keys refused; plain writes
+over an rc6 space); the refusal audit of Task 19: `tests/interop/rc6_refusal_map.sh` (every rc6 raise a write
+reaches, mapped to what pins it: `tests/interop/rc6_refusal_map.tsv`) and `tests/interop/semantic_refusals_crossed_part<n>.sh`
+(every recorded rc6 refusal of the phase's write cases, `tests/fixtures/refusal_cases.json`: protoBaseST refuses with
+the same class and text and writes nothing); `tests/unit/semantic_tx_reads.st`; the relationship writes: `tests/unit/entity_relations_write.st`
 and `tests/unit/lineage_write.st` (step by step against rc6 over its own acme modules) and
 `tests/interop/st_relationship_writes_to_py.sh` (a space protoBaseST writes, checked by rc6).
 

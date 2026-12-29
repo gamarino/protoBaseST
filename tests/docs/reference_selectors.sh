@@ -67,7 +67,8 @@ for f in glob.glob(repo + "/src/protobase/*.st") + glob.glob(repo + "/src/protob
             defined.add("".join(re.findall(r"[A-Za-z_]\w*:", head)))
         else:
             defined.add(head.split()[0])
-# selectors of protoST's kernel, Python names and plain words that appear in backticks
+# selectors of protoST's kernel, Python names and plain words that appear in backticks (`many` and `one`: rc6's
+# cardinality names; `probe`: a label of the semantic history verifier's prose)
 allow = set("""
 new name size isEmpty notEmpty at: at:ifAbsent: includesKey: do: keysAndValuesDo: keys values
 asArray printOn: = hash printNl value: value ifTrue: ifFalse: close deleteAll pathString
@@ -88,6 +89,7 @@ avl calendar codec collections decimal errors framing net notation publisher reg
 raisedTo: squared asFloat
 install_plan with_parents
 allSatisfy: anySatisfy: detect: reject: inject: into: at:put: fromString: subclass: instanceVariableNames: isSameFileAs: utf8Decoded
+many one probe
 """.split())
 # selectors of GemStone/S and Soil, cited from their documentation by the chapters of
 # docs/tutorial/ (mainly gemstone.md and soil.md) to compare them; they are not protoBaseST's and

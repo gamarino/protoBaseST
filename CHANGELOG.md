@@ -7,6 +7,11 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Fixed
 
+- **A migration proposed as a value was refused with the catalog's text** (phase 5, Task 19; decision P5-46).
+  `propose:about:value:...` of the kind `migration` with a map refused through `PBCatalogModel checkMigrationItem:`
+  ("Invalid catalog model at migration: a Migration is a dict of its fields, not a FrozenDict"); it is now refused as
+  rc6 refuses it (`statements.py:552`): "Invalid statement: the value of a 'migration' statement is a migration
+  (declare it with declare_migration), not {...}".
 - **Notes of a record of a retired type raised `doesNotUnderstand: copyAfterLast:`** (phase 5, Task 17; decision
   P5-44). `PBEntityReader >> notes:` names the type a cell's record holds when the semantic catalog no longer lists
   it, and took its last dotted segment with a selector protoST's String lacks. It now refuses with
@@ -27,6 +32,13 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **The write gate is its table alone; the refusal audit and the crossed refusal run** (phase 5, Task 19; decision
+  P5-46). `PBSemanticWriteGate featuresReachedBy:in:for:` and `checkFeature:` are removed (every key is enabled
+  since Task 16); `check:in:for:` becomes `check:` and `check:kind:in:` becomes `check:kind:` (with `check:table:`
+  and `check:kind:table:` for test copies). `tests/interop/rc6_refusal_map.tsv` maps every rc6 raise a semantic write
+  reaches (586; 73 open, docs/not-done.md), checked by `rc6_refusal_map.sh`; `semantic_refusals_crossed_part<n>.sh`
+  crosses the 680 recorded rc6 refusals of the phase's write cases (`tests/fixtures/refusal_cases.json`): the same
+  class and text, nothing written.
 - **Queries over uncommitted writes answered with rc6's results** (phase 5, Task 17; decisions P3-31, P5-10,
   P5-44). The rc6 semantic corpus gains a group `pending`: 10 crossed cases
   (`tests/fixtures/pending_cases.json`) whose transactions stage entity writes, installs, accepted statements, data
