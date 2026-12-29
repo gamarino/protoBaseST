@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # The G6 demonstration, end to end (phase 5, Task 20; the talk script is examples/model/G6.md): one ERP database,
-# written by proto_db in Python, is opened, described, queried, extended and filled from Smalltalk, and read back by
-# proto_db, which needs no new code to read the extension.
+# written by proto_db in Python, is opened, described, queried, extended, filled and evolved from Smalltalk, and read
+# back by proto_db, which needs no new code to read the extension or the evolution.
 #   1. examples/model/build_erp.py writes the ERP database with proto_db v2.0.0rc6 (the pinned interop venv's
 #      export of proto_db at the tag; the database the model track's chapters read);
 #   2. examples/model/g6_demo.st (protoBaseST) opens it, describes erp.Person and erp.Opportunity, answers two
 #      questions about Ann's pipeline; in a transaction attributed to Ann it proposes the data type
 #      erp.SupportTicket and a data extension of erp.Person (a phone field); in a second, attributed to the model's
 #      reviewer, it accepts both, creates three tickets and gives one contact a phone; then it describes the new
-#      type and the extended one and queries the tickets. It records every question with the version it read
+#      type and the extended one and queries the tickets; in a third, it evolves the model (a migration renames
+#      the ticket's subject to title) and asks again. It records every question with the version it read
 #      (requests.jsonl) and its answers (st.jsonl);
 #   3. examples/model/g6_python_reads_back.py (proto_db, no new code: the extension is data in the database) asks
 #      the same questions of the same versions, prints both answer sets, and writes its answers (py.jsonl);
@@ -47,7 +48,7 @@ PROTOBASE_REPO="$PROTOBASE" timeout 600 "$PY_RC6" "$HERE/build_erp.py" "$TMP/spa
 cat "$TMP/build.log"
 took "step 1"
 
-step "2. protoBaseST (Smalltalk) reads, extends and fills it"
+step "2. protoBaseST (Smalltalk) reads, extends, fills and evolves it"
 (cd "$HERE" && timeout 600 "$PROTOST" g6_demo.st "$TMP/space" "$TMP" </dev/null 2>&1) | tee "$TMP/st.log"
 rc=${PIPESTATUS[0]}
 last="$(grep -v '^[[:space:]]*$' "$TMP/st.log" | tail -n 1)"

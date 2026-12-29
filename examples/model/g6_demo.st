@@ -14,7 +14,12 @@
    3. in a second transaction, attributed to the model's reviewer, it accepts both proposals, creates three
       support tickets and gives Lena Ruiz a phone number;
    4. at the new version, it describes erp.SupportTicket and the extended erp.Person, lists the tickets with the
-      type of each (aSession typeOf: aVersion), counts Lena's tickets and lists the contacts with a phone.
+      type of each (aSession typeOf: aVersion), counts Lena's tickets and lists the contacts with a phone;
+   5. it evolves the model: in a third transaction, attributed to the model's reviewer, it proposes and accepts a
+      migration, the rename of erp.SupportTicket.subject to title (decision P5-47). The stored tickets are not
+      rewritten: a read at the new version converts them, and a read at the version before still sees subject. At
+      the new version it describes erp.SupportTicket and lists the tickets by their title.
+ Between steps 2 and 3 it also describes erp.Person at the version of the proposals, which have changed nothing.
  Each question is recorded with the version it read: <directory>/requests.jsonl holds one request per line
  ({label, database, ref, call, args}: call 'describe', 'query' or 'type_of', args in the typed JSON forms that
  proto_db's agent interface reads back with from_json), and <directory>/st.jsonl protoBaseST's outcome of each,
@@ -31,7 +36,7 @@ Import from: 'protobase/modules/erp_pricing'.
 
 | args json dir dumps row requests outcomes checks failed check ask names space db ann reviewer before after
   refBefore refAfter person opportunity pipeline total ids ticket extended tickets types lenaCount phones
-  ticketTree |
+  ticketTree proposed refProposed pending evolved refEvolved renamed retitled |
 args := Smalltalk arguments.
 args size = 2 ifFalse: ['usage: protost g6_demo.st <space> <directory>' displayNl. Smalltalk exit: 2].
 dir := args at: 2.
@@ -133,10 +138,20 @@ space := PBObjectSpace storage: (PBFileStorage path: (args at: 1)).
          with: { 'label' -> 'Phone'. 'meaning' -> 'The number to call the contact on'. 'sensitivity' -> 'personal' } }
        entity: nil }] attributedTo: ann.
  ('   proposed: ' , (', ' join: ids)) displayNl.
- check value: 'a proposal changes no type: erp.SupportTicket is not in the model yet'
-   value: (((db snapshotAt: db history first) semanticSession catalog at: 'entities') asArray
-     anySatisfy: [:e | (e at: 'type_name' ifAbsent: [e]) = 'erp.SupportTicket'])
-   value: false.
+ proposed := (db snapshotAt: db history first) semanticSession.
+ refProposed := proposed version at: 'ref'.
+ ('   version ' , (proposed version at: 'number') printString , ': the proposals are stored, the model is unchanged')
+   displayNl.
+ check value: 'a proposal adds no type: the catalog, a map by type name, has no erp.SupportTicket'
+   value: { (proposed catalog at: 'entities') isKindOf: PBItemMap.
+     (proposed catalog at: 'entities') includesKey: 'erp.Person'.
+     (proposed catalog at: 'entities') includesKey: 'erp.SupportTicket' }
+   value: { true. true. false }.
+ pending := ask value: 'describe erp.Person, proposed' value: proposed value: refProposed value: 'describe'
+   value: '{"type_name": "erp.Person"}'.
+ ('   erp.Person: ' , (', ' join: (names value: pending))) displayNl.
+ check value: 'a proposal adds no field: erp.Person has no phone yet' value: (names value: pending)
+   value: #('name' 'company' 'opportunities' 'quotes' 'orders').
 
  '3. The reviewer accepts both, and the support desk records three tickets' displayNl.
  db run: [:t | | s contact lena omar |
@@ -178,6 +193,8 @@ space := PBObjectSpace storage: (PBFileStorage path: (args at: 1)).
  (tickets at: 'rows') do: [:r | (row value: r value: #('number' 'subject')) displayNl].
  check value: 'three tickets, numbered 1 to 3' value: ((tickets at: 'rows') asArray collect: [:row | row at: 'number'])
    value: #(1 2 3).
+ check value: 'their subjects, at this version' value: ((tickets at: 'rows') asArray collect: [:r | r at: 'subject'])
+   value: #('An invoice shows the old address' 'A delivery is late' 'A second contact for the account').
  types := ask value: 'the type of each ticket' value: after value: refAfter value: 'type_of'
    value: '{"tree": ' , ticketTree , '}'.
  ('   the type of each, asked of the session: ' , (', ' join: types)) displayNl.
@@ -190,7 +207,37 @@ space := PBObjectSpace storage: (PBFileStorage path: (args at: 1)).
    value: '{"tree": {"from": ["extent", "erp.Person"], "where": ["!=", ["attr", "phone"], ["const", null]], "select": ["name", "phone"]}, "members": false}'.
  '   the contacts with a phone:' displayNl.
  (phones at: 'rows') do: [:r | (row value: r value: #('name' 'phone')) displayNl].
- check value: 'only Lena has one' value: ((phones at: 'rows') asArray collect: [:row | row at: 'name']) value: #('Lena Ruiz')]
+ check value: 'only Lena has one' value: ((phones at: 'rows') asArray collect: [:row | row at: 'name']) value: #('Lena Ruiz').
+
+ '5. The reviewer evolves the model: a ticket''s subject is renamed to title' displayNl.
+ db run: [:t | | s |
+   s := t semanticSession.
+   s accept: (s proposeMigration: 'rename' about: 'erp.SupportTicket.subject' to: { 'name' -> 'title' }
+       conversion: nil reason: 'the support desk calls it a title')
+     reason: 'agreed with the support desk'] attributedTo: reviewer.
+ evolved := (db snapshotAt: db history first) semanticSession.
+ refEvolved := evolved version at: 'ref'.
+ ('   version ' , (evolved version at: 'number') printString , ': the rename is accepted; no ticket was rewritten')
+   displayNl.
+ check value: 'the migration is one more version' value: (evolved version at: 'number') - (after version at: 'number')
+   value: 1.
+ check value: 'every stored ticket still holds subject, and no title: the read converts it'
+   value: ((((evolved query: (PBItemMap new at: 'from' put: #('extent' 'erp.SupportTicket'); yourself) members: true)
+       at: 'members') asArray collect: [:v | | names |
+         names := ((db snapshotAt: db history first) getMutable: v entity name) attributeNames.
+         { names includes: 'subject'. names includes: 'title' }]) asSet asArray)
+   value: { { true. false } }.
+ renamed := ask value: 'describe erp.SupportTicket, renamed' value: evolved value: refEvolved value: 'describe'
+   value: '{"type_name": "erp.SupportTicket"}'.
+ ('   erp.SupportTicket now: ' , (', ' join: (names value: renamed))) displayNl.
+ check value: 'the ticket has a title, and no subject' value: (names value: renamed) value: #('number' 'title' 'contact').
+ retitled := ask value: 'the tickets, by title' value: evolved value: refEvolved value: 'query'
+   value: '{"tree": {"from": ["extent", "erp.SupportTicket"], "order_by": [[["attr", "number"], "asc"]], "select": ["number", "title"]}, "members": false}'.
+ '   the tickets, read at the new version:' displayNl.
+ (retitled at: 'rows') do: [:r | (row value: r value: #('number' 'title')) displayNl].
+ check value: 'each stored subject reads as its title, the tickets as the version before listed them'
+   value: ((retitled at: 'rows') asArray collect: [:r | r at: 'title'])
+   value: #('An invoice shows the old address' 'A delivery is late' 'A second contact for the account')]
   ensure: [space close].
 
 (dir , '/requests.jsonl') asFileReference contents: requests contents.

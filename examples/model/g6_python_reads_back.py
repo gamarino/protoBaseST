@@ -7,9 +7,10 @@ Run it with the rc6 interop venv's Python and PYTHONPATH holding proto_db v2.0.0
 examples/model/g6_demo.sh does, after examples/model/g6_demo.st has written the space and <directory>/requests.jsonl
 and <directory>/st.jsonl.
 
-proto_db opens the space protoBaseST extended, with no code for what protoBaseST added: the new entity type
-erp.SupportTicket and the phone field of erp.Person exist only as accepted statements in the database, and proto_db
-builds them from its catalog. The program imports proto_db and nothing of the model; the JSON forms come from the
+proto_db opens the space protoBaseST extended and evolved, with no code for what protoBaseST added: the new entity
+type erp.SupportTicket, the phone field of erp.Person and the rename of the ticket's subject to title exist only as
+accepted statements in the database, and proto_db builds what it needs (the class of a ticket's record, the
+conversion of a stored subject) from its catalog. The program imports proto_db and nothing of the model; the JSON forms come from the
 recorder of the interop tests (tests/interop/py_rc6_semantic_record.py, answer_form), which is proto_db's agent
 interface's own _flat form.
 
@@ -74,6 +75,9 @@ def _names(answer):
     return [a["name"] for a in answer["attributes"]]
 
 
+#: The subjects protoBaseST gave the three tickets; after the rename they read as titles.
+SUBJECTS = ("An invoice shows the old address", "A delivery is late", "A second contact for the account")
+
 #: What proto_db must answer, by the question's label: (what is checked, a function of the answer's JSON form,
 #: the value expected). The same facts g6_demo.st checks of protoBaseST's answers.
 CHECKS = {
@@ -84,16 +88,25 @@ CHECKS = {
                                  ["amount", "stage", "owner"]),
     "Ann's pipeline": ("Ann's pipeline is deals 1, 2 and 4", lambda a: [row["number"] for row in a["rows"]], [1, 2, 4]),
     "Ann's pipeline total": ("Ann's pipeline totals 20000", lambda a: a["rows"][0]["sum"], "20000"),
+    "describe erp.Person, proposed": ("a proposal adds no field: erp.Person has no phone yet", _names,
+                                      ["name", "company", "opportunities", "quotes", "orders"]),
     "describe erp.SupportTicket": ("the new type has a number, a subject and a contact, from the data module",
                                    lambda a: [_names(a), a["provenance"][0], a["meaning"]],
                                    [["number", "subject", "contact"], "data:data",
                                     "A request for help that a contact at a customer company raises"]),
     "describe erp.Person, extended": ("erp.Person gained the phone field", _names,
                                       ["name", "company", "opportunities", "quotes", "phone", "orders"]),
-    "the tickets": ("three tickets, numbered 1 to 3", lambda a: [row["number"] for row in a["rows"]], [1, 2, 3]),
+    "the tickets": ("three tickets, numbered 1 to 3, with their subjects",
+                    lambda a: [[row["number"], row["subject"]] for row in a["rows"]],
+                    [[1, SUBJECTS[0]], [2, SUBJECTS[1]], [3, SUBJECTS[2]]]),
     "the type of each ticket": ("each is an erp.SupportTicket", lambda a: a, ["erp.SupportTicket"] * 3),
     "Lena's tickets": ("Lena raised two", lambda a: a["rows"][0]["count"], 2),
     "the contacts with a phone": ("only Lena has one", lambda a: [row["name"] for row in a["rows"]], ["Lena Ruiz"]),
+    "describe erp.SupportTicket, renamed": ("the ticket has a title, and no subject", _names,
+                                            ["number", "title", "contact"]),
+    "the tickets, by title": ("each stored subject reads as its title",
+                              lambda a: [[row["number"], row["title"]] for row in a["rows"]],
+                              [[1, SUBJECTS[0]], [2, SUBJECTS[1]], [3, SUBJECTS[2]]]),
 }
 
 
@@ -112,7 +125,7 @@ def main(argv):
     space = ObjectSpace(FileStorage(space_dir))
     try:
         sessions = {}
-        print("proto_db opens the space protoBaseST extended, with no code for the extension")
+        print("proto_db opens the space protoBaseST extended and evolved, with no code for either")
         for request, their in zip(requests, theirs):
             key = (request["database"], request["ref"])
             if key not in sessions:

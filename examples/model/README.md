@@ -172,7 +172,8 @@ the model: M12's first two examples and its exercises last, since Task 16 (enfor
 and is its test (it needs the rc6 venv, exit 77 without it): `build_erp.py` writes the ERP database with
 `proto_db`; [`g6_demo.st`](g6_demo.st) opens it from Smalltalk, describes two types, answers two questions,
 proposes the data type `erp.SupportTicket` and a data extension of `erp.Person` in one attributed transaction,
-accepts both and fills them in a second, and asks about the result; then
+accepts both and fills them in a second, evolves the model in a third (a migration renames the ticket's
+`subject` to `title`), and asks about the result before and after each change; then
 [`g6_python_reads_back.py`](g6_python_reads_back.py), with `proto_db` and no new model code, asks the same
 questions of the same versions. The two answer sets are compared strictly (`tests/interop/compare_semantic.py
 --strict`), and `proto_db`'s verifier accepts the space, with a dump equal to protoBaseST's. `g6_demo.st` takes
