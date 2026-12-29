@@ -414,15 +414,13 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
   [Running the programs](README.md#running-the-programs) says what to install
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program renames, records a successor or states a definition; the history was written
-  by `build_erp.py`, in Python. Writing the model from Smalltalk comes later
-  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+  by `build_erp.py`, in Python. Chapter M10 makes such changes from Smalltalk.
 - **This is the history a program reads, not the assistant's.** The history here is versions read through
   `snapshotAt:`, `since:` and `validAt:`. The call an assistant makes to ask for the history of a term, what
   changed and who changed it, as a list, comes with serving assistants, later
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **Rewriting the stored records is not shown.** The rename stays `declared`: every read converts. Rewriting
-  the records in the new shape, at leisure, is a write, and comes with writing the model
-  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+  the records in the new shape, at leisure, is a write, which chapter M10 makes.
 - **A lineage is a chain.** One fact succeeded by one fact; splitting one agreement into several, or merging
   several, is not built in `proto_db` either ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 

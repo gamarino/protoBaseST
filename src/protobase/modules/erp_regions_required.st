@@ -3,7 +3,7 @@
 proto_db v2.0.0rc6 examples/tutorial/erp_regions_required.py, in the Smalltalk module spelling (S1) and its
 declaration spelling (S1-D; decisions P2-1, P2-11): the region of erp_regions declared required from the start.
 Chapter 6 of proto_db's semantic model tutorial tries to install it into a database whose opportunities have no
-region, and the install's audit refuses it (decision D84; installing is phase 5).
+region, and the install's audit refuses it (decision D84; installModule:).
 
   ErpRegionsRequiredModule        the module erp_regions_required (erp_regions_required.py:10), depends on erp_model
   ErpRegionsRequiredOpportunity   its extension of erp.Opportunity (:13-15, class OpportunityRegionRequired(Extension))"

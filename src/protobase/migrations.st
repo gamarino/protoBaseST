@@ -76,7 +76,7 @@ appended, and a stored field parents or with_parents (R157) stays last, as rc6's
 
 Nothing is cached (decision P3-13): every answer is a function of the arguments. An entity version answers record
 as the converted record and an alias as its element (decision P3-9); the session reads through these messages
-(PBEntityReader convert:entity:schema:). The writes (declare, accept, backfill, dry run, promotion) are phase 5's."
+(PBEntityReader convert:entity:schema:). The writes (declare, accept, backfill, dry run, promotion) are further down (phase 5, Task 15)."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.

@@ -7,6 +7,7 @@ exit status 1), and `tests/run_tests.sh` compares that last line with the progra
 
 ## The placeholder convention
 
+No program carries a placeholder now; the convention stays for the chapters still to be written (M11 and M13).
 The chapters are written before the code they show. Until the API a program needs exists, the program
 starts with these four lines (the programs of M0 to M6 and M8 carried them until phase 3, protoBaseST
 0.5.0, brought the read API of `docs/superpowers/specs/2026-12-18-read-api-sketch.md`, and carry none now). Lines 2 to 4 are the same in every file; line 1's label and count
@@ -157,16 +158,15 @@ PROTOBASEST_MODEL_ERP=$SPACE/erp PROTOBASEST_MODEL_PYTHON_RULE=$SPACE/python_rul
 files `erp_python_rule.py` and `_erp_python_rule.st`: the test runner does not run them;
 `run_with_erp_database.sh` and `run_with_modules_database.sh` are tests, not chapter programs; the runner runs the
 first as two entries, `run_with_erp_database_00_03.sh` and `run_with_erp_database_04_06.sh`. The
-programs of M7 and M9 to M13 will wait for the phase of their chapter.
+programs of M7, M9, M10 and M12 are described below; M11 and M13 are not written.
 
-## The drafts that write (phase 5)
+## The drafts that write
 
 `07_declaring_a_model_*.st`, `09_rules_and_how_strongly_*.st`, `10_meaning_that_changes_*.st`,
 `12_time_and_identity_*.st` and `08_modules_and_extension_4_install.st` write the model from Smalltalk. Each
-creates its own database in a new temporary directory, so none needs a builder. They run since phase 5 wrote
-the model: M12's first two examples and its exercises last, since Task 16 (enforced enumerations).
+creates its own database in a new temporary directory, so none needs a builder or Python.
 
-## The G6 demonstration (phase 5)
+## The G6 demonstration
 
 [`G6.md`](G6.md) is the script of the demonstration for the FAST talk, and [`g6_demo.sh`](g6_demo.sh) runs it
 and is its test (it needs the rc6 venv, exit 77 without it): `build_erp.py` writes the ERP database with

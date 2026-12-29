@@ -4,8 +4,8 @@
 [Modules and extension](07-modules-and-extension.md)
 
 > **Status:** this page has no code. Its chapters, M11 and M13, are not written yet; they wait for protoBaseST
-> to write the model (planned for 0.7.0) and to serve an assistant and reports (planned for 0.8.0). Reading
-> the model, the first half of the section "One database, two languages", runs from 0.5.0.
+> to serve an assistant and reports (planned for 0.8.0). The section "One database, two languages" runs: reading
+> the model from 0.5.0, and writing it in this source tree (not yet released; planned as 0.7.0).
 
 ## A situation in the ERP
 
@@ -67,7 +67,7 @@ cannot drift either.
 
 This is the reason protoBaseST reads `proto_db`'s model rather than keep a Smalltalk version of it. The
 first half is built: a model written from Python is read by Smalltalk (chapters M0 to M6 do). The other way
-round, a model written from Smalltalk, comes once protoBaseST writes models. A Smalltalk program and a
+round works too: a model written from Smalltalk (chapters M7, M9, M10 and M12) is read by Python. A Smalltalk program and a
 Python program asking "what is the pipeline?" read the same stored definition, so they cannot disagree
 about it. What is not built yet is this page's subject proper: the operations an assistant uses and the
 reports, the chapters below.

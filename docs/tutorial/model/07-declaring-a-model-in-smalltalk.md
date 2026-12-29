@@ -1,8 +1,8 @@
 # M7. Declaring a model in Smalltalk
 
-> **Status:** draft. protoBaseST writes entities of a kind whose rules it checks: the three examples and the
-> exercises run, and their figures are checked. Where a figure repeats `proto_db`'s own tutorial, it is the one
-> Python gives.
+> **Status:** draft. The three examples and the exercises run, and their figures are checked. Writing the model
+> from Smalltalk is in this source tree and not yet in a release (planned as protoBaseST 0.7.0). Where a figure
+> repeats `proto_db`'s own tutorial, it is the one Python gives.
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · previous:
 [M6, History](06-history.md) · next: [M8](08-modules-and-extension.md).
@@ -237,7 +237,6 @@ lesson check: 'exercise 2, accepted' is: (db newTransaction model extentOf: 'sho
 
 Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
-- **Nothing here runs yet.** Installing and writing from Smalltalk are planned for protoBaseST 0.7.0.
 - **There is no uninstall.** Installing is permanent, as in `proto_db`.
 - **Installing does not repair data.** A module may add a rule to a kind that already has data: the install checks
   the stored records against it, and is refused only while one of them breaks it.
@@ -246,5 +245,5 @@ Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of
 
 *For maintainers:* the spelling is S1-D (decision P2-11) for declarations and S5-W (decision P5-19) for the
 writes; installing is phase 5 Tasks 7 and 8, entity writes Task 9, and the ERP model's enforced rules, which example 2's
-writes reach, are checked since Task 11 (decision P5-38). `installedModules` is not in the S5-W
+writes reach, are Task 11 (decision P5-38). `installedModules` is not in the S5-W
 table (it is in the Task 7 interface).

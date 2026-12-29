@@ -80,13 +80,13 @@ PBTypeRegistry class >> _builtinTable
       'proto_db.catalog.Migration' 'proto_db.catalog.Enumeration').
 
 "The 40 aliases of proto_db 2.0.0rc6. 0 to 21 are the types of format 4. 22 to 39 are the
- types of the later formats (protoBaseST/catalog.st): classes that are read, never written
- (docs/deviations.md, 'Reading')."
+ types of the later formats (protoBaseST/catalog.st): classes that are read, and built and written since phase 5
+ (catalog.st)."
 PBTypeRegistry class >> builtinCount
   ^ 40.
 
 "The aliases of the runtime registry's types (proto_db REGISTRY_TYPES): a record of either is
- format 5 (feature registry), never written here."
+ format 5 (feature registry)."
 PBTypeRegistry class >> registryAliases
   ^ #(22 23).
 

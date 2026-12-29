@@ -8,8 +8,8 @@ Import from: '../tutorial/_lesson'.
 
  What it shows: a note about an answer, the policy that keeps a delegate from accepting, a name that cannot be reused, and a retraction.
 
- It creates its own database in a new temporary directory and writes it from Smalltalk. It is written
- against the planned write spelling S5-W and is pending: the expected values have not been run.
+ It creates its own database in a new temporary directory and writes it from Smalltalk. It writes
+ through the write spelling S5-W (phase 5).
  Run it: STPATH=<repository>/src protost 10_meaning_that_changes_3_edge.st"
 
 | lesson dir space db deals view proposal accepted total |

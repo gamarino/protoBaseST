@@ -70,11 +70,10 @@ lesson check: 'a cluster directory (no cluster mode here)'
 ```
 
 A space written by `proto_db` 2.0.0rc6 at format 5 to 8 opens, reads and takes commits (protoBaseST
-0.6.0 marks every root it publishes version 7, as rc6 does). What it refuses there is a write that
-`proto_db` checks in its semantic layer whose check is not ported yet: the write gate names the rc6 check and
-the task of phase 5 that ports it (see [the deviations](../deviations.md)). Entity writes, statements,
-migrations, promotion and the backfill (phase 5, Tasks 9 to 15) and the ER/UML additions (abstract, complete and
-disjoint types, bounds, enforced enumerations and lifecycles, Task 16) are ported and pass the gate. A semantic write on this particular copy is refused for another reason first: its database lists the
+0.6.0 marks every root it publishes version 7, as rc6 does). A semantic write there is checked as `proto_db`
+checks it (the write gate passes entity writes, statements, migrations, promotion, the backfill and the ER/UML
+additions: abstract, complete and disjoint types, bounds, enforced enumerations and lifecycles; in this source
+tree, not yet in a release, planned as 0.7.0). A semantic write on this particular copy is refused for another reason first: its database lists the
 module `conformance.base`, which has no Smalltalk version in this image, so the model cannot be loaded. The
 session itself is made; the write is refused, and nothing is written:
 
@@ -88,7 +87,7 @@ lesson check: 'a semantic write over a model this image cannot load (a migration
 ```
 
 `PBNotSupportedError` means valid data or a valid operation outside what the prototype handles:
-a cluster directory, a write the semantic layer checks, a write to a collection holding an index of an unknown kind (equality,
+a cluster directory, a write to a collection holding an index of an unknown kind (equality,
 range and vector indexes are maintained, [chapter 17](17-indexes.md)), a wall clock in an IANA time
 zone (protoST has no time-zone database), a record of a type with no class here beyond reading its
 attributes. Data that is damaged is `PBCorruptionError`. The complete list, with the cost of each

@@ -3,8 +3,8 @@
 [Concept guide](README.md) · previous: [Relations and roles](03-relations-and-roles.md) · next:
 [Meaning that changes](05-meaning-that-changes.md)
 
-> **Status:** this page has no code. Its chapter, M9, is not written yet; it waits for protoBaseST to write the
-> model (planned for 0.7.0).
+> **Status:** this page has no code. Its chapter, M9, is a draft whose programs run (protoBaseST writes the
+> model in this source tree; not yet released, planned as 0.7.0).
 
 ## A situation in the ERP
 
@@ -83,5 +83,6 @@ class. A rule in the model holds on every path, because the path is the database
 
 ## Where it runs
 
-The model tutorial makes this idea run in chapter M9 (Rules and how strongly), not written yet: until protoBaseST can write to the model with every rule `proto_db` enforces, it will refuse
-such writes rather than enforce less. See [From idea to chapter](README.md#from-idea-to-chapter).
+The model tutorial makes this idea run in chapter [M9 (Rules and how strongly)](../tutorial/model/09-rules-and-how-strongly.md):
+protoBaseST checks on every write the rules of the model that `proto_db` checks, and refuses a write that breaks
+one. A rule written as a Python function is run by `proto_db` only. See [From idea to chapter](README.md#from-idea-to-chapter).

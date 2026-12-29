@@ -52,7 +52,7 @@ the class side describe of a type declaration (rc6's <SemanticClass>.describe(sn
                          asDictionary, rc6's data form, each handle {'cell': name}
   PBBoundIntent          what a version answers for an intent's name (P3-37): name, version, intent (the
                          PBIntent), bind: aPBCall (the arguments bound to the intent's parameters, rc6's
-                         _arguments) and invoke: aPBCall (bound, then refused: running an intent writes, phase 5)"
+                         _arguments) and invoke: aPBCall (bound, then run through the session, intents.st)"
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/itemmap'.

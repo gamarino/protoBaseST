@@ -303,7 +303,7 @@ PBMissing _initializeDefault.
 
 "ProtoBase UNKNOWN: the value exists and is not known. One instance, PBUnknown default. A stored
  value kind (@unknown, rank 16), valid only as the direct value of a record attribute; protoBaseST
- reads and orders it and never writes it (a record holding it is format 8: phase 5)."
+ reads, orders and writes it (a record holding it is format 8)."
 Object subclass: #PBUnknown classVariableNames: 'Default'.
 
 PBUnknown class >> _initializeDefault

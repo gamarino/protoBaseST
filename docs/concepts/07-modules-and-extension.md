@@ -5,8 +5,8 @@
 
 > **Status:** the part of this idea that reads (which modules a database lists, the order they are searched in,
 > and the answer a name gets) runs in protoBaseST, on a database Python wrote, and so does reading a deal through
-> its kind (protoBaseST reads the model from 0.5.0); installing a module from Smalltalk waits for it to write the
-> model (planned for 0.7.0).
+> its kind (protoBaseST reads the model from 0.5.0); installing a module from Smalltalk runs too (in this source
+> tree; not yet released, planned as 0.7.0).
 
 ## A situation in the ERP
 

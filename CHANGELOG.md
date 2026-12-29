@@ -5,6 +5,15 @@
 Phase 5 of the [rc6 parity programme](docs/superpowers/specs/2026-12-18-rc6-parity-design.md): semantic writes,
 towards 0.7.0. Entries are per task, newest first.
 
+### Documentation
+
+- **The documentation and the model track describe the write side** (phase 5, Task 21). No page says that writing
+  the model is pending: the README, the reference, the deviations, the not-done list, the concept guide, the
+  tutorial index, the model track's chapters (M7, M8, M9, M10 and M12 among them), its glossary, the example
+  headers and stale comments in `src` (comments only). "Running the programs needs Python" is narrowed to M0 to M6
+  and M8's examples 1 to 3 and exercises; the programs that write the model build their own databases. The S5-W
+  spelling was accepted as drafted (G7), so nothing is renamed.
+
 ### Fixed
 
 - **A stored key value holding an atom counted as unchanged** (phase 5, Task 19 fix round 1; decision P5-46).

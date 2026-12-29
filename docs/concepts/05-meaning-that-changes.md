@@ -4,8 +4,8 @@
 next: [One truth, many consumers](06-one-truth-many-consumers.md)
 
 > **Status:** this page has no code. Reading earlier versions (chapter M6, drafted) runs, against a database Python
-> wrote (protoBaseST reads the model from 0.5.0); recording changes of meaning (chapter M10, not written yet) waits for it to write
-> the model (planned for 0.7.0).
+> wrote (protoBaseST reads the model from 0.5.0); recording changes of meaning (chapter M10, drafted) runs too
+> (writing the model is not yet released; planned as 0.7.0).
 
 ## A situation in the ERP
 
@@ -89,6 +89,6 @@ protoBaseST (chapter M6 does) can both ask what a term meant in March and get th
 
 The model tutorial reads versions and as-of definitions, a migration as a reader sees it, and the caveat of a
 series across a change of meaning in chapter [M6 (History)](../tutorial/model/06-history.md), a draft; it makes
-statements, proposals, migrations and perennial names run in chapter M10 (Meaning that changes), which is not
-written yet. See
+statements, proposals, migrations and perennial names run in chapter
+[M10 (Meaning that changes)](../tutorial/model/10-meaning-that-changes.md). See
 [From idea to chapter](README.md#from-idea-to-chapter).

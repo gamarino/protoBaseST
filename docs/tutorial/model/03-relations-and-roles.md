@@ -424,9 +424,8 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
   [Running the programs](README.md#running-the-programs) says what to install
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program links, unlinks or adds a line; the links were written by `build_erp.py`, in
-  Python. protoBaseST links and unlinks entities from Smalltalk (`link:role:to:`, `unlink:role:from:`) for a model
-  whose rules it checks; some of the ERP model's rules are not checked yet, so its links are still written in Python
-  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+  Python. Smalltalk writes them too (`link:role:to:`, `unlink:role:from:`, `relate:with:`, `unrelate:with:`):
+  chapter M7 writes entities that way, and chapter M12 a relationship.
 - **The agreement's period is not read.** The widget's agreement is valid from 2026-01-01 with no end; reading
   what holds at a given date is chapter M6's subject ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **Two links that state the same fact are not kept in step.** Exercise 2's two routes to a contact are two
@@ -435,9 +434,10 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
 - **The order of an end that does not keep one is not defined.** Sort what you read from such an end, as
   example 2 sorts the widget's orders, before you compare it ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 
-*For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5 (0.7.0)
+*For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5 (planned as 0.7.0)
 of the rc6 parity programme. From Smalltalk, `relate:with:` and `unrelate:with:` write a relationship since phase 5
-Task 10 (decision P5-33); a role declared with `binding="version"`, as `erp.Quote`'s recipient, waits for Task 11.
+Task 10 (decision P5-33), and a role declared with `binding="version"`, as `erp.Quote`'s recipient, is written
+since Task 11.
 Identified relationships are `proto_db`'s decision D108 and version-bound roles its `binding`
 (`proto_db/semantic/entities.py`, its docstring section `Versions and navigation`, at `v2.0.0rc6`). A miss on
 an entity raising `doesNotUnderstand:` is gate answer Q1 (spelling S3-A of

@@ -8,11 +8,12 @@ protoBaseST is its object database, a separate product: it stores its objects in
 and it is being extended to read, and then to write, the model that `proto_db` keeps, so that a Smalltalk
 program and a Python program share one database.
 
-> **Status:** on protoBaseST 0.6.0 the programs of chapters M0 to M6 and M8 run, against databases Python
-> wrote (0.5.0 was the first release that reads the model). The programs of the later chapters wait for
-> protoBaseST to write the model (planned for 0.7.0), or to serve an assistant and reports (planned for
-> 0.8.0). Every figure a chapter states was computed by `proto_db`, in Python. The release numbers are plans
-> and may move.
+> **Status:** the programs of chapters M0 to M10 and M12 run. M0 to M6 and examples 1 to 3 of M8 read databases
+> `proto_db` wrote; protoBaseST 0.5.0 was the first release that reads the model. M7, M9, M10, M12 and M8's
+> section on installing write the model from Smalltalk into databases they create themselves: that is in this
+> source tree and not yet in a release (planned as 0.7.0). M11 and M13, on serving an assistant and reports, are
+> not written (planned for 0.8.0). Where a chapter repeats a figure of `proto_db`'s tutorial, it is the one
+> Python gives. The release numbers are plans and may move.
 
 ## What the track teaches
 
@@ -52,15 +53,12 @@ first program appears.
 
 ## Status
 
-Drafts. The chapters are written ahead of the code that runs them, and every chapter is marked *pending*
-until its programs run; until then they skip. M0 to M10 and M12 run (M9 since phase 5, Tasks 12 and 15; M10
-since Tasks 13 and 15; M12's example 3 since Task 14, the rest since Task 16). The table below says, for each
-chapter, from which step of the status note above its programs run: reading the model, writing it, or serving
-assistants and reports.
+Drafts, and every program of a written chapter runs. The table below says, for each chapter, which step of the
+status note above its programs need: reading the model, writing it, or serving assistants and reports.
 
 ## The chapters
 
-Chapters M0 to M10 and M12 are drafted and linked, and their programs run; the others come later. M8 was
+Chapters M0 to M10 and M12 are drafted and linked, and their programs run; M11 and M13 come later. M8 was
 drafted early, because the part of protoBaseST it needs was built first.
 
 | # | Chapter | What you learn | Runs from |
@@ -101,7 +99,7 @@ behind the text, for the people who keep it in step with the code; a learner can
 How the examples are checked:
 
 - Each example is a program under `examples/model/`, self-checking: it asserts what it prints. The test
-  runner `tests/run_tests.sh` runs them, and until the code exists they skip. The programs that read a
+  runner `tests/run_tests.sh` runs them. The programs that read a
   database `proto_db` wrote need it built first: M0 to M6's run under `examples/model/run_with_erp_database.sh`
   and M8's under `examples/model/run_with_modules_database.sh`, which build them with the pinned `proto_db`
   2.0.0rc6 (see [`examples/model/`](../../../examples/model/README.md)).

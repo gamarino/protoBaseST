@@ -15,12 +15,8 @@ mark the paragraph with
 alphabetical order; to read the terms in the order the track teaches them, follow the `Taught in` column. The code of
 the chapters is explained in [Reading the Smalltalk of the model track](reading-smalltalk.md).
 
-> **Status:** the terms of chapters M0 to M6 and M8 are taught in drafts, whose programs run (M8's install program
-> since protoBaseST writes the catalog an install adds); those of M7 are taught in a draft whose programs run but one
-> (protoBaseST writes entities of a kind whose rules it checks), those of M9 and M10 in drafts whose programs run
-> (promotion and migrations since phase 5, Task 15), and those of M12 in a draft whose programs wait for protoBaseST
-> to check the rest of a kind's rules (M12's kind declared as data runs since phase 5, Task 14). A term of a chapter
-> not written yet is defined here ahead of it.
+> **Status:** the terms of chapters M0 to M10 and M12 are taught in drafts whose programs run. A term of a chapter
+> not written yet (M11 and M13) is defined here ahead of it.
 
 | Term | Plain definition | Taught in | Smalltalk analogue |
 | --- | --- | --- | --- |

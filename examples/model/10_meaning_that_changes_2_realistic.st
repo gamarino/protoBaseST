@@ -8,8 +8,8 @@ Import from: '../tutorial/_lesson'.
 
  What it shows: renaming a fact by a migration, reading it by either name, and rewriting the stored records.
 
- It creates its own database in a new temporary directory and writes it from Smalltalk. It is written
- against the planned write spelling S5-W and is pending: the expected values have not been run.
+ It creates its own database in a new temporary directory and writes it from Smalltalk. It writes
+ through the write spelling S5-W (phase 5).
  Run it: STPATH=<repository>/src protost 10_meaning_that_changes_2_realistic.st"
 
 | lesson dir space db deals migration view done |

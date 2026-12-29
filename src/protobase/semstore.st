@@ -458,7 +458,7 @@ PBSemanticStore class >> _ruleLevels: aGroup parts: aParts
   ^ aParts collect: [:part | PBComposition effectiveLevel: part].
 
 "How the database comes to hold aSubject as aCode states it, from aHeld: what a person does, named (_strength_path).
- The texts are rc6's, Python spellings included: the operations they name are phase 5's writes."
+ The texts are rc6's, Python spellings included: the operations they name are the semantic writes."
 PBSemanticStore class >> _strengthPath: aGroup subject: aSubject code: aCode held: aHeld direction: anInteger
   | levels |
   levels := self _ruleLevels: aGroup parts: { aCode. aHeld }.

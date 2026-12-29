@@ -4,8 +4,8 @@
 [Relations and roles](03-relations-and-roles.md)
 
 > **Status:** this page has no code. Its chapter, M2, is a draft whose programs run, against a database Python
-> wrote (protoBaseST reads the model from 0.5.0); declaring a kind from Smalltalk waits for it to write the model
-> (planned for 0.7.0).
+> wrote (protoBaseST reads the model from 0.5.0); declaring a kind from Smalltalk is chapter M7, whose programs
+> run too (writing the model is not yet released; planned as 0.7.0).
 
 ## A situation in the ERP
 
@@ -72,10 +72,11 @@ A Smalltalker hears "entity type" and thinks "class". They are related, and they
   invisible to the Python service and to the finance report.
 
 protoBaseST links the two: a Smalltalk program reads entity types and their attributes from the
-database (chapter M2 does), and later a class will be able to declare an entity type, which is not built yet
-(see the status note). Either way, the definition that counts is the one stored in the database. Confuse
-them and you build a copy that drifts: edit the class comment, or add an instance variable, and the
-model has not changed; every other reader still sees the old definition, and is right to.
+database (chapter M2 does), and a program can also write an entity type down as a Smalltalk declaration, which
+installing the module stores in the database (chapter M7). Either way, the definition that counts is the one
+stored in the database. Confuse them and you build a copy that drifts: edit the class comment, or add an
+instance variable, and the model has not changed; every other reader still sees the old definition, and is
+right to.
 
 The model tutorial's chapter [M2](../tutorial/model/02-things-and-kinds.md) shows where the confusion
 goes wrong, on the same ERP. How several teams add to one kind without subclassing it is the last page,

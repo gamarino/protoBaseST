@@ -91,8 +91,7 @@ proposeExtensionOf:elements:entity: (module:), proposeType:supertypes:elements:e
 proposeMigration:about:to:conversion:reason:, promote:reason: (to:), audit:. Through a snapshot's session each is
 PBUserError with rc6's text ('A semantic session over Snapshot(<db>, version=<n>) is read-only; write in a
 transaction (Database.new_transaction)'); through a transaction's session, after the transaction's active check,
-each passes the write gate (PBSemanticWriteGate, semgate.st), which in phase 5, Task 6 refuses every one with
-PBNotSupportedError naming the rc6 check and the task that ports it."
+each passes the write gate (PBSemanticWriteGate, semgate.st), whose keys are all enabled (decision P5-46)."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/itemmap'.

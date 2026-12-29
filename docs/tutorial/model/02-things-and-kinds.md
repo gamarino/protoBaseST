@@ -374,8 +374,7 @@ readings as example 2 does: `==` holds when the entity and the stored record rea
 `expected_close` is not in this class at all: it comes from the module `erp_unknown`, as example 3 found.
 `proto_db` goes further: an entity type can be stated as data alone, with no class written in any language:
 `proto_db` builds its record class from the catalog, and programs read it through the catalog. protoBaseST
-reads every entity through one generic object; writing such kinds comes with writing the model (chapter
-M12).
+reads every entity through one generic object, and writes such kinds too (chapter M12).
 
 ## Exercises
 
@@ -441,11 +440,11 @@ lesson check: 'exercise 3, an entity carries the same words' is: northgate name 
 - **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, in Python;
   `examples/model/run_with_erp_database.sh` builds it and runs the programs, as for chapter M0.
 - **It only reads.** No program here changes an entity or an entity type; Ann's review was made by
-  `build_erp.py`, in Python. An entity read from the database refuses to be changed in place; changes will be
-  written through the database once protoBaseST writes the model.
+  `build_erp.py`, in Python. An entity read from the database refuses to be changed in place; changes are
+  written through a transaction (chapter M7).
 - **No class per entity type yet.** Every entity reads through one generic object, `PBEntityVersion`, whose
-  accessors are the attribute names. Whether a Smalltalk class per entity
-  type comes later, and how kinds stated as data alone are written from Smalltalk, is not decided yet.
+  accessors are the attribute names. protoBaseST builds no class for a kind,
+  including one stated as data alone; chapter M12 writes such a kind.
 - **Example 3's first check assumes the image has no class `Opportunity`.** The Smalltalk code of the module
   `erp_model` names its classes after the module (`ErpModelOpportunity`), so it brings none; if that ever
   changed, the check would change, and what the example shows would not.
@@ -454,6 +453,6 @@ lesson check: 'exercise 3, an entity carries the same words' is: northgate name 
   to tell whether two readings are of the same one.
 
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5
-(0.7.0) of the rc6 parity programme; a "recent `proto_db`" is 2.0.0rc5 or later; the read calls are those of
+(planned as 0.7.0) of the rc6 parity programme; a "recent `proto_db`" is 2.0.0rc5 or later; the read calls are those of
 `docs/superpowers/specs/2026-12-18-read-api-sketch.md`, whose open point 2 is the class-per-type question;
 kinds stated as data alone are `proto_db`'s decision D110.

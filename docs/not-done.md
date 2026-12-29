@@ -8,11 +8,12 @@ design (spec section 2) or a cut made while building, with its reason.
 ## The slide
 
 - Not a product, not production ready, and not fast.
-- 0.6.0 is phases 1 to 4 of the [rc6 parity programme](superpowers/specs/2026-12-18-rc6-parity-design.md): it
-  reads rc6 databases, the semantic layer read only (0.5.0, phases 1 to 3), and has the precondition model and
-  writes to format-7 spaces (phase 4). Not done: phase 5, semantic writes (0.7.0); phase 6, the agent operations
-  beyond the read side (0.8.0); and the phase-7 items (0.8.x or 0.9.0, as they land). The release numbers
-  after 0.6.0 are plans.
+- 0.6.0, the current release, is phases 1 to 4 of the
+  [rc6 parity programme](superpowers/specs/2026-12-18-rc6-parity-design.md): it reads rc6 databases, the semantic
+  layer read only (0.5.0, phases 1 to 3), and has the precondition model and writes to format-7 spaces (phase 4).
+  Phase 5, the semantic writes, is in this source tree and not yet released (planned as 0.7.0). Not done: phase 6,
+  the agent operations beyond the read side (0.8.0); and the phase-7 items (0.8.x or 0.9.0, as they land). The
+  release numbers after 0.6.0 are plans.
 - What is shown: one directory, opened by Python and by protoST, gives the same answers in the
   scenarios tested (below). Nothing outside those scenarios is claimed.
 - Cluster mode (0.2.0) runs over **one shared directory** only: no tiered storage
@@ -31,32 +32,35 @@ design (spec section 2) or a cut made while building, with its reason.
   stays read only.
   Equality and range indexes are maintained by every write onto an indexed collection, queried through `PBQuery` and a cost-based planner, and paged in process (0.3.0;
   [chapters 17-19](tutorial/17-indexes.md), [queries.md](queries.md)).
-- The model layer (semantic catalog, `describe`, model queries, statements, agent operations) is
-  read (phase 3, protoBaseST 0.5.0) and not written. The programs of the model track's chapters M0 to
-  M6 and M8 run, against databases `proto_db` 2.0.0rc6 writes (`examples/model/run_with_erp_database.sh` and
-  `run_with_modules_database.sh`, which need the rc6 venv); see
-  [the rc6 parity design](superpowers/specs/2026-12-18-rc6-parity-design.md).
+- The model layer (semantic catalog, `describe`, model queries, statements) is read (phase 3, protoBaseST 0.5.0)
+  and written (phase 5, unreleased); of the agent operations only the read side is done. The programs of the model
+  track's chapters M0 to M10 and M12 run: those of M0 to M6 and most of M8 against databases `proto_db` 2.0.0rc6
+  writes (`examples/model/run_with_erp_database.sh` and `run_with_modules_database.sh`, which need the rc6 venv),
+  and those of M7, M9, M10, M12 and M8's install section against databases they write themselves, without Python;
+  see [the rc6 parity design](superpowers/specs/2026-12-18-rc6-parity-design.md).
   Its expression text form is read (phase 2, Task 9b, brought forward by decision P2-9): a text parses
   into its tree, a tree is checked and its dependencies and invariant name computed, as `proto_db` does
   (`PBExpressionText`, `PBInvariant nameOf:`); evaluation, `to_planner(tree)` and composition came with phase 3
   (Tasks 7, 14a and 8).
   Since phase 3 (0.5.0) the statements of a version are read, put in force, viewed and composed over a code model
   (`PBStatements`, Task 9); they are written since phase 5, Task 13 (propose, accept, replace, retract, withdraw and
-  the acceptance policy, for every kind but the rule kinds, `verified_query`, `data_type`, `migration` and
-  `data_extension`, decision P5-39); the loading rule that checks a stored composition against its statements came with
+  the acceptance policy, decision P5-39; the rule kinds and `verified_query` with Task 12, `data_type` with
+  Task 14, `migration` and `data_extension` with Task 15); the loading rule that checks a stored composition against its statements came with
   Task 11.
   Migrations are read: a record converts to the shape its migrations declare when it is read, and describe's
   migrations are answered (`PBMigrations`, Task 10); an entity version is read through them (the converted record, an
   alias read, the refusal of a retired name, `PBEntityReader`, Task 12a); the other session reads that use them
   (a query, the front end) came with Tasks 14a and 19 (the rc6 tests that assert them are routed there in the plan and in
   `tests/unit/migrations_checklist.tsv`), and a conversion that runs while a commit holds the space root (rc6's
-  `test_a_conversion_never_runs_with_the_space_root_held`) waits for phase 5's write path. Of the entity reads
+  `test_a_conversion_never_runs_with_the_space_root_held`) came with the write path (phase 5,
+  `tests/unit/migrations_write.st`). Of the entity reads
   rc6's own tests make (`tests/interop/py_rc6_entity_reads.py`), 65 are compared: 36 field reads, the two role reads
-  that answer a version included (Task 12b), and 29 role reads; one is held out (a transaction reading its own note
-  before commit answers otherwise than its snapshot, a transaction's session of phase 5), counted in its output.
+  that answer a version included (Task 12b), and 29 role reads; one is left out of that comparison (a transaction
+  reading its own note before commit answers otherwise than its snapshot), counted in its output.
   Semantic queries are answered, aggregates and grouping included (Tasks 14a and 14b): of the queries,
   `check_query` and `to_planner` calls rc6's own tests make, 89 are compared, plans and terms included, and one
-  reads writes its transaction has not committed (phase 5), counted in the recording's output; the 61 aggregate
+  reads writes its transaction has not committed, counted in the recording's output (the corpus's calls over
+  uncommitted writes are replayed over transactions since phase 5, below); the 61 aggregate
   and grouped queries of Task 14b's rc6 tests are compared whole, diagnostics included. Refusals before reading,
   diagnostics, rule and definition caveats and `since` are answered (Task 15, P3-25): of the 131 query and
   diagnose calls rc6's tests of them make, all are compared but 3 over a computed attribute defined in Python
@@ -87,10 +91,9 @@ design (spec section 2) or a cut made while building, with its reason.
   replayed over protoBaseST transactions), and both held-out lists are empty ([gate Q4](#held-out-for-gate-q4), [calls over uncommitted writes](#calls-over-uncommitted-writes-held-out)).
 - No writes to `RepeatedKeysDictionary`.
 - No IANA time zones: no wall-clock conversion; a fixed pinned list of zone keys.
-- The runtime registry is read, not installed: a database's module list, its registry and the resolution
-  of records through it work on the read side (phase 2 of the rc6 parity programme, below), with the space
-  binding and `reloadRegistry:`; installing a module, and a space adopting the list of its own install, wait
-  for phase 5. No symbol kind (`@sym`).
+- The runtime registry is read (phase 2) and installed from Smalltalk (phase 5): a database's module list, its
+  registry, the resolution of records through it, the space binding with `reloadRegistry:`, `installModule:` and
+  the space's adoption of the list of its own install. No symbol kind (`@sym`).
 - No portable pager tokens, no `resumePager:`, no residency (snapshot references as bytes exist): a
   pager lives in one process ([chapter 19](tutorial/19-ordered-reads-and-pages.md)). No query
   result cache, no `GroupBy` / `Agg`, `Join`, `Unnest` or `ValuesScan`, no computed values,
@@ -147,11 +150,11 @@ Not tested, or not proven:
   vectors, the seeded sequences and a few dozen hand-picked edge values.
 - **Other `proto_db` releases.** The reference is `proto_db` `v2.0.0rc6`, at its protocol 17 for the
   cluster. Other releases are not tested as writing partners: `v2.0.0rc4` and earlier refuse the version-7
-  roots protoBaseST publishes. protoBaseST writes what rc6 writes without a semantic write: version-7 roots
+  roots protoBaseST publishes. protoBaseST writes version-7 roots
   over format-4 segments (version 8 roots and segments of version 5 to 8 when a record of those formats is
   written, phase 5 Task 5), standalone and in a cluster (`tests/unit/root_format7.st`; the legacy rc4 reads
-  keep `env_rc4.sh`, decision P4-92). A directory is shared for writing with rc6 outside the semantic
-  layer's writes (phase 5). A protoBaseST node and an rc6 node read each other's messages
+  keep `env_rc4.sh`, decision P4-92). A directory is shared for writing with rc6, the semantic
+  layer's writes included (phase 5; the crossed tests of the write cases, below). A protoBaseST node and an rc6 node read each other's messages
   (`tests/interop/protocol_refusal_both_ways.sh`); a mixed cluster stays a non-goal, untested across
   implementations. The model was first proposed in
   [proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md).
@@ -179,29 +182,17 @@ Not tested, or not proven:
   the catalog objects and their updates since Task 7 (decision P5-28: `installModule:`, `setCatalogObject:to:`, the
   add-if-absent merges of the registry roots and the space's adoption of a committed list), and what writes the
   semantic catalog an install writes since Task 8 (decision P5-30: the `__semanticCatalog` root composed at the call,
-  rc6's install checks, the merge under the root), and what writes the rest as the semantic layer does (statements,
-  data extensions, the audit parts of an install that evaluate keys, invariants or identity over stored records,
-  refused under those features' gate texts) is the later tasks of phase 5. `PBResolution` keeps
+  rc6's install checks, the merge under the root), and the later tasks of phase 5 write the rest as the semantic layer does (statements, data extensions, and the
+  audit parts of an install that evaluate keys, invariants or identity over stored records). `PBResolution` keeps
   no linearization cache and no per-name position cache (`proto_db` caches linearizations per context and positions
   per linearization entry, `resolution.py` spec section 9; decision P2-17): each lookup past the own attributes
   computes its linearization and walks it again; a performance matter, not an answer. `proto_db`'s Python-members
   check (`resolution.py` `_check_python_members`, a class member that hides a registry definition, refused) is not
   run: the object view has no application members, and the definitions its own selectors hide are listed by
   `PBRegistry >> shadowedNames` and read through `at:` (decision P2-19). A semantic session over a transaction reads
-  (phase 5, Task 6); its writes, and `PBBoundIntent >> invoke:`, pass the write gate (`PBSemanticWriteGate`,
-  decision P5-27), which refuses each with `PBNotSupportedError semanticGateText:task:` until the task of phase 5
-  that ports its check (installs and catalog objects pass since Task 7, an install that writes the semantic
-  catalog since Task 8; create, update, link and unlink and the maintained aggregates they move since Task 9, for
-  the types whose writes reach no feature still refused); relate, unrelate, supersede, keys, periods, identity,
-  lineage and the end indexes since Task 10; invoke, invariants, relationship invariants and version binding Task 11; audit,
-  warned and audited rules, the rule and verified-query statements and the commit and write reports since Task 12
-  (decision P5-40); notes, the acceptance policy and the
-  other statement kinds since Task 13; reclassify, declared types and data types since Task 14 (decision P5-41);
-  migrations, promote,
-  backfill, extensions and data extensions since Task 15 (decisions P5-39, P5-42), with the audit of a statement
-  change over the stored data; abstract, complete, disjoint, bounds, enumerations and transitions since
-  Task 16 (decision P5-43; the table in [the reference](reference.md#the-loading-rule-and-the-semantic-session-pbsemanticstore-pbsemanticsession);
-  see [deviations](deviations.md#transactions-and-storage)). Of the
+  (phase 5, Task 6) and writes (Tasks 7 to 16), as do installs, catalog objects, the acceptance policy, backfills
+  and `PBBoundIntent >> invoke:`; each passes the write gate (`PBSemanticWriteGate`, decisions P5-27 and P5-46),
+  whose keys are all enabled. Of the
   runtime registry, the C3 resolution over object parents (`PBResolution`, phase 2 Task 3), the module declarations
   and the registry built from them (Task 4), and resolution through registry names, positions `{k. j}` and super-send
   starts (Task 5), the registry roots and a snapshot's registry (Task 6), and the module spelling with the object view
@@ -228,7 +219,7 @@ Not tested, or not proven:
   'confirmed' }`, a new record that updates the target. The module
   declarations do not port `proto_db`'s `check_text` on module, registry and definition names (`registry.py`
   `_check_name`): protoST Strings can hold a lone surrogate (`String with: (Character value: 16rD800)` has size 1), so
-  such a name is accepted where `proto_db` refuses it. Nothing writes these names before phase 5, where the codec
+  such a name is accepted where `proto_db` refuses it. Where such a name is written, the codec
   refuses lone surrogates. Two modules of the corpus are not shipped; test fixtures only: `library_model`
   (`examples/tutorial/semantic/01a_your_first_model.py`) and `erp_priced`
   (`examples/tutorial/semantic/08_one_question_one_tree.py`) are declared inside a chapter script, not in a module
@@ -284,7 +275,7 @@ Not tested, or not proven:
   (`aSnapshot view:`, `linearization`, `resolve:`) over the snapshot's own registry, so the point where the
   registry is needed, and refused, is the library's (P2-2). Since Task 13 it also checks, on both sides, that the two
   databases listing one module set in two orders (`semantic/05_modules_and_composition` and `07_history`) build the
-  same registry and that their objects answer alike; installing in two orders is phase 5. The whole run takes about 3 minutes, so it needs no `PBST_RC6_CORPUS_FULL` gate.
+  same registry and that their objects answer alike; installing in two orders from Smalltalk is section 4 of chapter M8. The whole run takes about 3 minutes, so it needs no `PBST_RC6_CORPUS_FULL` gate.
 - **Phase D of the cluster (peer fetch):** the fetch service, `commit_query`, their read capping
   after a lease expires (R212) and the `unknown` answers of a member that cannot tell (R240L,
   R234L-R245L) are not ported; the port ignores `fetched` and `commit_info` at DEPTH = 0. Nor
@@ -376,11 +367,11 @@ Not tested, or not proven:
 | Query result cache | Deferred (spec 3.2, ruling IQ3) | An optimisation whose soundness rests on the key covering everything a result depends on (`cache.py:1-49`); its value at protoST's speed is unmeasured, and a wrong key answers wrongly and silently. | Every query is planned and run. What would close it: a port with `proto_db`'s soundness property tests (`tests/property/test_query_cache_soundness.py`). |
 | `GroupBy` / `Agg`, `Join`, `Unnest` (`select_many`), `ValuesScan` | Deferred (spec 3.2, ruling IQ3) | Execution operators, not optimisation: no index is involved and the planner never chooses them. | Programs aggregate or join the rows themselves. What would close it: a follow-up task list over the same plan classes. |
 | Computed values, `startswith` / `endswith`, field-to-field comparison | Deferred (spec 3.2, ruling IQ3) | In `proto_db` they are not terms: they always become a `PythonFilter` (`linq.py:37-46`). | A block predicate through `where:` does the same job, as a `BlockFilter` that never uses an index. |
-| The model layer (catalog, `describe`, model queries, statements, agent operations) | Read side done in phase 3 (Tasks 11 to 19); the chapters' programs run (Task 20); writes are phase 5 | Phase 0 wrote the model track's chapters and placeholder programs; phase 3 (protoBaseST 0.5.0) reads the model: the semantic session (Tasks 11 to 15), the agent's read side (Task 18) and the model view `aSnapshot model` with its query spelling and description objects (Task 19, `src/protobase/model.st`, `modelquery.st`). Phase 2 wrote chapter M8 and the runtime registry its examples 1 and 3 and its exercises read. Design: [rc6 parity](superpowers/specs/2026-12-18-rc6-parity-design.md). | The programs of M0 to M6 and M8 run under `examples/model/run_with_erp_database.sh` and `run_with_modules_database.sh`, which build their databases with `proto_db` (decision P3-45). |
+| The model layer (catalog, `describe`, model queries, statements, agent operations) | **Done**, the agent operations beyond the read side excepted (phase 6): read side in phase 3 (Tasks 11 to 19), writes in phase 5 | Phase 0 wrote the model track's chapters and placeholder programs; phase 3 (protoBaseST 0.5.0) reads the model: the semantic session (Tasks 11 to 15), the agent's read side (Task 18) and the model view `aSnapshot model` with its query spelling and description objects (Task 19, `src/protobase/model.st`, `modelquery.st`). Phase 2 wrote chapter M8 and the runtime registry its examples 1 and 3 and its exercises read. Design: [rc6 parity](superpowers/specs/2026-12-18-rc6-parity-design.md). | The programs of M0 to M6 and M8 run under `examples/model/run_with_erp_database.sh` and `run_with_modules_database.sh`, which build their databases with `proto_db` (decision P3-45); those of M7, M9, M10, M12 and M8's install program write their own. |
 | `to_planner(tree)` and semantic queries | **Done** in phase 3, Tasks 14a, 14b and 15 | `PBExpressionEvaluator toPlanner:defaults:` translates a tree into planner terms as rc6's `to_planner` (decision P3-23), and `PBSemanticSession query:` answers rc6's `query` with the origins `root`, `cell`, `via` and `extent`, `where` (planned over a stored end's indexes where rc6 plans it), `of_type`, `order_by`, `limit` and `select`, at the session's or the query's own `valid_at` (`PBSemanticQueryEngine`, `src/protobase/semquery.st`), and `aggregate` (`sum`, `count`, `min`, `max`, `avg`, exact through `PBDecimalMath`) with `group_by` and the `skipped_unknown` caveat (Task 14b, P3-24). The evaluator (Task 7) evaluates every tree as in rc6, every computed attribute and aggregate is evaluated when read (Tasks 7 and 12b, P3-20), and valid time and lineage are read (Task 13). | `since`, the refusals before reading, the rule and definition caveats and `diagnostics` are answered too (Task 15, P3-25); the agent surface (`operations.query`, `check_query`) is Task 18's. A computed value defined in Python is refused for good (P3-4), in a query too. A record read under a registry alone (no session, no view) reaches no cell, as rc6 without a reader: `PBUserError` "... pass a reader that reads cells". |
 | Intents run in a session; a semantic class's instance and its implicit parent | **Done**: the implicit parent in phase 3 (Task 12a); intents in phase 5, Task 11 | Phase 2 declares intents and types (S1-D, Task 9d) and resolves records that name a type in their persisted parents. An entity version of a semantic session is resolved with its implicit parents (Task 12a, decision P3-19); a record read outside a session (an object view) is not. Reading an intent off an entity version answers a `PBBoundIntent`, which binds a call's arguments as rc6 binds them (Task 19, decision P3-37); an intent runs in a session over a transaction since phase 5, Task 11 (decision P5-38). | An intent reached through a view is refused with `PBUserError` "The intent '<name>' of '<type name>' is invoked on a version obtained from a SemanticSession; this version was not". |
 | The implicit parent of a record read outside a semantic session (an object view) | **Done** in phase 5, Task 14 (G4, decisions P5-16 and P5-41) | rc6 gives every instance of a semantic class its implicit parent in any read. A plain object view (`aSnapshot view:`, `aTransaction view:`, `aSpace view:`) now gives an entity record its type's implicit parents from the verified catalog of the version the reader reads: the type name, then a data type's supertypes; a `PBEntityRecord` of a type no catalog describes takes its type name, as `PBEntityReader class >> codeImplicitBlock` computes it. The catalog is the one rc6's record classes are built from: a transaction's view reads the catalog its session composes, its own accepted data types included (rc6 builds the data classes of the transaction's model, session.py:236); a snapshot's view its version's; a space's view those of the current versions of the databases bound to its fallback's module set (rc6's data classes are the process's). Crossed with rc6 in the declaring transaction and through the space (`tests/unit/data_types_write.st`, the case `implicit_parents_of_a_data_type_in_the_declaring_transaction_and_through_the_space`, in the three modes). | A space's view reads the current versions of the bound databases, where rc6's classes are those of the versions the process has read: the two differ only for a data type retired since (retirement is Task 15's). |
-| The loading rule over a stored catalog | **Done** in phase 3, Task 11 (`PBSemanticStore`, `src/protobase/semstore.st`) | Phase 2 reads a version's `__semanticCatalog` as `proto_db`'s `from_atoms` reads it (P2-9, P2-16, Task 9c: `PBCatalogItems`), and Task 8 checks the model (`PBCatalogModel fromCatalog:`). Task 11 adds `verified_model`: the stored catalog checked without the code (its expressions, the composition of its modules, its code layer, its statements in force), the listed modules against its module set, and each module's stored item against the code of the module in this image, with D87's strength rules and R263's refusal. A semantic session (`aSnapshot semanticSession`) verifies at its first read and refuses a database listing a module with no Smalltalk version there (F27, P2-2). Checked against the 130 calls rc6's own tests make into it (`tests/unit/semantic_loading.st`) and every catalog, describe, list_entities, version and verified_queries call of the rc6 corpus, none held out since the Q4 list emptied (P3-30; `tests/interop/rc6_semantic_replay.sh`). | A verified model is kept in the space under the pointers it was verified from (P3-18), where rc6 keeps it per process, and a session keeps its schema and migration items (P3-50); `listEntities:` folds case with Python's full `str.casefold` (`PBCaseFolding`, a generated table). A transaction's session, which sees its own installs and statements, is phase 5's. |
+| The loading rule over a stored catalog | **Done** in phase 3, Task 11 (`PBSemanticStore`, `src/protobase/semstore.st`) | Phase 2 reads a version's `__semanticCatalog` as `proto_db`'s `from_atoms` reads it (P2-9, P2-16, Task 9c: `PBCatalogItems`), and Task 8 checks the model (`PBCatalogModel fromCatalog:`). Task 11 adds `verified_model`: the stored catalog checked without the code (its expressions, the composition of its modules, its code layer, its statements in force), the listed modules against its module set, and each module's stored item against the code of the module in this image, with D87's strength rules and R263's refusal. A semantic session (`aSnapshot semanticSession`) verifies at its first read and refuses a database listing a module with no Smalltalk version there (F27, P2-2). Checked against the 130 calls rc6's own tests make into it (`tests/unit/semantic_loading.st`) and every catalog, describe, list_entities, version and verified_queries call of the rc6 corpus, none held out since the Q4 list emptied (P3-30; `tests/interop/rc6_semantic_replay.sh`). | A verified model is kept in the space under the pointers it was verified from (P3-18), where rc6 keeps it per process, and a session keeps its schema and migration items (P3-50); `listEntities:` folds case with Python's full `str.casefold` (`PBCaseFolding`, a generated table). A transaction's session, which sees its own installs and statements, came with phase 5 (Task 6). |
 | `RepeatedKeysDictionary` writes | Not a goal (unchanged) | A non-goal of the prototype; an indexed one is refused as before. | Its own task. |
 | Collection `rebuilt` (misfiled format-3 repair) | Deferred (spec 3.2) | A repair tool for damage format 3 left; `validate` reports it (`PBMisfiledError`). | Nothing repairs a misfiled collection. What would close it: a port with `validate`'s misfiled checks, if a real format-3 database needs it. |
 | Vector indexes and vector search | **Done** in 0.4.0 (Addendum V); excluded from 0.3.0 (spec 3.3) | In 0.3.0 a collection with a vector index was read only from protoST. | Such collections are written and searched since 0.4.0 ([chapter 20](tutorial/20-vector-search.md)). |
@@ -444,8 +435,8 @@ which protoBaseST keeps on purpose, and the row says so.
 
 | Limit | Chapters | Kind | Why, and what closes it |
 |---|---|---|---|
-| Running the programs needs Python | M0 to M6 | Gap: phase 5 | The programs run (phase 3), but the databases they read are written by `proto_db` 2.0.0rc6, in Python (`examples/model/build_erp.py` and `build_python_rule.py`). `examples/model/run_with_erp_database.sh` builds them with the pinned rc6 venv (`tests/interop/setup_venv_rc6.sh`) and runs every program of M0 to M6; it skips without the venv. Writing the model from Smalltalk (phase 5) lets a program build its own database. |
-| The programs only read | M3, M4, M6 | Gap: phase 5 | Writing the model from Smalltalk is phase 5 (protoBaseST 0.7.0). Installing a module (Tasks 7 and 8) and creating, updating, linking and unlinking entities with their maintained aggregates (Task 9) and relating, unrelating and superseding relationship atoms with their keys, periods and lineages (Task 10) are done for a model whose rules protoBaseST checks; the ERP model the chapters read declares invariants, checked since Task 11 (M7's example 2 writes it), and enforced enumerations, checked since Task 16 (M12's programs write it); the databases these chapters read are still built by `proto_db`, in Python, by `examples/model/build_*.py`. |
+| Running the programs needs Python | M0 to M6, and M8's examples 1 to 3 and exercises | By choice (decision P3-45) | These chapters start from a database `proto_db` 2.0.0rc6 writes (`examples/model/build_erp.py`, `build_python_rule.py` and `build_modules.py`), to show one database read from two languages. `examples/model/run_with_erp_database.sh` and `run_with_modules_database.sh` build them with the pinned rc6 venv (`tests/interop/setup_venv_rc6.sh`) and skip without it. The programs of M7, M9, M10, M12 and M8's install program write their own database from Smalltalk and need no Python. |
+| The programs of the reading chapters only read | M0 to M6 | By choice | Each shows a question over a database that already holds its history. Writing the model from Smalltalk is chapters M7 to M10 and M12 (phase 5). |
 | A computed value written as a Python function is described, never evaluated | M4 | By design (decision P3-4) | protoBaseST runs no Python. A module declares it with `PBComputedDescriptor named:languages:with:` (decision P3-11), and `describe:` shows such a value as `proto_db` does (`languages` `python`, no `ast`); reading it is refused with `PBNotSupportedError`, which names Python. A value with a rule in the model's language is evaluated. |
 | The programs do no decimal arithmetic themselves | M0, M1, M4 | Gap: protoST | protoST's `Decimal` parses, compares and prints, and has no arithmetic; protoBaseST's own arithmetic (decision P3-1, phase 3) serves the database's rules, and a protoST proposal follows. The M4 programs ask the database to add and divide, and compare printed digits; the M0 and M1 programs, which add their own copies of a figure, add and subtract with `PBDecimalMath exactAdd:to:` and `exactSubtract:from:`. |
 | The rule language is small | M4 | By design (`proto_db`) | Attribute paths, constants, `+ - * /`, comparisons, `and`, `or`, `not`, sums and counts over a relation: `proto_db`'s language, which both implementations evaluate the same way. A figure that needs more is a function in one language, which only that language runs. |
@@ -454,7 +445,7 @@ which protoBaseST keeps on purpose, and the row says so.
 | A relationship's period is read at a date by navigation only | M3, M5 | Gap: a later chapter | The price agreements M3 and M5 read have periods; M5 shows the caveat of a question without a date. A session opened at a date (`validAt:`, Task 13) navigates the agreements that hold then and follows lineages; a query at a date, and the caveat of one without a date, came with Tasks 14a and 15 (0.5.0), and chapter M6 teaches them. |
 | One figure per question | M5 | By design (`proto_db`) | A query holds one aggregate; two figures are two queries over one snapshot, and a ratio is two queries and one division (`proto_db`'s query reference; decision P3-6). |
 | A question's checks cover what the model states | M5 | By design (`proto_db`) | A question that can never hold, or compares kinds that never compare, is refused; a value the model lists but does not enforce gets a warning. A well-formed question that asks the wrong thing is not caught: no model knows what the asker meant. |
-| A currency the model does not record is not checked | M5 | By design (`proto_db`), a model choice | An order's total is in `currency:order`, a unit whose source the model does not store, so every sum of totals carries the `mixed_units` warning "unit not checked". Recording the currency is a change to the model, written from Python until phase 5. |
+| A currency the model does not record is not checked | M5 | By design (`proto_db`), a model choice | An order's total is in `currency:order`, a unit whose source the model does not store, so every sum of totals carries the `mixed_units` warning "unit not checked". Recording the currency is a change to the model. |
 | The assistant's `history` operation | M6 | Gap: phase 6 | M6 reads the versioned history a program reads (`snapshotAt:`, `since:`, `validAt:`, `lineageOf:`, phase 3). The agent operation that lists the history of a term for an assistant is phase 6 (protoBaseST 0.8.0, planned). |
 | Stored records are not rewritten after a migration | M6 | **Done** in phase 5, Task 15 (decision P5-42) | A migration is applied when a record is read (phase 3, Task 10); `aDatabase backfill: anId attributedTo: anAttribution batch: n` rewrites the records in the new shape, one commit per batch, and makes the migration `complete` when nothing is left to convert, as rc6's `migrations.backfill` (`tests/unit/backfill.st`). |
 | A lineage is a chain | M6 | By design (`proto_db`) | One fact is succeeded by one fact (`supersede`); splitting or merging lineages is not built in `proto_db` 2.0.0rc6 either. |
@@ -522,8 +513,6 @@ In the order the cost of the omission is felt:
 4. Speed of the record and node paths, which is protoST VM work more than library work.
 5. For the cluster: Phase D (tiered storage), once Phases A-C are reviewed, and pipelined permits
    if the measured throughput matters to someone.
-6. Installing registry modules from Smalltalk (the registry's write side, phase 5); the read side ships
-   (phase 2).
 
 Carried to phase 3 from the reviews of phase 2 (each is phase-3 work, recorded here so it outlives the
 phase-2 working notes):

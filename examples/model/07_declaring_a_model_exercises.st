@@ -7,8 +7,8 @@ Import from: '../tutorial/_lesson'.
 
  What it shows: the exercises of the chapter, checked.
 
- It creates its own database in a new temporary directory and writes it from Smalltalk. It is written
- against the planned write spelling S5-W and is pending: the expected values have not been run.
+ It creates its own database in a new temporary directory and writes it from Smalltalk. It writes
+ through the write spelling S5-W (phase 5).
  Run it: STPATH=<repository>/src protost 07_declaring_a_model_exercises.st"
 
 | lesson dir space db view customer |

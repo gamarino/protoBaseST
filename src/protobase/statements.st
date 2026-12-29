@@ -51,7 +51,7 @@ transaction nil and orders after every stored one. Every map built here is a PBI
 (decision P3-12), and a stable sort keeps rc6's order among statements of one commit order.
 
 The writes (propose, accept, replace, retract, withdraw, the checks of a statement before it is written, the
-acceptance policy) are phase 5's; coverage and attributions read the history and are Task 15's and 18's."
+acceptance policy) are further down (phase 5, Task 13)."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.

@@ -65,7 +65,7 @@ or [:this :arg :keywords | ...] for one, [:this :arg :keywords | ...] for more (
 arg, the others in the Dictionary). Through a view its arguments are bound first (PBIntent >> bind:, proto_db's
 inspect.Signature.bind with its texts, classes.py:441-451), then it is refused as proto_db refuses a call off a
 semantic session (classes.py:454-466): PBUserError 'The intent <name> of <type name> is invoked on a version obtained from a
-SemanticSession; this version was not'. Running an intent is phase 5.
+SemanticSession; this version was not'. A session over a transaction runs it (intents.st).
 
 PBInvariant is first declared by exprtext.st for nameOf:. It is declared again here with its instance variables,
 and its class-side nameOf: is defined again after that declaration, since protoST drops a class's methods when a
@@ -1311,7 +1311,7 @@ PBIntent >> origin
 PBIntent >> name
   ^ name.
 
-"The block that implements it (run in phase 5)."
+"The block that implements it (run by intents.st)."
 PBIntent >> block
   ^ block.
 
@@ -1330,7 +1330,7 @@ PBIntent >> numArgs
 "An intent reached through a view: its arguments are bound first, as proto_db's IntentInvoker binds them before
  it invokes the intent (classes.py:425-430), so a call that does not bind is refused with the bind error (see
  bind:); a call that binds is refused as proto_db refuses a call on a version no semantic session gave
- (classes.py:454-466). Running an intent is phase 5."
+ (classes.py:454-466). A session over a transaction runs it (intents.st)."
 PBIntent >> value: aReceiver value: aPBCall
   self bind: aPBCall.
   ^ PBUserError signal: 'The intent ' , (PBDeclarationChecks repr: name) , ' of '

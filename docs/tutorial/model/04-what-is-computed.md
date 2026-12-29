@@ -384,10 +384,8 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
   [Running the programs](README.md#running-the-programs) says what to install
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 - **It only reads.** No program changes a line to watch the total move; the data was written by
-  `build_erp.py`, in Python, and the database moved the totals then. protoBaseST writes from Smalltalk too
-  (`create:with:`, `update:with:`, `link:role:to:`), and moves a maintained aggregate as `proto_db` does, for a model
-  whose rules it checks; some of the ERP model's rules are not checked yet, so its data is still written in Python
-  ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
+  `build_erp.py`, in Python, and the database moved the totals then. A Smalltalk write moves a maintained
+  aggregate as `proto_db` does (`create:with:`, `update:with:`, `link:role:to:`, chapter M7).
 - **A figure written as a Python function is described, never worked out.** protoBaseST refuses to read it,
   naming Python, wherever it is read; only a Python program that loads its module gets the value
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
@@ -402,7 +400,7 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
   ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5
-(0.7.0) of the rc6 parity programme. Exact division is `proto_db`'s decision D79, a sum answered in the declared type of its term D89, and a
+(planned as 0.7.0) of the rc6 parity programme. Exact division is `proto_db`'s decision D79, a sum answered in the declared type of its term D89, and a
 Python-only computed value its R276 (`proto_db/semantic/descriptors.py` at `v2.0.0rc6`). The refusal and its
 text are gate answer Q6 (decision P3-4, spelling S3-P), and decimal arithmetic in protoBaseST gate answer Q7
 (P3-1). The aggregates use spelling S3-Q as decision P3-6 amended it: one `PBAggregate` per query, its term a

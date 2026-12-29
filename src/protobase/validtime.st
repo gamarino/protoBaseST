@@ -7,7 +7,7 @@ catalog declares, {start, end, kind}: the names of the two fields that bound it 
 A record holds at an instant t when start <= t < end, an absent end open and an absent start never holding. A lineage
 (D111) joins the records that succeed one another in the world: the cell of a superseded record holds its successors
 under the key '~successors', and the cell of a successor its predecessors under '~predecessors' (tuples of handles,
-written by supersede, a write of phase 5).
+written by supersede).
 
   PBPeriods class >> boundsOf: aRecord period: aPeriod
       { start. end } of aRecord's period as stored, each nil when it holds no value (nil, MISSING, UNKNOWN or

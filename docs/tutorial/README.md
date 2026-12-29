@@ -20,9 +20,9 @@ judge it.
 Read [the model track](model/README.md) first. It teaches one habit, to answer a question about the
 business by asking the model before reading the code, and it starts from a database that Python wrote.
 The [concept guide](../concepts/README.md) says its seven ideas without code; read it before the track or
-alongside it. The track is drafted (chapters M0-M6 and M8): their programs run on protoBaseST 0.6.0
-(M8's example 2 included), against databases `proto_db` 2.0.0rc6 writes, so they need the rc6 venv; the
-model is read, not yet written.
+alongside it. The track is drafted (chapters M0 to M10 and M12) and their programs run. M0 to M6 and most of
+M8 read databases `proto_db` 2.0.0rc6 writes, so they need the rc6 venv; M7, M9, M10 and M12 write the model from
+Smalltalk and need no Python (in this source tree, not yet in a release: planned as 0.7.0).
 
 For storage, concurrency, the cluster and queries, the chapters below are the tutorial to read. If you
 have not read Smalltalk before, [Reading the Smalltalk](model/reading-smalltalk.md) is a short key to

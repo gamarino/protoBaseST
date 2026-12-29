@@ -10,8 +10,8 @@ writes the **same on-disk format**, so one database directory can be shared by P
 2 to 8, and so reads and writes the spaces rc6 writes (formats 5 to 8). 0.5.0 reads them and does not
 write them. In
 them it reads the runtime registry, resolving records through the registry modules a database lists, whose
-Smalltalk versions ship in `src/protobase/modules/` (installing a module waits for 0.7.0, phase 5 of the
-rc6 parity programme). It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
+Smalltalk versions ship in `src/protobase/modules/`. This source tree also writes that model, semantic
+writes included (not yet released; planned as 0.7.0). It has `proto_db`'s API translated to Smalltalk, and `proto_db`'s
 transaction semantics: snapshot isolation, preconditions checked at commit (what each operation of a
 transaction relied on: a key, an element, a cell, a range of keys, a whole collection; serializable for
 what was read), mutable cells, retries ([the model on one page](docs/concepts/08-preconditions.md)).
@@ -42,8 +42,7 @@ publish roots of version 7, so `proto_db` rc6 reads and writes what protoBaseST 
 what rc6 wrote. The upgrade of a space is one way: `proto_db` rc4 and earlier refuse a version-7 root, and
 protoBaseST 0.5.0 reads it and refuses to write it. The writes that need the checks of
 `proto_db`'s semantic layer (the writes of a semantic session over a transaction, invoking a bound intent) are
-refused by the write gate, each naming the task of phase 5 that ports its check
-([docs/deviations.md](docs/deviations.md)). Start with
+refused by 0.6.0; this source tree has them (below). Start with
 [chapter 5](docs/tutorial/05-transactions-and-conflicts.md) and
 [chapter 6](docs/tutorial/06-blind-writes.md).
 
@@ -97,8 +96,17 @@ transaction, before the commit, so a cluster's lease does not bound it. Start wi
 **The semantic layer, read side (0.5.0).** protoBaseST reads the model `proto_db` `v2.0.0rc6` keeps in a
 database: its catalog, statements and migrations, entity versions and their roles, valid time and lineage,
 semantic queries, the agent's read operations and the model view of the tutorial's model track. The answers are
-compared with rc6's recorded ones. Nothing writes semantic state yet (0.7.0). Start with the
+compared with rc6's recorded ones. 0.5.0 writes no semantic state. Start with the
 [model track](docs/tutorial/model/README.md).
+
+**The semantic layer, write side (not yet released; planned as 0.7.0).** A transaction's semantic session
+installs modules, creates and links entities, relates them, runs intents, proposes and accepts changes of
+meaning, declares kinds as data and migrates stored records. Each write is checked as `proto_db` rc6 checks it,
+at the operation and at commit, and a refused write writes nothing; rc6's refusals of the phase's recorded cases
+are crossed in both languages, with the same class and text ([docs/deviations.md](docs/deviations.md)). Chapters
+M7, M9, M10 and M12 of the [model track](docs/tutorial/model/README.md) write the model from Smalltalk, and the
+[G6 demonstration](examples/model/G6.md) has both languages answer about one database across a change of the
+model.
 
 ## What it shows
 
@@ -234,7 +242,7 @@ queries, go to the storage tutorial: the rows from "The tutorial, chapters 1-12"
 
 | Read | What you learn |
 |---|---|
-| [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0-M6 and M8 are drafted: why a model, asking it, things and kinds, relations and roles, what is computed, asking well, history, and modules that extend a kind. Their programs run (protoBaseST 0.6.0), against databases `proto_db` 2.0.0rc6 writes (with the rc6 venv). Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
+| [The model track](docs/tutorial/model/README.md) **(draft)** | Chapters M0 to M10 and M12 are drafted: why a model, asking it, things and kinds, relations and roles, what is computed, asking well, history, declaring a model, modules, rules, changes of meaning, and time and identity. Their programs run; M0 to M6 and most of M8 need databases `proto_db` 2.0.0rc6 writes (with the rc6 venv). Read the [concept guide](docs/concepts/README.md) before it or alongside it. |
 | [The concept guide](docs/concepts/README.md) **(draft)** | Seven ideas without code, and one page on how concurrent transactions are checked (copies and drift, things and kinds, relations, rules, meaning that changes, one truth for many consumers, modules and extension), in plain words, before any term. |
 | [The tutorial, chapters 1-12](docs/tutorial/README.md) | A single process: first commit, values and versions, records, collections and queries, transactions and conflicts, writing without reading, mutables and history, bytes, actors, crash recovery, Python interop, refusals. |
 | [Cluster mode, chapters 13-16](docs/tutorial/13-cluster-concepts.md) | Several processes sharing one database: [the ideas](docs/tutorial/13-cluster-concepts.md), [a three-node cluster](docs/tutorial/14-a-three-node-cluster.md), [failures and recovery](docs/tutorial/15-failures-and-recovery.md), [operating a cluster](docs/tutorial/16-operating-a-cluster.md). |

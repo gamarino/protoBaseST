@@ -1,7 +1,8 @@
 # M8. Modules and extension
 
-> **Status:** the programs of this chapter run, against a database Python wrote. Installing a module from
-> Smalltalk is not built yet.
+> **Status:** draft. Every program of this chapter runs: examples 1 to 3 and the exercises against a database
+> Python wrote, and section 4, on installing, against databases it writes from Smalltalk (in this source tree,
+> not yet in a release: planned as protoBaseST 0.7.0).
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · concept
 page: [Modules and extension](../../concepts/07-modules-and-extension.md) · previous:
@@ -9,7 +10,7 @@ page: [Modules and extension](../../concepts/07-modules-and-extension.md) · pre
 [M9, Rules and how strongly](09-rules-and-how-strongly.md).
 
 Programs: [examples/model/](../../../examples/model/README.md), the five files
-`08_modules_and_extension_*.st` (the fifth, on installing, is a draft).
+`08_modules_and_extension_*.st` (the fifth installs modules from Smalltalk).
 
 M1 called a module a named unit of a model, written as code and installed into the database. M2's third
 example met one, `erp_unknown`, that added a fact, `expected_close`, to a kind another module had declared.
@@ -410,10 +411,10 @@ Smalltalk version here). As in Python, reading the stored records themselves nee
 database opens: the refusal comes at the first lookup that needs the modules, here the `registry` the
 program asks for.
 
-### 4. Installing a module, in two orders (draft)
+### 4. Installing a module, in two orders
 
-Until now the databases were written by Python, which installed the modules. From protoBaseST 0.7.0 a
-Smalltalk program installs them too, with `installModule:` on a transaction. Installing writes the module's
+Until now the databases were written by Python, which installed the modules. A Smalltalk program installs
+them too, with `installModule:` on a transaction. Installing writes the module's
 name to the database's list (with `base` first, and any module it depends on that the list lacks) and the
 descriptions of what it declares. The code stays in each program; only names and descriptions are stored.
 
@@ -713,17 +714,17 @@ lesson check: 'exercise 3, a miss' isTrue: (entry resolve: 'zz_missing') isMiss.
   (`descriptors`), and protoBaseST compares what it declares with the catalog record `proto_db` stored for
   the module. A deal read through a snapshot's `model` reads its facts through the kind and computes
   `expected` (example 2). Declaring a whole model in Smalltalk and installing it is chapter M7.
-- **It only reads.** Installing a module, writing a module list or a catalog object is not built yet
-  (chapter M7 will show it); the database here was written by `build_modules.py`, in Python. A record with
-  parents is built in memory; saving one is refused ([`not-done.md`](../../not-done.md)). For the same
-  reason a space adopts a new list only through `reloadRegistry:`.
+- **A record with parents is built in memory here.** The examples build one to show the lookup and write nothing
+  into the database Python wrote. Saving such a record is an ordinary write, which this chapter does not show.
+- **A space follows its own installs.** A module list your program installs through a space is adopted by that
+  space at the commit; only a list another program installed needs `reloadRegistry:`.
 - **The code is per language.** The database stores module names, not code. The Smalltalk `erp_crm` and
   the Python `erp_crm` are two programs kept in step by people. protoBaseST compares what they declare
   (names, dependencies, registry names, definitions and descriptors) with Python's, and, for `erp_labels`'
   label, what the method answers on the records `proto_db`'s recorded answers cover; `erp_crm`'s label
   answers what Python's does on deal 1 (example 2, "6000.0" included). So "one list, two languages, the same order" holds for the
   list and the order; that the two languages' code for one name says the same is up to the people who keep it.
-- **Running the programs needs Python.** The database is written by `proto_db` 2.0.0rc6, so the programs
+- **Running examples 1 to 3 and the exercises needs Python.** Their database is written by `proto_db` 2.0.0rc6, so the programs
   that read it skip when `PROTOBASEST_MODEL_MODULES` is not set. `examples/model/run_with_modules_database.sh`
   builds the database with the pinned `proto_db` (`tests/interop/setup_venv_rc6.sh`) and runs every program of
   this chapter that reads it, and checks the section on a second writer against a real one; the test runner
@@ -732,7 +733,7 @@ lesson check: 'exercise 3, a miss' isTrue: (entry resolve: 'zz_missing') isMiss.
   Python: the test runner runs it directly.
 
 *For maintainers:* reading a deal as one of its kind is phase 3 (protoBaseST 0.5.0) and installing is phase 5
-(0.7.0) of the rc6 parity programme; a name the catalog does not describe and the deal's modules define (its
+(planned as 0.7.0) of the rc6 parity programme, Tasks 7 and 8; a name the catalog does not describe and the deal's modules define (its
 `label`, its `currency`) is answered through the deal's modules as `proto_db` answers it, decision P3-46. The
 module spelling is decision
 P2-1, `PBCodec pyStr:` decision P2-22, a miss answering nil decision P2-18, and this chapter's learner

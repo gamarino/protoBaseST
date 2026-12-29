@@ -1,7 +1,8 @@
 # Deviations and refusals
 
-Current as of protoBaseST 0.6.0. Where protoBaseST differs from `proto_db`, and everything it refuses.
-It writes as `proto_db` `v2.0.0rc6` does without a semantic write: segments of format 4, and of format 5, 6
+Current as of the source tree after protoBaseST 0.6.0, with phase 5's semantic writes (not yet released; planned
+as 0.7.0). Where protoBaseST differs from `proto_db`, and everything it refuses.
+It writes as `proto_db` `v2.0.0rc6` does: segments of format 4, and of format 5, 6
 or 8 for a record of those formats (phase 5, Task 5), and roots of version 7 or above (phase 4, Task 17),
 standalone and in its cluster, which speaks rc6's protocol 17 (Task 20; 16 from Task 19). It reads the
 spaces of `v2.0.0rc6` (formats 2 to 8), the runtime registry and the semantic layer included (see
@@ -242,7 +243,7 @@ explicit.
   *The semantic layer's writes:* `proto_db` checks what its semantic layer writes at commit
   (`transactions.py` 3580 `_check_semantic_commit`, `semantic/constraints.py` 211 `check_commit`: cardinality,
   enforced invariants, relationship keys, lifecycles, periods, the statements in force); raw writes keep the
-  raw rules (`constraints.py` 46-47). protoBaseST ports those checks task by task (phase 5, Tasks 7 to 16); every
+  raw rules (`constraints.py` 46-47). protoBaseST ported those checks task by task (phase 5, Tasks 7 to 16); every
   semantic write passes the write gate (`PBSemanticWriteGate`, decision P5-27), which refused each write with
   `PBNotSupportedError semanticGateText:task:` until the task that ports its check: the writes of a transaction's
   semantic session, installs, catalog objects, the acceptance policy, backfills and `PBBoundIntent >> invoke:`.
@@ -655,8 +656,8 @@ collections with writes, and `PBCountedSet` since Task 22.
   `tests/unit/semantic_query_shape.st` and `semantic_query_aggregate.st`). Aggregates and `group_by` answer as
   rc6's. *Entity versions* (plan Task 12a, decision P3-19):
   `PBEntityReader attribute:of:` reads as rc6's `Operations.attribute`; an intent read off a version answers a
-  `PBBoundIntent`, as rc6's answers a bound intent (plan Task 19, decision P3-37), whose `invoke:` is refused until
-  phase 5 runs intents. *The model view* (plan Task 19, decisions P3-37 to P3-41): an entity version answers its
+  `PBBoundIntent`, as rc6's answers a bound intent (plan Task 19, decision P3-37), whose `invoke:` runs the intent in a
+  session over a transaction and is refused through a snapshot (phase 5, Task 11). *The model view* (plan Task 19, decisions P3-37 to P3-41): an entity version answers its
   catalog's names as unary messages (S3-A, P3-27), and a misspelt name raises `MessageNotUnderstood` where a
   registry view answers nil (P2-18) and rc6's version reads `None` (`record[name]`). A name the catalog does not
   describe but the version's registry defines for its record (a module's method, a data default) is answered as rc6
@@ -726,7 +727,7 @@ collections with writes, and `PBCountedSet` since Task 22.
   semantic session give, where rc6 reads through the reader in force (a context variable); a record read under a
   registry alone reaches no cell, as rc6 without a reader; an intent reached through a view is refused, as
   `proto_db` refuses one called off a semantic session, the type name being the record class's (a parented
-  `PBObject`'s is `proto_db.core.dbobject.DBObject`), and running it is phase 5. *Order*: the elements of an
+  `PBObject`'s is `proto_db.core.dbobject.DBObject`), and it runs in a session over a transaction (phase 5, Task 11). *Order*: the elements of an
   extension are the `descriptors` Array's order, the selector definitions follow in code-point order; Python's
   are the class body's order. *Tests:* `tests/unit/declarations.st`, `tests/unit/descriptor_resolution.st`,
   `tests/conformance/rc6_catalog_modules.st` (the catalog fixture's items equal rc6's),
@@ -862,7 +863,7 @@ collections with writes, and `PBCountedSet` since Task 22.
   has no process cache (P2-17): every snapshot already builds its own registry, and the reload's fresh build
   is the new binding's registry, so there is nothing to invalidate; no failed build is remembered either, so
   the reload has no failure to forget. `test_reload_registry_invalidates_every_cached_registry_of_the_database`
-  is `n/a deviation: P2-13` (its installing half is phase 5's). *Cost:* none in answers: a snapshot after a
+  is `n/a deviation: P2-13` (a space adopts its own installs since phase 5). *Cost:* none in answers: a snapshot after a
   reload resolves with an equal registry, not the identical one.
 - **The root record refusal** is `proto_db`'s `decode_root` sentence ("Undecodable root record"),
   without protoST's MessagePack detail. `proto_db` keeps that detail only as `__cause__`, and
@@ -980,7 +981,8 @@ snapshot answer, checked by the store vectors (`tests/unit/semantic_loading.st`)
   pointers and the registry; 64 entries). protoBaseST keeps the same memo, with the same bound, as an entry of the
   space (`PBSpaceRegistries`), keyed by the two pointers, the space's module directory and the listed module names:
   two spaces over one storage verify each once. rc6's `_CHECKED` (the checks without code, for a transaction's own
-  catalog) has no counterpart until a transaction's session exists (phase 5). A refusal is never kept, as in rc6.
+  catalog) has no counterpart: the pending model of a transaction whose installs write the semantic catalog is
+  never memoized. A refusal is never kept, as in rc6.
   Measured (`perf stat -r 3`, DEV12, protoST 0.17.6): the replay of the chapter-14 space, 200 calls over 18
   sessions, takes 72.4 s (+-0.9 %) with the memo against 99.0 s (+-2.0 %) without it. The module directory in the
   key is the space's, and the image directory reads the loaded classes at each lookup: a file loaded after a model
@@ -994,10 +996,9 @@ snapshot answer, checked by the store vectors (`tests/unit/semantic_loading.st`)
   fixtures, not shipped, which only the semantic replay loads, so their databases are replayed and compared
   ([not-done.md](not-done.md#held-out-for-gate-q4)). A program on protoBaseST that opens such a database is still
   refused.
-- **A session over a snapshot only.** `PBSemanticSession on:` takes a `PBSnapshot`; rc6's session over a
-  transaction, which sees its own installs and statements, is phase 5's: a `PBTransaction` is refused with
-  `PBNotSupportedError`. Anything else is refused as rc6 refuses it, with its text ("A semantic session reads a read
-  snapshot (a Transaction or a Snapshot), not a Database").
+- **What a session reads.** `PBSemanticSession on:` takes a `PBSnapshot` or, since phase 5 (Task 6), a
+  `PBTransaction`, whose session sees its own installs and statements. Anything else is refused as rc6 refuses it,
+  with its text ("A semantic session reads a read snapshot (a Transaction or a Snapshot), not a Database").
 
 ### The agent's read side (phase 3, Task 18)
 

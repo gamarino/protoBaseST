@@ -343,7 +343,7 @@ lesson check: 'exercise 3, the application' is: appIfWon equals: ann pipeline.
   (`tests/interop/setup_venv_rc6.sh`) and runs every program of chapters M0 to M6; the test runner runs that
   script (and not the programs themselves), and skips it without that environment.
 - **It only reads.** No program of this chapter changes the rule or the data. How a change of meaning is
-  made and recorded comes in later chapters, once protoBaseST writes the model.
+  made and recorded comes in chapters M7 to M10, which write the model.
 - **It does not show the model's limits at work.** The operations that report what the database covers,
   which rules a commit broke, or the model as plain sentences, belong to the chapters that teach them.
 
@@ -369,7 +369,7 @@ everything, and a chapter that hid it would teach a false sense of safety.
   that is plausible and false, is stored as given.
 
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) and "writing the model" phase 5
-(0.7.0) of the rc6 parity programme; the read calls are those of
+(planned as 0.7.0) of the rc6 parity programme; the read calls are those of
 `docs/superpowers/specs/2026-12-18-read-api-sketch.md`. The figures are
 `proto_db` 2.0.0rc6's; a "recent `proto_db`" is 2.0.0rc5 or later. A declared, unauthenticated writer is
 `proto_db`'s decision D75 (its `docs/decisions.md`).

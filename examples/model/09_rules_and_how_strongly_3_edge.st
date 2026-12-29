@@ -9,8 +9,8 @@ Import from: '../tutorial/_lesson'.
 
  What it shows: an exception to an operational rule, and the promotion of a rule to a structural one.
 
- It creates its own database in a new temporary directory and writes it from Smalltalk. It is written
- against the planned write spelling S5-W and is pending: the expected values have not been run.
+ It creates its own database in a new temporary directory and writes it from Smalltalk. It writes
+ through the write spelling S5-W (phase 5).
  Run it: STPATH=<repository>/src protost 09_rules_and_how_strongly_3_edge.st"
 
 | lesson dir space db deals |

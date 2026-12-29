@@ -60,9 +60,9 @@ lesson check: 'a cluster directory (no cluster mode here)'
     signals: PBNotSupportedError containing: 'cluster' during: [PBFileStorage path: dir pathString].
 
 "A space proto_db 2.0.0rc6 wrote at format 7 (a copy of a conformance vector) is read and written,
- but a write that proto_db checks in its semantic layer is refused by the write gate until the task of phase 5
- of the rc6 parity programme that ports its check, and the refusal names that check and that task. Entity writes
- are ported (phase 5, Tasks 9 and 10); declaring a migration is not yet (Task 15)."
+ and a write that proto_db checks in its semantic layer is checked here the same way (phase 5 of the rc6 parity
+ programme). On this copy a semantic write is refused for another reason: its database lists a module that has no
+ Smalltalk version in this image, so the model cannot be loaded."
 v7 := FileSystem temp / ('pbst-tutorial-12-v7-' , Smalltalk pid printString).
 v7 deleteAll.
 v7 ensureCreateDirectory.

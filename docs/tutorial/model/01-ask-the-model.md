@@ -382,7 +382,7 @@ lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked
   kinds after it is the one the catalog holds.
 - **It only reads.** No program here states or changes a meaning. How a change of meaning is read
   afterwards comes in chapter M6; how a meaning is changed, who may change it and how the change is recorded
-  come in later chapters, once protoBaseST writes the model.
+  come in chapter M10, which writes it.
 - **The look-up is not a search of every word.** `entitiesMatching:` searches the kinds of thing the
   database describes, by name, label, other names and meaning (example 3). It does not read every
   definition, and it does not guess.
@@ -400,6 +400,6 @@ lesson check: 'exercise 3, a cancelled order is not booked' is: wholesale booked
   guide's [last page](../../concepts/06-one-truth-many-consumers.md) says the same).
 
 *For maintainers:* "reading the model" and "reading the past" are phase 3 (protoBaseST 0.5.0) and
-"writing the model" phase 5 (0.7.0) of the rc6 parity programme; the read calls are those of
+"writing the model" phase 5 (planned as 0.7.0) of the rc6 parity programme; the read calls are those of
 `docs/superpowers/specs/2026-12-18-read-api-sketch.md`. A "recent `proto_db`" is 2.0.0rc5 or later. A
 declared, unauthenticated writer is `proto_db`'s decision D75.

@@ -13,7 +13,7 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
       It is what a conversion of a stored record of such a type answers (PBOpaqueAtom >> _pbMigratedWithState:,
       migrations.st) and the record a test builds in memory. It answers typeName, _pbRecordTypeName, at: (nil for a
       field it does not hold), attributeNames and _pbMigratedWithState: (a new record of the same type and persisted
-      parents). Saving one is PBNotSupportedError: writing a semantic record is phase 5's. A stored record is never
+      parents). It is saved as any atom (below). A stored record is never
       one: it decodes as a PBOpaqueAtom (F3, catalog-free decoding), and the session gives both the implicit
       parents of their type (below)
   PBSchema on: aVerifiedModel registry: aRegistry [retiredBy: aDictionary]
@@ -34,7 +34,7 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
     attribute: aName of: aVersion
         what reading aName of the version answers, in rc6's order: a retired name is refused naming its migration;
         an alias reads its element; an intent resolved through the registry must be one (else rc6's text) and
-        answers a PBBoundIntent of the version (decision P3-37; invoking it is phase 5's); a role is navigated
+        answers a PBBoundIntent of the version (decision P3-37; a transaction's session runs it); a role is navigated
         (navigate:from:); a computed
         attribute only the catalog declares (a defined concept or a data-declared one) is evaluated from its
         expression through the session's reader, in its expression's kind (a defined concept that reads itself is
@@ -91,7 +91,7 @@ Nothing else is cached (decision P3-13): every answer reads the session's verifi
 P3-18), the schema and migration items the session keeps (P3-50) and the snapshot. The implicit parents of a record that is itself reached as a parent of another record are given
 too: the session's block is asked for every object node of the walk.
 
-What protoBaseST answers differently (docs/deviations.md): invoking a bound intent is phase 5's; PBMembers answers
+What protoBaseST answers differently (docs/deviations.md): a bound intent runs only through a transaction's session; PBMembers answers
 Smalltalk's collection messages, its positions 1-based (P3-21).
 
 PBSemanticSession >> lineageOf: aHandleOrVersion is defined here: the session's lineage, (PBEntityReader on: aSession)
@@ -761,7 +761,7 @@ PBEntityReader >> _read: aName of: aRecord type: aTypeName schema: aSchema
 
 "An intent read off a version (rc6 BoundIntent, entities.py :742; decision P3-37): the registry must resolve the
  name to an intent (rc6's text otherwise); the answer is a PBBoundIntent of aVersion (model.st), whose bind: binds a
- call's arguments as rc6 binds them, and whose invoke: is phase 5's."
+ call's arguments as rc6 binds them, and whose invoke: runs it through a transaction's session."
 PBEntityReader >> _intent: aName of: aVersion type: aTypeName schema: aSchema
   | found |
   found := (PBResolution resolve: aName in: aVersion _convertedRecord registry: aSchema registry
@@ -906,7 +906,7 @@ PBEntityReader >> versionOf: aRaw
 "Whether the many end anElement of anOwner stores entry records {member, key} (rc6's _EndIndex.entries: it declares
  a maintained key, a path role.attribute through an identity role of the member, on itself or on its inverse one
  end). The key is the first such path met before any shape rc6 refuses when the end is written; the refusals
- themselves are writes' (phase 5)."
+ themselves are writes' (PBEntityWriter, entitywrites.st)."
 PBEntityReader >> _endHoldsEntries: anElement owner: anOwner schema: aSchema
   | memberType inverse paths key |
   (anElement at: 'binding' ifAbsent: ['identity']) = 'identity' ifFalse: [^ false].
