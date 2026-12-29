@@ -629,7 +629,8 @@ CreditExperiment >> place: aDatabase world: aWorld order: anOrder retries: aCoun
       start := Time microsecondClockValue.
       ok := false.
       [tr commit. ok := true] ensure: [
-        aTimings addLast: { aProbe take: tr latency: (Time microsecondClockValue - start) / 1000000.0. ok }]]
+        aTimings addLast: { aProbe take: tr latency: (Time microsecondClockValue - start) / 1000000.0. ok }].
+      ok]
        on: PBConflictError do: [:e | conflicts := conflicts + 1. e pass]] retries: aCount]
     on: Error do: [:e |
       (e isKindOf: PBConstraintError)

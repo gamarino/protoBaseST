@@ -354,6 +354,15 @@ explicit.
   threads with a barrier; protoBaseST starts actors on one Future and retries each write up to 1000 times (the
   actors run in parallel, with no interpreter lock to serialise them), and checks rc6's end state, which no retry
   budget changes (`tests/unit/promotion_concurrency.st`).
+  *The semantic history verifier and experiment* (Task 18; decision P5-45) are rc6's `history_verifier.py` and
+  `credit_experiment.py`, with these differences. The plan draws through protoST's Random (`SerialRandom`), so a
+  seed gives a plan of rc6's distribution, not rc6's plan. `--storage memory` is refused, because protoBaseST has no
+  memory storage. `--space standalone|group|cluster` and `--dump FILE` are protoBaseST's own. The commit timings
+  come from harness-only seams (`_build:on:stamp:`, `_traceCommit:`), and in the cluster mode the build stages read 0
+  (the build runs in the cluster round). rc6's verifier, `verify_history` and `reconcile` accept what protoBaseST
+  writes and records (`tests/interop/semantic_history_crossed.sh`). The experiment over every enabled write, seeded,
+  in the group and cluster modes, is protoBaseST's addition; it is crossed with rc6 step by step and through its
+  serial histories (`tests/unit/semantic_history_{group,cluster}_{1,2}.st`, `semantic_history_plants.st`).
   A plain write (a root, a mutable cell, a stored record by pointer) commits, and
   rc6 reads it back and verifies the space (`tests/unit/semantic_write_gate.st`). *Older readers:* `proto_db`
   rc4 and earlier refuse a version-7 root; protoBaseST 0.5.0 reads it and refuses to write it, with its

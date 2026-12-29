@@ -264,19 +264,21 @@ c that: 'test_check_timings_flags_inconsistent_parts: a consistent sample passes
   is: answer equals: { true. #(true true true). true }.
 
 "rc6 test_both_read_variants_conflict_with_a_change_of_the_customer_cell (parametrised: credit-limit, none)"
-answer := #('credit-limit' 'none') collect: [:reads |
+answer := #('credit-limit' 'none') collect: [:reads | | outcome |
   space := fresh value: 'reads-' , reads.
   [db := space openDatabase: 'acme'.
-   guard value: [| e p w t |
+   outcome := guard value: [| e p w t got |
      e := CreditExperiment new.
      p := (e makePlanOrders: 2 customers: 1 products: 1 seed: 1 limitFraction: (dec value: '0.75')) first.
      w := e setUp: db limits: (Dictionary new at: 0 put: (dec value: '1000'); yourself) products: 1.
      t := db newTransaction.
      [e record: t world: w order: p first reads: reads.
       db run: [:other | other semanticSession update: (w at: 2) first with: { 'credit_limit' -> (dec value: '2000') }].
-      [t commit. 'committed'] on: PBConflictError do: [:x | x return: 'conflict']]
-       ensure: [t isActive ifTrue: [t abort]]]]
-    ensure: [space close]].
+      got := [t commit. 'committed'] on: PBConflictError do: [:x | x return: 'conflict']]
+       ensure: [t isActive ifTrue: [t abort]].
+     got]]
+    ensure: [space close].
+  outcome].
 c that: 'test_both_read_variants_conflict_with_a_change_of_the_customer_cell: with reads credit-limit and with reads none, a concurrent change of the customer''s cell is a conflict'
   is: answer asArray equals: #('conflict' 'conflict').
 

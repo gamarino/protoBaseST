@@ -243,6 +243,16 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Added
 
+- **The semantic history verifier and the experiment over every enabled write** (phase 5, Task 18; decision
+  P5-45). rc6's `benchmarks/semantic` history verifier and credit experiment are ported
+  (`tests/unit/_semantic_serial_model.st`), and the 22 rows of `test_semantic_history_verifier.py` pass. rc6's
+  verifier, `verify_history` and `reconcile` accept the histories protoBaseST writes
+  (`tests/interop/semantic_history_crossed.sh`). Twenty seeded concurrent histories cover ten families of enabled
+  writes (`tests/fixtures/semantic_history_cases.json`, pinned) and run in the group and cluster modes. Each is
+  judged against rc6, against its serial history in commit order (the semantic serial model,
+  `tests/unit/_task18modes.st`), and through rc6's run of that serial history. A cell plant and a root plant turn
+  the first two judgments red.
+
 - **Entity create, update, link and unlink** (phase 5, Task 9; decision P5-32). `PBEntityWriter`
   (`src/protobase/entitywrites.st`) ports rc6's `Operations.create`, `update` and `link` with their checks and the
   maintained aggregates they move; `PBConstraints` gains `checkValueType:element:type:model:where:cell:`,

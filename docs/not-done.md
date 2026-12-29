@@ -155,6 +155,18 @@ Not tested, or not proven:
   (`tests/interop/protocol_refusal_both_ways.sh`); a mixed cluster stays a non-goal, untested across
   implementations. The model was first proposed in
   [proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md).
+- **The semantic history verifier and the experiment over every enabled write** (phase 5, Task 18; decision
+  P5-45). The 22 rows of rc6's `test_semantic_history_verifier.py` pass (`tests/unit/semantic_history_verifier.st`).
+  rc6's own verifier and reconciliation accept the histories protoBaseST writes, with identical dumps
+  (`tests/interop/semantic_history_crossed.sh`). Twenty seeded concurrent histories, two for each of ten families of
+  enabled writes, run in the group and cluster modes. Each history is judged three ways: step by step against rc6,
+  against its serial history in commit order, and through rc6's run of that serial history
+  (`semantic_history_{group,cluster}_{1,2}.st`). Two plants turn the first two judgments red
+  (`semantic_history_plants.st`). Not tested: longer or free-running schedules over these families (each history
+  has three or four transactions, ordered by its steps), the standalone mode of the families (their single-writer
+  outcomes are the earlier tasks' cases), and the plants `{#deltaBlind. #cell}` and `{#lostIntentions}`, which
+  these histories do not reach (`serializability_plants.st` keeps them). The credit experiment's timings support no
+  performance claim.
 - **Formats 5 to 8 and the runtime registry** (`proto_db` 2.0.0rc4 to rc6, D62): protoBaseST reads rc6 spaces
   (segments and roots of versions 2 to 8; version 9 is refused) and writes segments under version-7 roots or above
   (phase 4 Task 17; in a cluster too since Task 19). Since phase 5 (Task 5) the 18 types of aliases 22 to 39

@@ -2738,6 +2738,19 @@ answers rc6's describe_enumeration through the session. Tests: `tests/unit/uml_w
 and cluster modes `uml_modes_{group,cluster}_*.st`, and `uml_writes_to_py.st` (rc6's verifier, dumps, sweeps and
 recomposition over a space protoBaseST wrote with these features).
 
+**The semantic history verifier and experiment** (phase 5, Task 18; decision P5-45; test harness, not engine API).
+`tests/unit/_semantic_serial_model.st` ports rc6's `benchmarks/semantic`. Its class CreditHistoryVerifier walks every
+committed version of a database and recomputes each customer's committed amount from the raw order and line
+records, answering a report of the versions walked, the violations and the aggregate mismatches. Its class
+CreditExperiment is the command line of rc6's credit_experiment.py, with two arguments of its own (the commit path, standalone,
+group or cluster, and a dump of the space), and answers the exit status (0 verified, 1 not, 2 a usage error).
+`tests/unit/_task18modes.st` holds the semantic serial model, class SemanticSerialModel. It runs the seeded
+histories of `tests/fixtures/semantic_history_cases.json` and answers three lists of differences: each step
+against rc6, the history against its serial history (the committed transactions in commit order), and rc6's run
+of the serial histories.
+Tests: `tests/unit/semantic_history_verifier.st`, `semantic_history_{group,cluster}_{1,2}.st`,
+`semantic_history_plants.st` and `tests/interop/semantic_history_crossed.sh`.
+
 | Key | Task | rc6 check |
 |---|---|---|
 | `#installModule`, `#setCatalogObject` (enabled) | 7 | `transactions.py:3694` install_module, `registry.py:1141`, `:1154`; `transactions.py:3922` set_catalog_object; the semantic catalog an install writes: Task 8 (`semantic/store.py:107` merged_model, `transactions.py:4146`) |
