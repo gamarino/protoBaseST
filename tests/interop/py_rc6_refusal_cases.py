@@ -44,12 +44,24 @@ def _site(error):
     return found
 
 
+def _pending(case, step_):
+    """The number of statements the step's transaction holds pending (None without an active one)."""
+    tr = case.txs.get(step_.get("tx", "main"))
+    return len(tr._statements_pending) if tr is not None and tr.is_active else None
+
+
 def _capturing_step(original):
+    """Case.step, recording for a refused step its raise site and, when rc6 itself left statements pending in the
+    step's transaction before it refused (a promote proposes, then its acceptance is refused), how many."""
     def step(self, step_):
+        before = _pending(self, step_)
         try:
             return original(self, step_)
         except ProtoDBError as error:
             self.__dict__.setdefault("_refusal_sites", {})[id(step_)] = _site(error)
+            after = _pending(self, step_)
+            if before is not None and after is not None and after != before:
+                self.__dict__.setdefault("_refusal_kept", {})[id(step_)] = after - before
             raise
     return step
 
@@ -77,13 +89,16 @@ def record_group(path: str, group: str) -> list:
     for case in cases:
         runner = writes._seeded(case)
         runner.__dict__["_refusal_sites"] = {}      # the seed's own sites are not the case's
+        runner.__dict__["_refusal_kept"] = {}
         outcomes = runner.run(case["steps"])
         sites = runner.__dict__["_refusal_sites"]
+        kept = runner.__dict__.get("_refusal_kept", {})
         for index, (step, outcome) in enumerate(zip(case["steps"], outcomes)):
             if "refusal" in outcome:
                 out.append({"file": file_name, "group": case["group"], "case": case["name"], "step": index,
                             "op": step["op"], "class": outcome["refusal"]["class"],
-                            "text": _unordered(outcome["refusal"]["text"]), "site": sites.get(id(step))})
+                            "text": _unordered(outcome["refusal"]["text"]), "site": sites.get(id(step)),
+                            **({"statements_kept": kept[id(step)]} if id(step) in kept else {})})
     return out
 
 

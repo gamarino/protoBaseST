@@ -13,7 +13,9 @@
       root record included) is the same text after the step as before it, and the transaction the step ran in
       holds the same writes (its root and cell writes, the field versions it bound, the cells its semantic
       operations touched, its installs, statements and reports: each the identical value, or a map of identical
-      values) as before it; a transaction the step began holds none.
+      values) as before it, but for the statements rc6 itself left pending before it refused (the recorded
+      'statements_kept': a promote proposes, then its acceptance is refused), by which protoBaseST's statements
+      grow too; a transaction the step began holds none.
  Prints one line per recorded step, 'ok: <file> <case> #<step>' or 'FAIL: <file> <case> #<step>: <what differs>',
  then 'refusal points: <n> checked, <m> failed, <c> cases'. Exit 0 when none failed, 1 otherwise, 2 on bad use."
 Import from: 'protobase'.
@@ -60,9 +62,16 @@ RefusalProbe >> _entries: aMap
 
 "What differs between two write states (nil: nothing): a component whose value is not the identical one, or a map
  whose keys or values are not."
-RefusalProbe >> _difference: aBefore from: anAfter
+RefusalProbe >> _difference: aBefore from: anAfter keeping: aCount
   aBefore with: anAfter do: [:b :a | | x y |
     x := b last. y := a last.
+    "rc6 itself left aCount statements pending before it refused (statements_kept): the statements grow by as
+     many, the rest is identical."
+    (b first = 'statements' and: [aCount > 0]) ifTrue: [
+      (x items size + aCount = y items size and: [x notes == y notes and: [(1 to: x items size) allSatisfy: [:i |
+          (x items at: i) == (y items at: i)]]])
+        ifFalse: [^ 'the transaction''s statements grew by other than rc6''s ' , aCount printString]]
+    ifFalse: [
     (x isKindOf: Array)
       ifTrue: [
         ((y isKindOf: Array) and: [x size = y size and: [(1 to: x size) allSatisfy: [:i |
@@ -70,7 +79,7 @@ RefusalProbe >> _difference: aBefore from: anAfter
               ifTrue: [(x at: i) first = (y at: i) first and: [(x at: i) last == (y at: i) last]]
               ifFalse: [(x at: i) = (y at: i)]]]])
           ifFalse: [^ 'the transaction''s ' , b first , ' changed']]
-      ifFalse: [x == y ifFalse: [^ 'the transaction''s ' , b first , ' changed']]].
+      ifFalse: [x == y ifFalse: [^ 'the transaction''s ' , b first , ' changed']]]].
   ^ nil.
 
 RefusalProbe >> run: aSteps
@@ -105,7 +114,8 @@ RefusalProbe >> run: aSteps
         (difference isNil and: [after ~= before first]) ifTrue: [difference := 'the space''s dump changed'].
         (difference isNil and: [(aStep at: 'op') ~= 'commit' and: [tr notNil and: [tr isActive]]]) ifTrue: [
           old == tr
-            ifTrue: [difference := self _difference: before last from: (self _writesOf: tr)]
+            ifTrue: [difference := self _difference: before last from: (self _writesOf: tr)
+              keeping: (expected at: 'statements_kept' ifAbsent: [0])]
             ifFalse: [((tr instVarAt: (PBTransaction allInstVarNames indexOf: 'bookkeeping')) value hasNoWrites
                 and: [tr semanticTouched isEmpty])
               ifFalse: [difference := 'the transaction the step began holds writes']]].

@@ -3988,6 +3988,7 @@
       "group": "task15_promotion",
       "op": "promote",
       "site": "proto_db/semantic/statements.py:1669",
+      "statements_kept": 1,
       "step": 9,
       "text": "the acceptance policy refuses this statement"
     },
