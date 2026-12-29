@@ -69,8 +69,8 @@ This is the reason protoBaseST reads `proto_db`'s model rather than keep a Small
 first half is built: a model written from Python is read by Smalltalk (chapters M0 to M6 do). The other way
 round works too: a model written from Smalltalk (chapters M7, M9, M10 and M12) is read by Python. A Smalltalk program and a
 Python program asking "what is the pipeline?" read the same stored definition, so they cannot disagree
-about it. What is not built yet is this page's subject proper: the operations an assistant uses and the
-reports, the chapters below.
+about it. What is not built yet is the main subject of this page: the operations an assistant uses, and reports that
+read the model. The model chapters M11 and M13 will show them.
 
 ## Honest limits
 

@@ -343,6 +343,7 @@ and a series names its start with the key `since`, as in its chapter on history
     answer = semantic(as_of(number)).query({**FORECAST, "since": first})
 ```
 
+<!-- glossary-ok: handle -->
 In Python, a version read through a name its model does not give answers `None`, where
 protoBaseST's send fails (example 2). Python's `lineage` answers one dictionary per member, with the
 agreements as handles to their cells; protoBaseST answers one object per member, whose `asDictionary` is
@@ -424,6 +425,7 @@ Each limit is listed, with why and what closes it, in [`not-done.md`](../../not-
 - **A lineage is a chain.** One fact succeeded by one fact; splitting one agreement into several, or merging
   several, is not built in `proto_db` either ([`not-done.md`](../../not-done.md#limits-of-the-model-track)).
 
+<!-- glossary-ok: entity version -->
 *For maintainers:* "reading the model" is phase 3 (protoBaseST 0.5.0) of the rc6 parity programme and "writing
 the model" phase 5; the agent's `history` operation is phase 6. As-of reads are `snapshotAt:` (P0-1); definitions as of a version are Tasks 8 and 9;
 read-time conversion is `proto_db`'s `migrations.convert`, its D78 (Task 10; the accept-time check of a

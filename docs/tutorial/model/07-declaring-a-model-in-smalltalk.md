@@ -30,11 +30,36 @@ to any program, in any language. A named unit of declarations is a [module](glos
 
 **For a Smalltalker.** A declaration looks like class definition messages, but it does not define the
 classes your data will be instances of. It is read once, when the module is installed, and its result is
-stored in the database. The entity type `shop.Customer` is data there, not a class in your image (M2).
+stored in the database. The entity type `shop.Customer` is data there, as every kind is, not a class in your
+image (M2). The classes you write are only containers for class-side methods: nothing ever creates an instance
+of `ShopModelModule` or `ShopCustomer`. Chapter M12 meets kinds that no module declares at all.
 
 ## Examples
 
-The programs below create their own database in a new temporary directory and write it from Smalltalk.
+The programs below create their own database in a new temporary directory and write it from Smalltalk. Here is
+how, once, for this chapter and for M9, M10 and M12, whose programs start the same way. First the code they load:
+protoBaseST, the small helper behind `lesson check:`, and, where the program writes the ERP, one `Import from:` line
+for each module's code (`Import from: 'protobase/modules/erp_model'.`):
+
+<!-- example: examples/model/07_declaring_a_model_1_simple.st -->
+```smalltalk
+Import from: 'protobase'.
+Import from: '../tutorial/_lesson'.
+```
+
+Then the database. A [space](glossary.md) is a place on disk, and `newDatabase:` creates a database in it:
+
+<!-- example: examples/model/07_declaring_a_model_1_simple.st -->
+```smalltalk
+lesson := Lesson named: 'm07_1'.
+dir := FileSystem temp / ('pbst-model-m07_1-' , Smalltalk pid printString , '-' , Time millisecondClockValue printString).
+space := PBObjectSpace storage: (PBFileStorage path: dir pathString).
+db := space newDatabase: 'erp'.
+```
+
+From here on, `db` is that database, `space` the space it lives in and `lesson` the helper. `db run:` runs a block
+as one [transaction](glossary.md) and commits it, and `db newTransaction` opens a fresh one, which reads the newest
+[version](glossary.md). To run a program, see the track's [Running the programs](README.md#running-the-programs).
 
 ### 1. Simple: one kind, declared, installed and read back
 
@@ -58,9 +83,10 @@ ShopCustomer class >> descriptors
       PBFieldDescriptor named: 'since' type: 'date' with: { 'meaning' -> 'The day of the first purchase' } }.
 ```
 
-`PBFieldDescriptor named:type:with:` is a stored fact: its name, its sort of value (`str`, `int`, `date`,
+`PBFieldDescriptor named:type:with:` is a [descriptor](glossary.md), the declaration of one attribute, here a stored
+fact: its name, its sort of value (`str`, `int`, `date`,
 `decimal`, ...) and its options, the same names Python uses (`required`, `label`, `meaning`,
-`sensitivity`). Declaring installs nothing.
+`sensitivity`, whose values are `'public'`, `'internal'`, `'personal'` and `'secret'`). Declaring installs nothing.
 
 <!-- example: examples/model/07_declaring_a_model_1_simple.st -->
 ```smalltalk
@@ -105,7 +131,40 @@ lesson check: 'and says which module declares it' is: ((opportunity attributeNam
 
 The module `erp_model` is the Smalltalk version of `proto_db`'s ERP tutorial module, shipped in
 `src/protobase/modules/erp_model.st`. A `computed` fact is derived, not stored (M4), and `provenance` says
-which module declared it.
+which module declared it. A `unit` is text that says what a number counts: `'currency:company'` is money in the currency of
+the company.
+
+The module declares more than stored facts. These lines of its `erp.Opportunity` declare a stored fact with a
+closed list of values (an [**enumeration**](glossary.md), `PBEnum values:`), numbers with a unit, a computed fact
+(`PBComputedDescriptor`, derived from an expression, M4) and two [relations](glossary.md)
+(`PBRelationDescriptor`, with its `target`, its `cardinality` and the name of its `inverse`, M3):
+
+<!-- module: src/protobase/modules/erp_model.st -->
+```smalltalk
+      PBFieldDescriptor named: 'stage' type: (PBEnum values: #('lead' 'qualified' 'proposal' 'won' 'lost'))
+        with: { 'default' -> 'lead'. 'label' -> 'Stage' }.
+      PBFieldDescriptor named: 'amount' type: 'decimal'
+        with: { 'required' -> true. 'unit' -> 'currency:company'. 'meaning' -> 'The amount of the sale if it is won' }.
+      PBFieldDescriptor named: 'probability' type: 'decimal'
+        with: { 'default' -> (Decimal fromString: '0.1'). 'meaning' -> 'The chance of winning, from 0 to 1' }.
+      PBComputedDescriptor named: 'expected' expression: 'amount * probability'
+        with: { 'unit' -> 'currency:company'. 'meaning' -> 'The amount weighted by the chance of winning' }.
+      PBRelationDescriptor named: 'owner' target: 'erp.User'
+        with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'opportunities' }.
+```
+
+A kind may also declare an [**intent**](glossary.md), a named action on one entity, checked before it runs:
+
+<!-- module: src/protobase/modules/erp_model.st -->
+```smalltalk
+      PBIntent named: 'move_to'
+        with: { 'meaning' -> 'Move the opportunity to another stage; a won or lost opportunity is closed'.
+                'requires' -> 'stage != ''won'' and stage != ''lost'''. 'parameters' -> { 'stage' -> 'str' } }
+        do: [:this :stage | this with: { 'stage' -> stage }].
+```
+
+The whole file is [`erp_model.st`](../../../src/protobase/modules/erp_model.st); every option is in the
+[reference](../../reference.md). Rules are M9's, and a price with periods is M12's.
 
 <!-- example: examples/model/07_declaring_a_model_2_realistic.st -->
 ```smalltalk
@@ -119,9 +178,13 @@ view := db newTransaction model.
 lesson check: 'the default stage, from the catalog' is: (view entityAt: deal cell) stage equals: 'lead'.
 ```
 
-`semanticSession` answers the object through which a transaction writes entities. `create:with:` takes the
-kind's name and the facts as associations, and answers the new entity's version, which a later write takes
-as a handle.
+`semanticSession` answers the transaction's [**semantic session**](glossary.md), the object through which it writes
+entities and changes of meaning. `create:with:` takes the kind's name and the facts as associations, and answers an
+[**entity version**](glossary.md): the new entity as that write left it. This is not the version of the database that
+the glossary calls a version, a moment; it is one entity read at one such moment. Its `cell` is the entity's name,
+the same at every moment, which is why `entityAt: deal cell` finds the deal again. A later write accepts the entity
+version as a [**handle**](glossary.md), a way to say *which* entity: it changes the entity as it then is, and the old
+reading stays as it was.
 
 <!-- example: examples/model/07_declaring_a_model_2_realistic.st -->
 ```smalltalk
@@ -238,8 +301,9 @@ lesson check: 'exercise 2, accepted' is: (db newTransaction model extentOf: 'sho
 Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
 - **There is no uninstall.** Installing is permanent, as in `proto_db`.
-- **Installing does not repair data.** A module may add a rule to a kind that already has data: the install checks
-  the stored records against it, and is refused only while one of them breaks it.
+- **Installing does not repair data.** A module may add a rule to a kind that already has data. For a structural
+  rule (M9) the install checks the stored records and is refused while one of them breaks it; a warned or audited
+  rule does not stop the install, and M9's review of everything stored finds the old breaks.
 - **Computed facts written as Python functions are not evaluated** by protoBaseST
   ([deviations](../../deviations.md#reading)).
 

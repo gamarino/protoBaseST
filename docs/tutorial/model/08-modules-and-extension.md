@@ -168,7 +168,8 @@ Both blocks are the shipped files, line for line: the documentation guard checks
 run of consecutive lines of its file. A program loads the
 three modules with `Import from: 'protobase/modules/erp_crm'.`; the M8 programs name all three, so that
 each one shows what it reads. Loading a module's file is what makes it known: from then on, every space in
-the process can build a registry that lists it. Note the class names: `ErpLabelsOpportunity`,
+the process can build a registry that lists it (a space is the
+place on disk a program opens, M0; section 3 of the examples shows one). Note the class names: `ErpLabelsOpportunity`,
 `ErpCrmOpportunity`, never `Opportunity`. A Smalltalk class name is global in the image, and M2 showed why
 the name of a kind must not become a class of its own.
 
@@ -182,7 +183,8 @@ registry key printNl.
 lesson check: 'the load order' is: registry key equals: #('base' 'erp_model' 'erp_labels' 'erp_crm').
 ```
 
-`snap` is a [snapshot](glossary.md) of the newest version of the database, as M2's programs read it.
+`snap` is a [snapshot](glossary.md) of the newest version of the database, `snap := db snapshotAt: db history first`,
+as M2's programs read it (`db history` lists the versions newest first).
 `registry` answers the registry of the modules that version lists: the modules loaded, from which every
 definition is found. Its `key` is the load order. base comes first, though nobody installed it by hand:
 installing the first module put it there. Then each module after the ones it depends on: `erp_labels` needs
@@ -720,9 +722,10 @@ lesson check: 'exercise 3, a miss' isTrue: (entry resolve: 'zz_missing') isMiss.
   space at the commit; only a list another program installed needs `reloadRegistry:`.
 - **The code is per language.** The database stores module names, not code. The Smalltalk `erp_crm` and
   the Python `erp_crm` are two programs kept in step by people. protoBaseST compares what they declare
-  (names, dependencies, registry names, definitions and descriptors) with Python's, and, for `erp_labels`'
-  label, what the method answers on the records `proto_db`'s recorded answers cover; `erp_crm`'s label
-  answers what Python's does on deal 1 (example 2, "6000.0" included). So "one list, two languages, the same order" holds for the
+  (names, dependencies, registry names, definitions and descriptors) with Python's: its tests hold the answers
+  `proto_db` gave when it was run once, and run the Smalltalk code against them. For `erp_labels`' label they
+  compare what the method answers on each record in those saved answers; for `erp_crm`'s, deal 1 (example 2,
+  "6000.0" included). So "one list, two languages, the same order" holds for the
   list and the order; that the two languages' code for one name says the same is up to the people who keep it.
 - **Running examples 1 to 3 and the exercises needs Python.** Their database is written by `proto_db` 2.0.0rc6, so the programs
   that read it skip when `PROTOBASEST_MODEL_MODULES` is not set. `examples/model/run_with_modules_database.sh`

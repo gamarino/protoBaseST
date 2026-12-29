@@ -27,15 +27,58 @@ starts its successor, each with its dates. And a new kind of thing can be declar
 a code release.
 
 **Its name.** The period during which a fact holds in the business is [valid time](glossary.md) (M6). The
-chain of facts that replaced one another in it is a [lineage](glossary.md) (M6). A kind of entity kept as
-stored facts, so that a program or an assistant can read and ask about it, is a [**type as
-data**](glossary.md); one that was proposed and accepted rather than declared by a module is a [**data
-type**](glossary.md).
+chain of facts that replaced one another in it is a [lineage](glossary.md) (M6).
+
+Every kind is kept as stored facts, so that a program or an assistant can read it and ask about it, and no kind is a
+Smalltalk class: that is [**type as data**](glossary.md), and it holds for the kinds a module declares, `erp.Person`
+of M7 included. What differs is who wrote the description. A module's declaration is code, one version in each
+language, and can give the kind behaviour. A [**data type**](glossary.md) has only the stored description: it was
+proposed and accepted while programs ran, and no module declares it.
 
 **For a Smalltalker.** In an image a new kind of thing is a new class, and changing a value changes the
 object. Here the kind is not a class, and the old value stays readable with its dates.
 
 ## Examples
+
+The programs start as M7 shows (the `Import from:` lines, the space and `newDatabase:`). The first two install
+`erp_pricing`, which declares two relationships, price agreements and price quotes:
+
+<!-- module: src/protobase/modules/erp_pricing.st -->
+```smalltalk
+PBRelationship subclass: #ErpPricingPriceAgreement.
+ErpPricingPriceAgreement class >> typeName ^ 'erp.PriceAgreement'.
+ErpPricingPriceAgreement class >> entity
+  ^ { 'meaning' -> 'The price of a product in a price list during a period'. 'label' -> 'Price agreement'.
+      'identified' -> true. 'key' -> #('price_list' 'product').
+      'validity' -> (PBValidity start: 'valid_from' end: 'valid_to' kind: 'date') }.
+ErpPricingPriceAgreement class >> descriptors
+  ^ { PBRoleDescriptor named: 'price_list' target: 'erp.PriceList' with: { 'inverse' -> 'agreements' }.
+      PBRoleDescriptor named: 'product' target: 'erp.Product' with: { 'inverse' -> 'agreements' }.
+      PBFieldDescriptor named: 'price' type: 'decimal'
+        with: { 'required' -> true. 'unit' -> 'currency:price_list'.
+                'meaning' -> 'The price of the product in the list while the agreement is valid' } }.
+
+"erp_pricing.py:39-46 (class PriceQuote(Relationship))."
+PBRelationship subclass: #ErpPricingPriceQuote.
+ErpPricingPriceQuote class >> typeName ^ 'erp.PriceQuote'.
+ErpPricingPriceQuote class >> entity
+  ^ { 'meaning' -> 'A quantity of a product quoted to an opportunity at a price agreement' }.
+ErpPricingPriceQuote class >> descriptors
+  ^ { PBRoleDescriptor named: 'opportunity' target: 'erp.Opportunity' with: { 'inverse' -> 'price_quotes' }.
+      PBRoleDescriptor named: 'agreement' target: 'erp.PriceAgreement' with: { 'inverse' -> 'price_quotes' }.
+      PBRoleDescriptor named: 'current' target: 'erp.PriceAgreement'
+        with: { 'binding' -> 'lineage'.
+                'meaning' -> 'The agreement in force at the date read, in the lineage of the agreement quoted' }.
+      PBFieldDescriptor named: 'quantity' type: 'decimal'
+        with: { 'required' -> true. 'meaning' -> 'The quantity quoted' } }.
+```
+
+Read it from the top. A [relationship](glossary.md) (M3) has roles instead of relations, and its atoms are made with
+`relate:with:`, not `create:with:`, which refuses a relationship. `identified` gives each agreement a cell of its own;
+`validity` makes each agreement hold for a period, from `valid_from` to `valid_to`; `key` says one agreement per list
+and product at any moment. The `inverse` of a role is the name by which the other end reaches back: `agreements`
+from a product or a price list, `price_quotes` from an opportunity or an agreement. So `view from: product via:
+'agreements'` below asks for the agreements of that product.
 
 <!-- example: examples/model/12_time_and_identity_1_simple.st -->
 ```smalltalk
@@ -113,9 +156,12 @@ lesson check: 'the price quoted' is: (june entityAt: deal cell) price_quotes fir
 lesson check: 'the price in force' is: (june entityAt: deal cell) price_quotes first current price printString equals: '26.00'.
 ```
 
-The quote's `agreement` is bound to the agreement it was made at: it keeps January's price. Its `current`
-is bound to the lineage: read at a date, it is the agreement in force then. Which one a question wants is a
-decision of the model, stated once.
+The program gives the same `agreement` to both roles, and the declaration above is what makes them differ. A role's
+`binding` is `'identity'` unless it says otherwise: `agreement` stays on the agreement it was made at, and so keeps
+January's price (as corrected). `current` says `'binding' -> 'lineage'`: read at a date, it answers the member of
+that agreement's lineage in force then. (The third binding, `'version'`, keeps the record as it was when linked, M3.)
+To give a role of your own one behaviour or the other, write that option in its `PBRoleDescriptor`. Which one a
+question wants is a decision of the model, stated once.
 
 ### 3. At an edge: a kind nobody wrote a class for
 
@@ -144,6 +190,18 @@ db run: [:tr | tr semanticSession accept: proposal] attributedTo: (PBAttribution
 ```
 
 Proposing writes one record and changes no meaning (M10). Only the acceptance makes the kind exist.
+`module: 'field_ops'` is a label saying which team's additions these are. It is not a module of code: the database
+does not list it among its installed modules, no program needs code for it, and the kind's provenance shows it as
+`data:field_ops` (without `module:`, it is `data:data`).
+
+<!-- example: examples/model/12_time_and_identity_3_edge.st -->
+```smalltalk
+lesson check: 'field_ops is a label, not an installed module' is: db newTransaction installedModules asArray equals: #('base' 'erp_model').
+lesson check: 'and shows in the provenance' is: (db newTransaction semanticSession typeNamed: 'erp.SiteVisit') provenance first equals: 'data:field_ops'.
+```
+
+In the proposal, `supertypes:` lists the kinds the new one is a special case of, whose facts and rules it takes on
+(`#()`: none). Once accepted, the session hands the kind back as a value.
 
 <!-- example: examples/model/12_time_and_identity_3_edge.st -->
 ```smalltalk
@@ -166,10 +224,11 @@ lesson check: 'its rule holds' signals: PBValidationError containing: 'The invar
     db run: [:tr | tr semanticSession create: type name with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 15). 'minutes' -> 0 }]].
 ```
 
-Three questions look alike and are not. `visit class` asks the image what object holds the answer. `(aSession
-typeOf: aVersion) name` asks the model what the entity is: `erp.SiteVisit`. And there is no unary `type` on a
-version, because a kind may well have a fact called `type`. A class is code in one image; a type is data,
-readable by every program.
+Two questions look alike and are not. `visit class` is the Smalltalk question, "what sort of object am I holding?",
+and the answer is `PBEntityVersion`, the one class of every entity of every kind (M2). `(aSession typeOf: aVersion)
+name` is the model's question, "what is this entity?", and the answer is `erp.SiteVisit`. You might expect the second
+to be `visit type`; there is no such message, because a kind may well have a fact called `type`. A class is code in
+one image; a type is data, readable by every program.
 
 ## Ask the model
 
@@ -208,8 +267,8 @@ def propose_visits(tr):
 ```
 
 `declare_type` is `proposeType:supertypes:elements:entity:module:` in Smalltalk, because it proposes.
-`proto_db` builds a Python class for such a kind from the catalog; protoBaseST does not: the kind is a value
-a session answers.
+`proto_db` builds a Python class for such a kind from the catalog, when it reads one; nobody writes it. protoBaseST
+builds no class at all: the kind is a value a session answers. In both, the kind's definition is the stored data.
 
 ## Exercises
 
@@ -245,7 +304,10 @@ lesson check: 'exercise 2, both, and the answer says so' is: ((((view from: (erp
 Each limit of the track is listed in [`not-done.md`](../../not-done.md#limits-of-the-model-track).
 
 - **A lineage is a chain:** one fact succeeded by one fact.
-- **A data type has no behaviour:** no intents, no maintained aggregates, no defaults. Code declares those.
+- **The proposal of a data type declares no behaviour:** no intents, no maintained aggregates, no defaults. Code
+  declares those. A registry module can still add methods under its name, as under any registry name (M8).
+- **A data type is never retracted:** its names are perennial. Retiring it is a migration (M10), and its records
+  stay stored.
 - **No class is built for a data type,** which is a deviation from `proto_db`.
 
 *For maintainers:* `relate:with:`, `unrelate:with:` and `supersede:at:with:` are written since phase 5 Task 10

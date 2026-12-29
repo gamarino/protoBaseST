@@ -1,4 +1,4 @@
-"EXPECT: m12_3 ok (6 checks)"
+"EXPECT: m12_3 ok (8 checks)"
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: '../tutorial/_lesson'.
@@ -41,6 +41,8 @@ session := db newTransaction semanticSession.
 type := session typeNamed: 'erp.SiteVisit'.
 lesson check: 'declared as data' isTrue: type isDeclaredAsData.
 lesson check: 'no supertypes' is: type supertypes asArray equals: #().
+lesson check: 'field_ops is a label, not an installed module' is: db newTransaction installedModules asArray equals: #('base' 'erp_model').
+lesson check: 'and shows in the provenance' is: (db newTransaction semanticSession typeNamed: 'erp.SiteVisit') provenance first equals: 'data:field_ops'.
 
 "A record of it is created, read and checked like any other."
 visit := db run: [:tr | tr semanticSession create: type name with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 14). 'minutes' -> 90. 'opportunity' -> deal }].

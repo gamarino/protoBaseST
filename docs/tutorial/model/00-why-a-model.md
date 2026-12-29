@@ -78,7 +78,8 @@ it, and no other program does.)
 ## Examples
 
 The three programs, and the solutions of the exercises, read one ERP database that Python wrote:
-[`examples/model/build_erp.py`](../../../examples/model/README.md) writes it with `proto_db` 2.0.0rc6,
+[`examples/model/build_erp.py`](../../../examples/model/README.md) writes it with `proto_db` 2.0.0rc6
+([rc6](glossary.md) for short, its sixth release candidate),
 and the data is the same at every build. Ann (`login` `'ann'`) has the four deals above; Bob (`login`
 `'bob'`) has one, at the stage `qualified`. The programs take the database's directory from the
 environment variable `PROTOBASEST_MODEL_ERP`; [examples/model/README.md](../../../examples/model/README.md)
@@ -113,7 +114,7 @@ so `db history first` is the database as it stands now. `snapshotAt:` gives a re
 state, and `model` asks that snapshot for its model: an object that answers questions about the model and
 the data of that state: the view, which the programs call `view`. Questions about the model and the data
 go through it.
-`view extentOf: 'erp.User'` is every user; `where:` keeps those that match a condition, built with
+`view extentOf: 'erp.User'` is every user, the [extent](glossary.md) of that kind; `where:` keeps those that match a condition, built with
 `PBAttr named: 'login'` (the field `login`) and `eq: 'ann'` (equal to `'ann'`); `members` answers the
 users found. `view from: ann via: 'opportunities'` follows the link named `opportunities` from Ann to her
 deals (links are chapter M3's subject), and `orderBy:` sorts.

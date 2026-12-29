@@ -30,7 +30,9 @@ entity satisfies at every moment is an [**invariant**](glossary.md). How strongl
 [**rule level**](glossary.md): `structural` (the write is refused), `warned` (the write commits and the
 commit records the violation), `audited` (as warned, and also meant to be reviewed over everything stored)
 or `described` (stated, never checked on a write). The level decides only what a write checks: a review can be
-asked of any rule that is not structural. What a commit records about the rules it broke is its
+asked of any rule that is not structural. So a write treats `warned` and `audited` alike; `audited` adds the stated
+intention that someone reviews the stored data. Warned, audited and described rules are together the
+[**operational rules**](glossary.md): none of them refuses. What a commit records about the rules it broke is its
 [**commit report**](glossary.md). A review of everything stored against a rule is an [**audit**](glossary.md).
 
 **For a Smalltalker.** A constraint is what you write as an assertion in a setter, or check in a test. The
@@ -42,6 +44,39 @@ test cannot say "report this, but let it through".
 The programs install `erp_model` and the module `erp_rules`, which adds two rules to `erp.Opportunity`:
 `amount_cap` (`amount <= 50000`, warned) and `positive_amount` (`amount > 0`, audited). The model itself
 already declares `probability_range`, structural. Four deals are stored, with amounts 12000, 0, 0 and 30000.
+The programs start as M7 shows (the `Import from:` lines, the space and `newDatabase:`).
+
+A rule is declared with `PBInvariant expression:with:`, among the descriptors of a kind. The structural rule of
+`erp_model` gives no level and no `enforced`, so it is enforced; `message` is the text of the refusal:
+
+<!-- module: src/protobase/modules/erp_model.st -->
+```smalltalk
+      PBInvariant expression: 'probability >= 0 and probability <= 1'
+        with: { 'name' -> 'probability_range'. 'meaning' -> 'A probability is between 0 and 1'.
+                'message' -> 'The probability {probability} is not between 0 and 1' } }.
+```
+
+A warned rule and an audited rule say `'enforced' -> false` and name their `level`. This is the whole of
+`erp_rules` after its `Import from:` line, which adds both to a kind another module declares (M8):
+
+<!-- module: src/protobase/modules/erp_rules.st -->
+```smalltalk
+PBModule subclass: #ErpRulesModule.
+ErpRulesModule class >> moduleName  ^ 'erp_rules'.
+ErpRulesModule class >> depends     ^ #('erp_model').
+ErpRulesModule class >> extensions  ^ { ErpRulesOpportunity }.
+
+"erp_rules.py:14-21 (class OpportunityRules(Extension)): the two invariants of __constraints__, in their order."
+PBExtension subclass: #ErpRulesOpportunity.
+ErpRulesOpportunity class >> extends ^ 'erp.Opportunity'.
+ErpRulesOpportunity class >> descriptors
+  ^ { PBInvariant expression: 'amount <= 50000'
+        with: { 'name' -> 'amount_cap'. 'enforced' -> false. 'level' -> 'warned'.
+                'meaning' -> 'A deal above 50000 needs a second approval' }.
+      PBInvariant expression: 'amount > 0'
+        with: { 'name' -> 'positive_amount'. 'enforced' -> false. 'level' -> 'audited'.
+                'meaning' -> 'An opportunity has a positive amount' } }.
+```
 
 <!-- example: examples/model/09_rules_and_how_strongly_1_simple.st -->
 ```smalltalk
@@ -76,7 +111,9 @@ lesson check: 'with one violator' is: (report at: 'violators') size equals: 1.
 ```
 
 The same database, the same program, two outcomes: the structural rule refuses, the warned one records and
-lets through. The report belongs to that commit; the next commit replaces it.
+lets through. The report belongs to the commit that wrote; the next commit replaces it. `commitReport`, asked of a
+new transaction, which has committed nothing itself, answers the report of the commit that wrote the version this
+transaction reads: here, the update just made.
 
 ### 2. Realistic: an audit, and the answers it marks
 
@@ -100,7 +137,7 @@ them again, in everything stored.
 lesson check: 'the description names the report''s version' is: ((((db newTransaction model describe: 'erp.Opportunity') at: 'reports') at: 'positive_amount') at: 'version') equals: (report at: 'version').
 ```
 
-A report never becomes wrong: it says what was true of a named version. What becomes old is the version.
+A report never becomes wrong: it says what was true of a named version. The database moves on to later versions, so the report may no longer describe the newest one; `'version'` says which one it describes.
 
 <!-- example: examples/model/09_rules_and_how_strongly_2_realistic.st -->
 ```smalltalk
@@ -116,8 +153,13 @@ the sentence that says which rules some of the data breaks. The reader judges; t
 
 ### 3. At an edge: an exception, and making a rule strict
 
-An exception is for an operational rule, never for a structural one: "every stored deal satisfies this"
-could not be true with exceptions.
+A [**rule exception**](glossary.md) says that one entity is let off one rule, and why. (It has nothing to do with
+a Smalltalk exception, which `on:do:` catches.) It is for an operational rule, never for a structural one: "every
+stored deal satisfies this" could not be true with exceptions. It is written as a statement, proposed and then
+accepted; this chapter only uses the two messages, and [M10](10-meaning-that-changes.md) explains them and lists
+[every kind of statement](10-meaning-that-changes.md#the-kinds-of-statement) with the shape of its `value:`. Here
+one program does both, with `carla` as the author: a shortcut of the example, allowed by the default policy because
+a named person signs the commit. The value of a `rule_exception` is the entity's cell and the reason.
 
 <!-- example: examples/model/09_rules_and_how_strongly_3_edge.st -->
 ```smalltalk

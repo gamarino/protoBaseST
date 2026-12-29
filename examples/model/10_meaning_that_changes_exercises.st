@@ -1,4 +1,4 @@
-"EXPECT: m10_x ok (3 checks)"
+"EXPECT: m10_x ok (4 checks)"
 Import from: 'protobase'.
 Import from: 'protobase/modules/erp_model'.
 Import from: '../tutorial/_lesson'.
@@ -12,7 +12,7 @@ Import from: '../tutorial/_lesson'.
  S5-W; it runs since phase 5, Task 13).
  Run it: STPATH=<repository>/src protost 10_meaning_that_changes_exercises.st"
 
-| lesson dir space db deals proposal view |
+| lesson dir space db deals proposal view records open |
 lesson := Lesson named: 'm10_x'.
 dir := FileSystem temp / ('pbst-model-m10_x-' , Smalltalk pid printString , '-' , Time millisecondClockValue printString).
 space := PBObjectSpace storage: (PBFileStorage path: dir pathString).
@@ -35,6 +35,9 @@ db run: [:tr | tr semanticSession withdraw: proposal reason: 'too vague'] attrib
 view := db newTransaction model.
 lesson check: 'exercise 1, the meaning is unchanged' is: (view describe: 'erp.Opportunity') meaning equals: 'A possible sale to a customer, owned by a user, moving through stages'.
 lesson check: 'exercise 1, both records remain' is: ((view statementsAbout: 'erp.Opportunity') collect: [:each | each at: 'status']) asArray equals: #('proposed' 'superseded').
+records := view statementsAbout: 'erp.Opportunity'.
+open := records select: [:r | (r at: 'status') = 'proposed' and: [(records anySatisfy: [:o | (o at: 'supersedes') = (r at: 'id')]) not]].
+lesson check: 'exercise 1, no proposal is still open' is: open size equals: 0.
 
 "Exercise 2: put a note on deal 1 under a name no module declares."
 db run: [:tr | tr semanticSession note: (deals at: 1) named: 'region' value: 'EMEA'] attributedTo: (PBAttribution agent: 'ann').

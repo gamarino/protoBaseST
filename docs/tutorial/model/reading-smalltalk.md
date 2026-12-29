@@ -25,7 +25,8 @@ the same list, placed where the first program appears.
 
 ## Messages: everything is a call
 
-A Smalltalk program does one thing: it sends messages to objects. There are three shapes of message.
+A Smalltalk program does one thing: it sends messages to objects. The name of a message, such as `title` or
+`from:via:`, is its **selector**. There are three shapes of message.
 
 - **Unary**: a name with no argument. `deal title` sends `title` to `deal`; read it as `deal.title` or
   `deal.title()`. `registry key printNl` sends `key` to `registry`, then `printNl` to the answer:
