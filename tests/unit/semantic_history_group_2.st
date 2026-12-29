@@ -1,0 +1,31 @@
+"EXPECT: ok 3"
+"The semantic history experiment over every enabled write, group mode, part 2 of 2 (phase 5, Task 18; decision
+ P5-45): the seeded concurrent histories of tests/fixtures/semantic_history_cases.json at the odd (part 1) or even
+ (part 2) positions, each run over a space in the group mode (a filler commit first in every round: every commit reapplies over a root another commit changed). Three judgments (tests/unit/_task18modes.st): every step answers or refuses as
+ proto_db v2.0.0rc6's does; the semantic serial model, the transactions that committed run one after the other in
+ commit order over a new standalone space, gives the same outcome at every step it keeps (a lost update or a stale
+ read that commits is a difference); and rc6 runs the same serial histories with the same outcomes. Prints, per case,
+ the transactions committed in commit order and those refused. The plants that turn the first two red are
+ semantic_history_plants.st's."
+Import from: 'protobase'.
+Import from: '_check'.
+Import from: '_task18modes'.
+
+| c scratch tree result |
+c := Check new.
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 3 checks not run' displayNl.
+  Smalltalk exit: 0].
+scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
+scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
+scratch asFileReference ensureCreateDirectory.
+tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/semantic-history-group-2.XXXXXX' }) output trimSeparators.
+result := SemanticSerialModel check: MigrationGroupCases in: tree part: 2 of: 2.
+(SemanticSerialModel summaryOf: result) do: [:line | line displayNl].
+c that: 'every step of the group-mode histories (part 2) answers or refuses as rc6''s does [group]'
+  is: ((result at: #cases) isEmpty ifTrue: [#('no case ran')] ifFalse: [result at: #rc6]) equals: #().
+c that: 'each group-mode history (part 2) gives the outcomes of its serial history, the committed transactions in commit order [group]'
+  is: (result at: #serial) equals: #().
+c that: 'rc6 answers the serial histories (part 2) as protoBaseST does [group]'
+  is: (result at: #serialRc6) equals: #().
+c report displayNl.
