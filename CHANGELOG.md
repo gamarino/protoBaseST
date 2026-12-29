@@ -36,8 +36,11 @@ towards 0.7.0. Entries are per task, newest first.
   P5-46). `PBSemanticWriteGate featuresReachedBy:in:for:` and `checkFeature:` are removed (every key is enabled
   since Task 16); `check:in:for:` becomes `check:` and `check:kind:in:` becomes `check:kind:` (with `check:table:`
   and `check:kind:table:` for test copies). `tests/interop/rc6_refusal_map.tsv` maps every rc6 raise a semantic write
-  reaches (586; 73 open, docs/not-done.md), checked by `rc6_refusal_map.sh`; `semantic_refusals_crossed_part<n>.sh`
-  crosses the 680 recorded rc6 refusals of the phase's write cases (`tests/fixtures/refusal_cases.json`): the same
+  reaches (586; 8 open, docs/not-done.md), checked by `rc6_refusal_map.sh` against the tag: a probe per
+  unreachable row (`py_rc6_refusal_probes.py`), the read selectors cut from the call graph
+  (`rc6_read_selectors.txt`), and a committed capture of rc6's suite (`tests/fixtures/rc6_suite_capture.tsv`,
+  `record_rc6_suite_capture.sh`, pinned by count and SHA-256) for the ported and shadowed rows;
+  `semantic_refusals_crossed_part<n>.sh` crosses the 743 recorded rc6 refusals of the phase's write cases (`tests/fixtures/refusal_cases.json`): the same
   class and text, nothing written.
 - **Queries over uncommitted writes answered with rc6's results** (phase 5, Task 17; decisions P3-31, P5-10,
   P5-44). The rc6 semantic corpus gains a group `pending`: 10 crossed cases
