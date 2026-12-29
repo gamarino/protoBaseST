@@ -210,6 +210,275 @@ case(M, "a_migration_declared_before_a_change_of_its_element_is_declared_again",
     module="acme_qty", source=QTY)
 
 
+# === batch 4 (pre-review round): relationship atoms, evidence as given, a migration's state ====================
+IDN = {"module": "acme_idn", "source": "acme_identified", "database": "idn"}
+
+
+def ref(label):
+    return {"ref": label}
+
+
+case(E, "a_relationship_atom_is_written_through_relate_and_unrelate_only", [
+    {"op": "create", "type": "acme.idn.Order", "with": [["number", 7]], "label": "order"},
+    {"op": "create", "type": "acme.idn.Item", "with": [["name", "bolt"]], "label": "item"},
+    {"op": "create", "type": "acme.idn.Depot", "with": [["name", "north"]], "label": "depot"}, commit(),
+    begin(None),
+    {"op": "relate", "type": "acme.idn.Line", "label": "line", "version": "line_v",
+     "with": [["order", ref("order")], ["item", ref("item")], ["position", 1], ["qty", 2], ["price", 5]]},
+    {"op": "relate", "type": "acme.idn.Shipment", "version": "ship_v",
+     "with": [["line", ref("line")], ["depot", ref("depot")], ["qty", 1]]}, commit(),
+    begin(None),
+    {"op": "version-note", "version": "ship_v", "name": "checked", "value": "yes"},     # entities.py:715
+    {"op": "link", "source": "line", "role": "order", "target": "order"},       # entities.py:1518
+    {"op": "relate", "type": "acme.idn.Line", "with": [["order", ref("order")], ["item", ref("item")],
+                                                       ["position", 2], ["qty", 1], ["price", 1],
+                                                       ["shipments", ref("depot")]]},  # entities.py:1745
+    {"op": "unrelate", "version": "ship_v", "with": [["qty", 1]]},             # entities.py:1894
+    {"op": "unrelate", "type": "acme.idn.Shipment", "with": [["line", None], ["depot", ref("depot")]]},  # :1220
+    {"op": "unrelate", "version": "ship_v"},
+    {"op": "unrelate", "version": "ship_v"},                                    # entities.py:1949
+    commit()], **IDN)
+case(S, "evidence_is_a_sequence_not_a_str", [
+    begin(),
+    propose("definition", CUSTOMER, DEFINITION, evidence="a source", evidence_as_given=True),   # session.py:1070
+    commit()])
+case(M, "a_backfilling_migration_never_goes_back_to_declared", items_seed() + renamed(f"{ITEM}.label", "title", "m")
+     + [{"op": "backfill", "id": "m", "attribution": ANN, "batch": 1, "interrupt_after": 1}, begin(None),
+        begin(), {"op": "label-statement", "kind": "migration", "status": "accepted", "label": "mb", "last": True},
+        {"op": "replace-migration", "id": "mb", "set": {"state": "declared"}, "reason": "again"},   # session.py:1242
+        commit()], module="acme_qty", source=QTY)
+
+
+# === batch 5 (pre-review round): queries, periods, invariants, audits, reclassification, data types ============
+R = "task19_review"
+case(R, "a_verified_query_tree_is_checked_after_its_from", [
+    begin(),
+    query({"from": ["via", ["self"], "orders"]}),                               # entities.py:2999
+    query({"aggregate": ["count"], "from": ROOT, "group_by": []}),              # entities.py:3019
+    query({"aggregate": ["count"], "from": ROOT, "order_by": [[["attr", "number"], "asc"]]}),   # entities.py:3036
+    commit()])
+case(R, "a_record_with_a_period_holds_its_start", [
+    {"op": "create", "type": "acme.vt.Contract", "with": [["number", 1]]},        # entities.py:1549 first
+    {"op": "create", "type": "acme.vt.Customer", "with": [["name", "Bob"]], "label": "bob"},
+    {"op": "create", "type": "acme.vt.Contract", "with": [["number", 1], ["valid_from", {"date": "2026-01-01"}],
+                                                          ["customer", {"ref": "bob"}]], "label": "c"}, commit(),
+    {"op": "update", "target": "c", "with": [["valid_from", None]]},           # entities.py:1640 (161)
+    commit()], module="acme_vt", source="acme_valid_time", database="vt")
+case(R, "an_invariant_gives_a_boolean", [
+    begin(),
+    {"op": "declare-type", "type": "acme.service.Tally", "label": "tally",
+     "elements": [{"name": "minutes", "kind": "field", "value_type": "int"},
+                  {"name": "counted", "scope": "entity", "expression": {"ast": ["attr", "minutes"]}}]},
+    commit(),
+    begin(), {"op": "accept", "id": "tally", "label": "tally_ok"}, commit(),
+    {"op": "create", "type": "acme.service.Tally", "with": [["minutes", 3]], "label": "t"},   # constraints.py:548
+    commit()])
+case(R, "a_rule_is_audited_only_where_it_reads_its_own_entity", [
+    {"op": "install", "module": "acme_sales"}, commit()] + [
+    begin(), {"op": "extend", "type": CUSTOMER, "module": "reach", "label": "e_p", "elements": [
+        {"name": "named_company", "scope": "entity", "enforced": False, "level": "described",
+         "meaning": "The company is named",
+         "expression": {"ast": ["!=", ["attr", "company", "name"], ["const", ""]]}}]}, commit(),
+    begin(), {"op": "accept", "id": "e_p", "label": "e"}, commit(),
+    begin(None),
+    {"op": "audit", "rule": CUSTOMER + ".named_company"},                       # rules.py:254
+    {"op": "promote", "subject": "acme.sales.OrderLine", "reason": "audited", "to": {"key_enforced": True}},  # :1514
+    {"op": "promote", "subject": "acme.nope.Thing", "reason": "audited"},       # migrations.py:1352 (2000)
+    commit()])
+case(R, "a_reclassified_record_keeps_the_ends_that_link_it", [
+    begin(),
+    {"op": "declare-type", "type": "acme.sales.WebCustomer", "label": "web", "supertypes": [CUSTOMER],
+     "elements": [{"name": "referrer", "target": CUSTOMER, "cardinality": "0..1", "inverse": "referred",
+                   "inverse_cardinality": "many"}]},
+    {"op": "declare-type", "type": "acme.sales.ShopCustomer", "label": "shop", "supertypes": [CUSTOMER]},
+    commit(),
+    begin(), {"op": "accept", "id": "web", "label": "web_ok"}, {"op": "accept", "id": "shop", "label": "shop_ok"},
+    commit(),
+    {"op": "create", "type": "acme.core.Company", "with": [["name", "ACME"]], "label": "company"},
+    {"op": "create", "type": CUSTOMER, "with": [["name", "Bob"], ["credit_limit", {"decimal": "100"}],
+                                                ["company", {"ref": "company"}]], "label": "w"},
+    commit(),
+    {"op": "reclassify", "target": "w", "type": "acme.sales.WebCustomer"}, commit(),
+    {"op": "reclassify", "target": "w", "type": "acme.sales.ShopCustomer"},    # entities.py:2050
+    commit()])
+case(R, "a_role_holds_records_handles_or_bound_references", [
+    {"op": "create", "type": "acme.core.Company", "with": [["name", "ACME"]], "label": "company"},
+    {"op": "create", "type": CUSTOMER, "with": [["name", "Bob"], ["credit_limit", {"decimal": "100"}],
+                                                ["company", {"ref": "company"}]], "label": "bob"},
+    {"op": "create", "type": "acme.sales.Order", "with": [["number", 1], ["customer", {"ref": "bob"}],
+                                                          ["company", {"ref": "company"}]], "label": "o"},
+    commit(),
+    {"op": "engine-with", "target": "o", "with": [["customer", 5]]}, commit(),
+    {"op": "read", "target": "o", "attr": "customer"},                         # entities.py:1251
+    commit()])
+case(R, "a_data_type_states_a_new_type_of_the_model", [
+    begin(),
+    {"op": "declare-type", "type": "acme.service.Leg", "entity": {"validity": {"start": "a", "end": "b"}}},  # :782
+    {"op": "declare-type", "type": "acme.service.Leg", "entity": {"sensitivity": "personal"}},   # model.py:427
+    {"op": "declare-type", "type": "acme.service.Leg", "entity": {"abstract": True}},           # statements.py:787
+    {"op": "declare-type", "type": "acme.service.Leg", "supertypes": ["acme.nope.Thing"]},       # :1061 (793)
+    {"op": "declare-type", "type": "acme.service.Leg", "supertypes": ["acme.sales.OrderLine"]},  # :1064 (797)
+    propose("data_extension", "acme.nope.Thing", {"elements": [], "extends": "acme.nope.Thing",
+                                                  "module": "data:x"}),       # statements.py:251 (841)
+    {"op": "extend", "type": CUSTOMER, "module": "", "elements": []},           # statements.py:659 (603)
+    commit()])
+for group, extra in (("task19_code_supertypes", {"supertypes": [CUSTOMER]}),        # statements.py:806
+                     ("task19_code_elements", {"elements": [                         # statements.py:812
+                         {"name": "site", "kind": "field", "value_type": "int", "required": True},
+                         {"name": "inspector", "kind": "field", "value_type": "str"}]})):
+    case(group, "code_installed_over_a_data_type_that_states_another_" + group.split("_")[-1], [
+        begin(), {"op": "declare-type", "type": "acme.service.Inspection", "label": "insp", **extra}, commit(),
+        begin(), {"op": "accept", "id": "insp", "label": "insp_ok"}, commit(),
+        {"op": "import-code", "module": "acme_service"}, {"op": "install", "module": "acme_service"},
+        commit()], source="lazy:acme_service")
+case(R, "an_exception_names_the_rule_where_it_is_declared", rules_seed() + [
+    begin(),
+    {"op": "declare-type", "type": "acme.sales.WebCustomer", "label": "web", "supertypes": [CUSTOMER]}, commit(),
+    begin(), {"op": "accept", "id": "web", "label": "web_ok"}, commit(),
+    begin(),
+    propose("rule_exception", "acme.sales.WebCustomer.limit_cap", {"cell": "x"}),   # statements.py:292
+    commit()], source=PROMO)
+
+
+# === batch 6 (pre-review round): what each migration op may change ============================================
+case(R, "a_migration_changes_what_its_op_changes", items_seed() + [
+    begin(None),
+    migration("change_type", "acme.inv.Bin.items", to={"value_type": "str"}, conversion=["attr", "items"]),  # :1436
+    migration("relax", f"{ITEM}.label", to={"required": True}),                 # migrations.py:1493 (1484)
+    migration("relax", "acme.inv.Bin.items", to={"cardinality": "0..1"}),      # migrations.py:1488
+    migration("relax", f"{ITEM}.qty", to={"cardinality": "many"}),             # migrations.py:1488
+    commit(),
+    begin(ANN, tx="p"),
+    {"op": "promote", "subject": "acme.inv.Bin.items", "reason": "audited", "to": {"cardinality": "1..*"}, "tx": "p"},
+    {"op": "create", "type": "acme.inv.Bin", "with": [["name", "B2"]], "tx": "p"},
+    commit("p")], module="acme_qty", source=QTY)                         # constraints.py:275 (2179)
+case(R, "a_relaxed_or_tightened_rule_is_one_the_engine_enforces", mig_seed() + cells_seed() + [
+    begin(), {"op": "extend", "type": CUSTOMER, "module": "reach", "label": "e_p", "elements": [
+        {"name": "named_company", "scope": "entity", "enforced": False, "level": "described",
+         "meaning": "The company is named",
+         "expression": {"ast": ["!=", ["attr", "company", "name"], ["const", ""]]}}]}, commit(),
+    begin(), {"op": "accept", "id": "e_p", "label": "e"}, commit(),
+    begin(None),
+    migration("relax", CUSTOMER + ".invariant_9d9f212a", to={"enforced": False, "level": "loud"}),   # :1495
+    migration("tighten", CUSTOMER + ".named_company", to={"enforced": True}),   # migrations.py:1567
+    migration("change_type", "acme.sales.Order.state", to={"value_type": "int"}, conversion=["attr", "state"]),  # :1448
+    migration("relation_to_relationship", f"{CUSTOMER}.liked",
+              to={"member": "customer", "relationship": "acme.sales.Liking", "role": "target"}),   # :1636
+    commit()], source=MIG)
+case(R, "a_field_an_index_path_reads_keeps_its_role", [
+    begin(None),
+    migration("attribute_to_role", "acme.keyed.Maker.name", to={"name": "owner", "target": "acme.keyed.Shelf"},
+              conversion=["attr", "name"]),                                     # migrations.py:1418 (1581)
+    commit()], module="acme_keyed", source="acme_keyed", database="keyed")
+case(R, "a_key_part_keeps_its_kind", [
+    begin(None),
+    migration("change_type", "acme.idn.Line.position", to={"value_type": "str"},
+              conversion=["attr", "position"]),                                 # migrations.py:1419 (978)
+    migration("change_type", "acme.idn.Order.number", to={"value_type": "str"}, conversion=["attr", "number"]),  # :1426
+    migration("promote_note", "acme.idn.Order.number"),                         # migrations.py:1604
+    commit()], **IDN)
+
+
+# === batch 7 (pre-review round): what a data extension lets a migration meet ===================================
+UML = {"module": "acme_uml", "source": "acme_uml", "database": "uml"}
+case(R, "an_enumeration_becomes_structural_over_its_defaults", [
+    begin(), {"op": "extend", "type": "acme.uml.Ticket", "module": "shades", "label": "e_p", "elements": [
+        {"name": "shade", "kind": "field", "value_type": "str", "enumeration": "acme.uml.Tag", "values": ["red", "blue"],
+         "default": "green"}]},
+    commit(),
+    begin(), {"op": "accept", "id": "e_p", "label": "e"}, commit(),
+    begin(None),
+    migration("tighten", "acme.uml.Ticket.tag", to={"enforced": True}),         # migrations.py:1551
+    commit()], **UML)
+case(R, "a_relation_becomes_a_relationship_of_its_own_ends", mig_seed() + cells_seed() + [
+    begin(), {"op": "extend", "type": CUSTOMER, "module": "watching", "label": "w_p", "elements": [
+        {"name": "watched", "target": "acme.core.Company", "cardinality": "many"}]},
+    {"op": "extend", "type": "acme.sales.Liking", "module": "weights", "elements": [
+        {"name": "weight", "kind": "field", "value_type": "int", "required": True}]},   # statements.py:951
+    commit(),
+    begin(), {"op": "accept", "id": "w_p", "label": "w"}, commit(),
+    begin(None),
+    migration("relation_to_relationship", f"{CUSTOMER}.watched", to=LIKING),   # migrations.py:1639
+    commit()], source=MIG)
+case(R, "a_data_type_and_a_data_extension_compose_with_the_model", [
+    begin(),
+    {"op": "declare-type", "type": "acme.uml.Tag"},                             # statements.py:354
+    {"op": "extend", "type": "acme.uml.Ticket", "module": "first", "label": "a_p", "elements": [
+        {"name": "nickname", "kind": "field", "value_type": "str"}]},
+    {"op": "extend", "type": "acme.uml.Ticket", "module": "second", "label": "b_p", "elements": [
+        {"name": "nickname", "kind": "field", "value_type": "int"}]},
+    commit(),
+    begin(), {"op": "accept", "id": "a_p", "label": "a"}, commit(),
+    begin(), {"op": "accept", "id": "b_p", "label": "b"},                       # statements.py:887
+    commit()], **UML)
+case(R, "a_data_type_composes_with_the_statements_in_force", [
+    begin(),
+    {"op": "declare-type", "type": "acme.service.Lead", "elements": [
+        {"name": "owner", "target": CUSTOMER, "cardinality": "0..1", "inverse": "orders",
+         "inverse_cardinality": "many"}]},                                      # statements.py:951
+    {"op": "declare-type", "type": "acme.service.Lead", "elements": [
+        {"name": "owner", "target": CUSTOMER, "cardinality": "0..1", "inverse": "name",
+         "inverse_cardinality": "many"}]},                                      # statements.py:951
+    commit()])
+
+
+# === batch 8 (pre-review round): a commit whose catalog a concurrent install changed ===========================
+case(R, "the_union_of_two_concurrent_installs_is_built_at_commit", [
+    {"op": "install", "module": "acme_qty"}, commit(),
+    begin(), migration("rename", f"{ITEM}.label", to={"name": "title"}, label="m_p"), commit(),
+    begin(None, tx="a"), {"op": "install", "module": "acme_qty_reuse", "tx": "a"},
+    begin(ANN, tx="b"), {"op": "accept", "id": "m_p", "label": "m", "tx": "b"}, commit("b"),
+    commit("a")], module="acme_qty", source=QTY)                            # transactions.py:4182
+import migration_cases as _mc
+_OLD = next(c for c in _mc.CASES if c["name"] == "a_promotion_accepts_an_int_stored_in_a_decimal_field")
+case(R, "a_write_before_a_promotion_is_checked_at_commit", [
+    begin(None),
+    {"op": "label-cell", "prefix": "acme.sales.Customer#", "label": "customer"},
+    begin(ANN, tx="p"),
+    {"op": "update", "target": "customer", "with": [["credit_limit", 2000.5]], "tx": "p"},
+    {"op": "promote", "subject": f"{CUSTOMER}.credit_limit", "reason": "a limit is an amount",
+     "to": {"value_type_enforced": True}, "tx": "p"},
+    commit("p")],                                                       # migrations.py:2174 (2489)
+    database=_OLD["database"], module=None, source=_OLD["source"], earlier=_OLD["earlier"],
+    seed_steps=_OLD["seed_steps"])
+case(R, "a_statement_is_checked_against_the_elements_it_composes_into", [
+    begin(),
+    propose("pref_label", CUSTOMER + ".invariant_9d9f212a", {"en": "Limit"}),  # statements.py:266 (1426)
+    propose("rule_level", CUSTOMER + ".name", "warned"),                       # statements.py:285 (1485)
+    propose("defined_concept", "acme.nope.Thing.big", [">", ["attr", "x"], ["const", 1]]),   # :316 (1461)
+    propose("definition", CUSTOMER + ".nope", DEFINITION),                     # statements.py:254 (1401)
+    commit()])
+case(R, "a_database_of_the_space_is_opened_by_its_name", [
+    {"op": "open-database", "name": "nope"},                                   # transactions.py:2752 (2813)
+    begin(), commit()])
+
+# === batch 9 (pre-review round): what no fixture module declares, over a patched copy of the model ============
+# probe-migration: rc6 migrations.declared (and check_declarable) over a copy of the session's model with each
+# [path, value] of "patch" put over it (a {"name": n} part picks the element of a list named n); the same call of
+# protoBaseST's PBMigrations. What a relationship of a module could declare, no fixture module declares.
+LIKING_ROLES = ["entities", "acme.sales.Liking", "roles"]
+LIKING_FIELDS = ["entities", "acme.sales.Liking", "attributes"]
+case(R, "a_relation_becomes_a_relationship_of_plain_atoms", mig_seed() + cells_seed() + [
+    begin(None),
+    {"op": "probe-migration", "migration": "relation_to_relationship", "subject": f"{CUSTOMER}.liked", "to": LIKING,
+     "patch": [[LIKING_ROLES + [{"name": "target"}, "index_by"], ["since"]]]},          # migrations.py:1642
+    {"op": "probe-migration", "migration": "relation_to_relationship", "subject": f"{CUSTOMER}.liked", "to": LIKING,
+     "patch": [[LIKING_FIELDS + [{"name": "since"}, "kind"], "computed_stored"]]},      # migrations.py:1646
+    {"op": "probe-migration", "migration": "relation_to_relationship", "subject": f"{CUSTOMER}.liked", "to": LIKING,
+     "patch": [[LIKING_FIELDS + [{"name": "since"}, "required"], True]]},               # migrations.py:1670
+    {"op": "probe-migration", "migration": "rename", "subject": "acme.sales.Order.number", "to": {"name": "seq"},
+     "before": True, "patch": [[["entities", "acme.sales.OrderLine", "roles", {"name": "product"}, "index_by"],
+                                ["number"]]]},                                           # migrations.py:1471
+    {"op": "validation-report", "fields": {"checked": 1, "conforming": 2, "exempted": 0, "kind": "audit",
+                                           "rule": "acme.sales.Customer.limit_cap", "version": 4}},   # atoms.py:637
+    commit()], source=MIG)
+case(R, "an_enumeration_becomes_structural_over_the_defaults_of_its_fields", [
+    begin(None),
+    {"op": "probe-migration", "migration": "tighten", "subject": "acme.uml.Ticket.tag", "to": {"enforced": True},
+     "patch": [[["entities", "acme.uml.Ticket", "attributes", {"name": "note"}, "enumeration"], "acme.uml.Tag"],
+               [["entities", "acme.uml.Ticket", "attributes", {"name": "note"}, "default"], "green"]]},  # :1551
+    commit()], **UML)
+
 if __name__ == "__main__":
     about = ("The refusal audit's cases of phase 5, Task 19 (tests/interop/rc6_refusal_map.tsv): each reaches, "
              "through the public write API, a refusal of proto_db v2.0.0rc6 that no earlier case or ported test "

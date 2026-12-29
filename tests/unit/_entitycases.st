@@ -486,6 +486,25 @@ EntityCases >> tree: aValue
   ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [^ aValue asArray collect: [:v | self tree: v]].
   ^ aValue.
 
+EntityCases >> t19Copy: aValue
+  "A copy of a model, every map and list copied (Task 19's probe-migration)."
+  (aValue isKindOf: Dictionary) ifTrue: [| out |
+    out := PBItemMap new.
+    aValue keysAndValuesDo: [:k :v | out at: k put: (self t19Copy: v)].
+    ^ out].
+  ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [^ aValue collect: [:v | self t19Copy: v]].
+  ^ aValue.
+
+EntityCases >> t19Patch: aModel at: aPath put: aValue
+  "aValue put at aPath of aModel: keys, a {name} map picking the element of a list named so (rc6 _patched)."
+  | node |
+  node := aModel.
+  aPath allButLast do: [:part |
+    node := (part isKindOf: Dictionary)
+      ifTrue: [node detect: [:e | (e at: 'name' ifAbsent: [nil]) = (part at: 'name')]]
+      ifFalse: [node at: part]].
+  node at: aPath last put: aValue.
+
 EntityCases >> plain: aValue
   (aValue isKindOf: Dictionary) ifTrue: [| out |
     out := PBItemMap new.
@@ -542,7 +561,9 @@ EntityCases >> statementStep: op step: aStep tr: tr session: s
       put: (db newTransactionAttributedTo: (self attributionOf: (aStep at: 'attribution' ifAbsent: [nil]))).
     ^ nil].
   qualifiers := (aStep includesKey: 'qualifiers') ifTrue: [self plain: (aStep at: 'qualifiers')] ifFalse: [nil].
-  evidence := (aStep includesKey: 'evidence') ifTrue: [(aStep at: 'evidence') asArray] ifFalse: [nil].
+  "'evidence_as_given': the value itself, a String too (Task 19)."
+  evidence := (aStep includesKey: 'evidence') ifTrue: [(aStep at: 'evidence_as_given' ifAbsent: [false]) == true
+    ifTrue: [aStep at: 'evidence'] ifFalse: [(aStep at: 'evidence') asArray]] ifFalse: [nil].
   reason := aStep at: 'reason' ifAbsent: [nil].
   value := (aStep at: 'consts' ifAbsent: [false]) == true
     ifTrue: [self plain: (self _consts: (aStep at: 'value'))]
@@ -598,7 +619,9 @@ EntityCases >> statementStep: op step: aStep tr: tr session: s
       value: (self value: (aStep at: 'value')).
     ^ nil].
   op = 'version-note' ifTrue: [
-    ((PBEntityReader on: s) versionAt: (self entity: (aStep at: 'target')) name)
+    "A 'version' label: the version a step gave (Task 19)."
+    ((aStep includesKey: 'version') ifTrue: [versions at: (aStep at: 'version')]
+      ifFalse: [(PBEntityReader on: s) versionAt: (self entity: (aStep at: 'target')) name])
       note: (aStep at: 'name') value: (self value: (aStep at: 'value')).
     ^ nil].
   op = 'version-notes' ifTrue: [| out |
@@ -612,6 +635,27 @@ EntityCases >> statementStep: op step: aStep tr: tr session: s
       attribution: (PBItemMap new at: 'agent' put: 'ann'; yourself)].
     ^ nil].
   op = 'bad-policy' ifTrue: [space acceptPolicy: (aStep at: 'value'). ^ nil].
+  "PBMigrations declared:op:subject:to:conversion: over a copy of the session's model with 'patch' put over it
+   (Task 19: what no fixture module declares; rc6 migrations.declared)."
+  op = 'probe-migration' ifTrue: [| model to conversion item |
+    "'before': declared over the model as it is, checked over the patched one (a migration accepted after the
+     model changed under it)."
+    model := self t19Copy: s _verified.
+    to := self plain: (aStep at: 'to' ifAbsent: [nil]).
+    conversion := self plain: (self tree: (aStep at: 'conversion' ifAbsent: [nil])).
+    (aStep at: 'before' ifAbsent: [false]) == true ifTrue: [
+      item := PBMigrations declared: (self t19Copy: model) op: (aStep at: 'migration') subject: (aStep at: 'subject')
+        to: to conversion: conversion].
+    (aStep at: 'patch' ifAbsent: [#()]) do: [:each | self t19Patch: model at: each first put: (self plain: each last)].
+    item notNil ifTrue: [PBMigrations checkDeclarable: model subject: (aStep at: 'subject') item: item. ^ nil].
+    PBMigrations declared: model op: (aStep at: 'migration') subject: (aStep at: 'subject') to: to conversion: conversion.
+    ^ nil].
+  "A PBValidationReport of the fields given (Task 19; rc6 ValidationReport(**fields))."
+  op = 'validation-report' ifTrue: [
+    PBValidationReport withFields: (self plain: (aStep at: 'fields')).
+    ^ nil].
+  "space openDatabase: name, a database of the space (Task 19)."
+  op = 'open-database' ifTrue: [space openDatabase: (aStep at: 'name'). ^ nil].
   op = 'snapshot-propose' ifTrue: [
     ^ (db snapshotAt: tr snapshotRef) semanticSession propose: (aStep at: 'kind') about: (aStep at: 'subject')
       value: value].
@@ -858,7 +902,9 @@ EntityCases >> step: aStep
     (aStep includesKey: 'version') ifTrue: [versions at: (aStep at: 'version') put: version].
     ^ self form: version].
   op = 'unrelate' ifTrue: [
-    (aStep includesKey: 'version') ifTrue: [s unrelate: (versions at: (aStep at: 'version')) with: #(). ^ nil].
+    "With 'with' too, which rc6 refuses for a version (Task 19)."
+    (aStep includesKey: 'version') ifTrue: [
+      s unrelate: (versions at: (aStep at: 'version')) with: (self pairs: (aStep at: 'with' ifAbsent: [#()])). ^ nil].
     (aStep includesKey: 'target') ifTrue: [s unrelate: (self entity: (aStep at: 'target')) with: #(). ^ nil].
     s unrelate: (aStep at: 'type') with: (self pairs: (aStep at: 'with')).
     ^ nil].

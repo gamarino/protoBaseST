@@ -9,10 +9,12 @@ Every case of the case files of phase 5 that tests/interop/py_rc6_entity_writes.
 in file order, one process per group, as the tests run them: rc6 declares a registry module once per process)
 runs through that interpreter unchanged (its Case class, its seeds, its texts with the labelled cells written
 '<label>'). For every step whose outcome is a refusal, the set records
-    {"file", "group", "case", "step" (the index of the step in the case's steps), "op", "class", "text", "site"}
+    {"file", "group", "case", "step" (the index of the step in the case's steps), "op", "class", "text", "site",
+     "frames"}
 (the text as the case tests compare it: _unordered)
 where "site" is 'proto_db/<path>:<line>' of the innermost traceback frame inside proto_db (the `raise` statement,
-or the call that a test's patch made raise). The output is canonical JSON (sorted keys, two-space indent, in case
+or the call that a test's patch made raise) and "frames" every traceback frame inside proto_db, outermost first (a
+re-raise shows as the frame of its `raise` line: Task 19's pre-review round, the refusal map's re-raise sites). The output is canonical JSON (sorted keys, two-space indent, in case
 file, case and step order), so that its bytes are pinned (count and SHA-256, tests/interop/semantic_refusals_crossed.sh
 and record_refusal_cases.sh; decision P5-3). The protoBaseST half runs the same steps (tests/interop/_st_refusals.st)
 and checks, at each recorded step, the class, the text (through rc6_refusal_texts.tsv) and that nothing was written.
@@ -33,15 +35,22 @@ CASE_FILES = ["entity_write_cases.json", "statement_write_cases.json", "rule_rep
               "data_type_cases.json", "migration_cases.json", "uml_cases.json", "pending_cases.json", "refusal_audit_cases.json"]
 
 
-def _site(error):
-    tb, found = error.__traceback__, None
+def _frames(error) -> list:
+    """'proto_db/<path>:<line>' of every traceback frame inside proto_db, outermost first: the line each frame was
+    running when the error left it (a call, or the `raise` that raised or re-raised it)."""
+    tb, out = error.__traceback__, []
     while tb is not None:
         name = tb.tb_frame.f_code.co_filename
         i = name.rfind("/proto_db/")
         if i >= 0:
-            found = f"{name[i + 1:]}:{tb.tb_lineno}"
+            out.append(f"{name[i + 1:]}:{tb.tb_lineno}")
         tb = tb.tb_next
-    return found
+    return out
+
+
+def _site(error):
+    frames = _frames(error)
+    return frames[-1] if frames else None
 
 
 def _pending(case, step_):
@@ -59,6 +68,7 @@ def _capturing_step(original):
             return original(self, step_)
         except ProtoDBError as error:
             self.__dict__.setdefault("_refusal_sites", {})[id(step_)] = _site(error)
+            self.__dict__.setdefault("_refusal_frames", {})[id(step_)] = _frames(error)
             after = _pending(self, step_)
             if before is not None and after is not None and after != before:
                 self.__dict__.setdefault("_refusal_kept", {})[id(step_)] = after - before
@@ -90,14 +100,17 @@ def record_group(path: str, group: str) -> list:
         runner = writes._seeded(case)
         runner.__dict__["_refusal_sites"] = {}      # the seed's own sites are not the case's
         runner.__dict__["_refusal_kept"] = {}
+        runner.__dict__["_refusal_frames"] = {}
         outcomes = runner.run(case["steps"])
         sites = runner.__dict__["_refusal_sites"]
         kept = runner.__dict__.get("_refusal_kept", {})
+        frames = runner.__dict__["_refusal_frames"]
         for index, (step, outcome) in enumerate(zip(case["steps"], outcomes)):
             if "refusal" in outcome:
                 out.append({"file": file_name, "group": case["group"], "case": case["name"], "step": index,
                             "op": step["op"], "class": outcome["refusal"]["class"],
                             "text": _unordered(outcome["refusal"]["text"]), "site": sites.get(id(step)),
+                            "frames": frames.get(id(step), []),
                             **({"statements_kept": kept[id(step)]} if id(step) in kept else {})})
     return out
 

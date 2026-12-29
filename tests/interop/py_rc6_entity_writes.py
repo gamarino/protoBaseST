@@ -598,8 +598,8 @@ class Case:
             return None
         if op == "propose":
             options = {key: step[key] for key in ("qualifiers", "reason") if key in step}
-            if "evidence" in step:
-                options["evidence"] = tuple(step["evidence"])
+            if "evidence" in step:          # "evidence_as_given": the value itself, a str too (Task 19)
+                options["evidence"] = step["evidence"] if step.get("evidence_as_given") else tuple(step["evidence"])
             value = self._consts(step["value"]) if step.get("consts") else step["value"]
             if step.get("cells"):           # {"name_of": label} is that cell's name (Task 12)
                 value = self._named(value)
@@ -653,8 +653,9 @@ class Case:
             semantic(self.db.snapshot_at(tr.snapshot_ref)).note(self.entity(step["target"]), step["name"],
                                                                 self.value(step["value"]))
             return None
-        if op == "version-note":            # Version.note, a method of the version
-            s.get(self.entity(step["target"])).note(step["name"], self.value(step["value"]))
+        if op == "version-note":            # Version.note, a method of the version (a 'version' label: Task 19)
+            version = self.versions[step["version"]] if "version" in step else s.get(self.entity(step["target"]))
+            version.note(step["name"], self.value(step["value"]))
             return None
         if op == "version-notes":
             return {name: self.note_form(v) for name, v in sorted(s.get(self.entity(step["target"])).notes().items())}
@@ -665,6 +666,29 @@ class Case:
             from proto_db.semantic.statements import default_accept_policy, run_accept_policy
             with HOLDING_ROOT:
                 run_accept_policy(default_accept_policy, {}, {"agent": "ann"})
+            return None
+        if op == "probe-migration":         # migrations.declared over the session's model with "patch" put over a
+            import copy                     # copy of it (Task 19: what no fixture module declares)
+            from proto_db.semantic import migrations as _migrations
+            model = copy.deepcopy(s._verified())
+            conversion = self.tree(step["conversion"]) if "conversion" in step else None
+            item = None                     # "before": declared over the model as it is, checked over the patched one
+            if step.get("before"):          # (a migration accepted after the model changed under it)
+                item = _migrations.declared(copy.deepcopy(model), step["migration"], step["subject"],
+                                            to=step.get("to"), conversion=conversion)
+            for path, value in step.get("patch", ()):
+                _put_at(model, path, value)
+            if item is not None:
+                _migrations.check_declarable(model, step["subject"], item)
+                return None
+            _migrations.declared(model, step["migration"], step["subject"], to=step.get("to"), conversion=conversion)
+            return None
+        if op == "validation-report":       # a ValidationReport record of the fields given (Task 19)
+            from proto_db.catalog.atoms import ValidationReport
+            ValidationReport(**{k: tuple(v) if isinstance(v, list) else v for k, v in step["fields"].items()})
+            return None
+        if op == "open-database":           # space.open_database(name): a database of the space (Task 19)
+            self.db.space.open_database(step["name"])
             return None
         if op == "bad-policy":              # a space given an acceptance policy that is no callable
             ObjectSpace(MemoryStorage(), accept_policy=step["value"])
@@ -804,8 +828,8 @@ class Case:
                 self.versions[step["version"]] = version
             return self.form(version)
         if op == "unrelate":
-            if "version" in step:
-                s.unrelate(self.versions[step["version"]])
+            if "version" in step:           # with "with" too, which rc6 refuses for a version (Task 19)
+                s.unrelate(self.versions[step["version"]], **{name: self.value(v) for name, v in step.get("with", [])})
             elif "target" in step:
                 s.unrelate(self.entity(step["target"]))
             else:
@@ -1082,6 +1106,14 @@ def _work_dir(prefix: str) -> str:
     base = os.path.join(work, "scratch") if work else os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
     os.makedirs(base, exist_ok=True)
     return tempfile.mkdtemp(prefix=prefix + ".", dir=base)
+
+
+def _put_at(model, path, value):
+    """Put value at path in the model (a list of keys; {"name": n} picks the element of a list named n)."""
+    node = model
+    for part in path[:-1]:
+        node = next(e for e in node if e.get("name") == part["name"]) if isinstance(part, dict) else node[part]
+    node[path[-1]] = value
 
 
 def _seeded(case: dict) -> Case:
