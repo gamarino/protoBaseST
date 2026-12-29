@@ -6110,6 +6110,696 @@
       "site": "proto_db/semantic/entities.py:1231",
       "step": 21,
       "text": "notes('<bin>'): the cell '<bin>' holds no entity of the semantic catalog (Bin)"
+    },
+    {
+      "case": "a_proposal_is_checked_field_by_field",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:223",
+      "step": 1,
+      "text": "Invalid statement: the subject is an element path (a non-empty str), not ''"
+    },
+    {
+      "case": "a_proposal_is_checked_field_by_field",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:239",
+      "step": 2,
+      "text": "Invalid statement: a subject 'module:name' ('acme_sales:open_orders') is the subject of a 'verified_query' statement only"
+    },
+    {
+      "case": "a_proposal_is_checked_field_by_field",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:262",
+      "step": 3,
+      "text": "Invalid statement: the subject of a 'data_extension' statement is the type it extends, not 'acme.sales.Customer.name'"
+    },
+    {
+      "case": "a_proposal_is_checked_field_by_field",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:475",
+      "step": 4,
+      "text": "Invalid statement: the value of a 'verified_query' statement is a map {'question': str, 'tree': query tree, 'parameters'?: {name: value kind}}, not 'the open orders'"
+    },
+    {
+      "case": "a_proposal_is_checked_field_by_field",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:598",
+      "step": 5,
+      "text": "Invalid statement: the value of a 'data_extension' statement is an extension (write it with extend), not {'elements': [], 'extends': 'acme.sales.Customer', 'module': 'nodata'}"
+    },
+    {
+      "case": "a_proposal_is_checked_field_by_field",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:717",
+      "step": 6,
+      "text": "Invalid statement: the value of a 'data_type' statement is {\"supertypes\", \"elements\", \"entity\"}, not 'a lead'"
+    },
+    {
+      "case": "a_proposal_is_checked_field_by_field",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:619",
+      "step": 7,
+      "text": "Invalid statement: a 'data_type' statement declares an entity type (its entity-level kind is 'entity'), not 'relationship'; relationship types are declared by code"
+    },
+    {
+      "case": "a_proposal_is_checked_field_by_field",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:1128",
+      "step": 8,
+      "text": "Invalid statement: evidence is a sequence of references, each a non-empty str"
+    },
+    {
+      "case": "a_proposal_is_checked_field_by_field",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/session.py:1079",
+      "step": 9,
+      "text": "qualifiers is a map, not a str"
+    },
+    {
+      "case": "an_extension_and_a_data_type_are_checked_before_they_are_proposed",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "extend",
+      "site": "proto_db/semantic/statements.py:661",
+      "step": 1,
+      "text": "Invalid statement: a data extension extends a type name (a non-empty str), not ''"
+    },
+    {
+      "case": "an_extension_and_a_data_type_are_checked_before_they_are_proposed",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "extend",
+      "site": "proto_db/semantic/statements.py:663",
+      "step": 2,
+      "text": "Invalid statement: the elements of a data extension are a sequence of items, not 'nickname'"
+    },
+    {
+      "case": "an_extension_and_a_data_type_are_checked_before_they_are_proposed",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "extend",
+      "site": "proto_db/semantic/statements.py:667",
+      "step": 3,
+      "text": "Invalid statement: an element of a data extension is a mapping of its fields, not 'nickname'"
+    },
+    {
+      "case": "an_extension_and_a_data_type_are_checked_before_they_are_proposed",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "extend",
+      "site": "proto_db/semantic/statements.py:675",
+      "step": 4,
+      "text": "Invalid statement: the entity-level fields of a data extension are a mapping, not 'a customer'"
+    },
+    {
+      "case": "an_extension_and_a_data_type_are_checked_before_they_are_proposed",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "declare-type",
+      "site": "proto_db/semantic/statements.py:695",
+      "step": 5,
+      "text": "Invalid statement: the supertypes of a data type are a sequence of type names, not 'acme.sales.Customer'"
+    },
+    {
+      "case": "an_extension_and_a_data_type_are_checked_before_they_are_proposed",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "declare-type",
+      "site": "proto_db/semantic/statements.py:700",
+      "step": 6,
+      "text": "Invalid statement: the entity-level fields of a data type are a mapping, not 'a lead'"
+    },
+    {
+      "case": "a_retraction_states_its_reason",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "retract",
+      "site": "proto_db/semantic/session.py:1055",
+      "step": 7,
+      "text": "A retraction states its reason, a non-empty str"
+    },
+    {
+      "case": "a_verified_query_tree_is_checked_term_by_term",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:486",
+      "step": 1,
+      "text": "Invalid statement: the tree of a 'verified_query' statement is a query: A query is a mapping, not str"
+    },
+    {
+      "case": "a_verified_query_tree_is_checked_term_by_term",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:486",
+      "step": 2,
+      "text": "Invalid statement: the tree of a 'verified_query' statement is a query: A query's 'from' is a via expression, a bare root or a type's extent, not 5"
+    },
+    {
+      "case": "a_verified_query_tree_is_checked_term_by_term",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:486",
+      "step": 3,
+      "text": "Invalid statement: the tree of a 'verified_query' statement is a query: A query's 'from' is a via expression, a bare root or a type's extent, not ['attr', 'orders']"
+    },
+    {
+      "case": "a_verified_query_tree_is_checked_term_by_term",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:486",
+      "step": 4,
+      "text": "Invalid statement: the tree of a 'verified_query' statement is a query: A query's 'select' is a list of attribute paths, not 'number'"
+    },
+    {
+      "case": "a_verified_query_tree_is_checked_term_by_term",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:486",
+      "step": 5,
+      "text": "Invalid statement: the tree of a 'verified_query' statement is a query: A query's 'aggregate' is ['count'] or [op, term] with op one of sum, min, max, avg, not ['median', ['attr', 'number']]"
+    },
+    {
+      "case": "a_verified_query_tree_is_checked_term_by_term",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:486",
+      "step": 6,
+      "text": "Invalid statement: the tree of a 'verified_query' statement is a query: A query's 'group_by' needs an 'aggregate': it gives one row per group"
+    },
+    {
+      "case": "a_verified_query_tree_is_checked_term_by_term",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:486",
+      "step": 7,
+      "text": "Invalid statement: the tree of a 'verified_query' statement is a query: A query's 'order_by' is a non-empty list of [term, 'asc' | 'desc'] items, not [['attr', 'number']]"
+    },
+    {
+      "case": "a_verified_query_tree_is_checked_term_by_term",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:486",
+      "step": 8,
+      "text": "Invalid statement: the tree of a 'verified_query' statement is a query: A query's 'of_type' is a type name, not 5"
+    },
+    {
+      "case": "a_verified_query_tree_is_checked_term_by_term",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "propose",
+      "site": "proto_db/semantic/statements.py:552",
+      "step": 9,
+      "text": "Invalid statement: the value of a 'migration' statement is a migration (declare it with declare_migration), not {'op': 'rename', 'state': 'declared', 'to': {'name': 'title'}}"
+    },
+    {
+      "case": "a_statement_is_superseded_once_in_a_transaction",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "accept",
+      "site": "proto_db/semantic/session.py:1027",
+      "step": 5,
+      "text": "The statement '<p>' is not an open proposal (it is closed); only a statement still proposed is accepted or withdrawn"
+    },
+    {
+      "case": "an_attribution_is_checked_when_the_transaction_begins",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_statements",
+      "op": "begin",
+      "site": "proto_db/transactions.py:606",
+      "step": 0,
+      "text": "Invalid attribution: the attribution fields ['agent'] are not non-empty text"
+    },
+    {
+      "case": "an_end_without_an_inverse_holds_a_member_once",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_entities",
+      "op": "link",
+      "site": "proto_db/semantic/entities.py:1681",
+      "step": 9,
+      "text": "link('<bin>', 'items'): '<i0>' is already linked to the end 'items' of 'acme.inv.Bin'"
+    },
+    {
+      "case": "an_end_without_an_inverse_holds_a_member_once",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_entities",
+      "op": "unlink",
+      "site": "proto_db/semantic/entities.py:1683",
+      "step": 11,
+      "text": "unlink('<bin>', 'items'): '<i2>' is not linked to the end 'items' of 'acme.inv.Bin'"
+    },
+    {
+      "case": "an_end_without_an_inverse_holds_a_member_once",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_entities",
+      "op": "invoke",
+      "site": "proto_db/semantic/entities.py:2122",
+      "step": 12,
+      "text": "An intent is named by a non-empty str, not ''"
+    },
+    {
+      "case": "an_alias_and_its_name_are_never_both_given",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_entities",
+      "op": "create",
+      "site": "proto_db/semantic/entities.py:1531",
+      "step": 15,
+      "text": "create('acme.inv.Item'): 'label' is an alias of 'title'; give one of them"
+    },
+    {
+      "case": "an_alias_and_its_name_are_never_both_given",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_entities",
+      "op": "update",
+      "site": "proto_db/semantic/entities.py:1614",
+      "step": 16,
+      "text": "update('<i0>'): 'title' and 'title' name one attribute; give one of them"
+    },
+    {
+      "case": "an_atom_whose_roles_have_no_inverse_is_held_by_no_end",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_entities",
+      "op": "unrelate",
+      "site": "proto_db/semantic/entities.py:1927",
+      "step": 11,
+      "text": "unrelate('acme.sales.Liking'): no end holds the atoms of 'acme.sales.Liking' (no role has an inverse)"
+    },
+    {
+      "case": "a_declared_migration_is_checked_op_by_op",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1352",
+      "step": 9,
+      "text": "Invalid migration: the subject 'acme.nope.Thing' is not a type or an attribute or a role of the model, by its current name"
+    },
+    {
+      "case": "a_declared_migration_is_checked_op_by_op",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1405",
+      "step": 10,
+      "text": "Invalid migration: 'acme.kind.Sub.size' is inherited from 'acme.kind.Base'; a migration names the element where it is declared"
+    },
+    {
+      "case": "a_declared_migration_is_checked_op_by_op",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1440",
+      "step": 11,
+      "text": "Invalid migration: a rename names the new name, an identifier, not '1 label'"
+    },
+    {
+      "case": "a_declared_migration_is_checked_op_by_op",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1445",
+      "step": 12,
+      "text": "Invalid migration: a change of type names another value kind, one of ['bool', 'bytes', 'date', 'datetime', 'decimal', 'float', 'int', 'list', 'map', 'str', 'time', 'timedelta', 'tuple', 'uuid'], not 'colour'"
+    },
+    {
+      "case": "a_declared_migration_is_checked_op_by_op",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1451",
+      "step": 13,
+      "text": "Invalid migration: a change of type states its conversion: how an old value becomes a new one"
+    },
+    {
+      "case": "a_declared_migration_is_checked_op_by_op",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1456",
+      "step": 14,
+      "text": "Invalid migration: a retirement converts nothing; it states no conversion"
+    },
+    {
+      "case": "a_declared_migration_is_checked_op_by_op",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1313",
+      "step": 16,
+      "text": "Invalid migration: the conversion is not an expression of the model's language: An expression is a non-empty list [operator, argument...] whose operator is a str, not 5"
+    },
+    {
+      "case": "a_declared_migration_is_checked_op_by_op",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1313",
+      "step": 17,
+      "text": "Invalid migration: the conversion is not an expression of the model's language: Operator 'frobnicate' is not in the expression language"
+    },
+    {
+      "case": "a_declared_migration_is_checked_op_by_op",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1493",
+      "step": 18,
+      "text": "Invalid migration: a relax states a looser element: 'enforced' false of an enforced constraint; 'acme.inv.Item.label' is not one"
+    },
+    {
+      "case": "a_declared_migration_is_checked_op_by_op",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1588",
+      "step": 19,
+      "text": "Invalid migration: the target of the role is a current entity type of the model (not a relationship), not 'acme.nope.Owner'"
+    },
+    {
+      "case": "a_declared_migration_is_checked_op_by_op",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1624",
+      "step": 20,
+      "text": "Invalid migration: the relationship is a current relationship type of the model, not 'acme.inv.Item'"
+    },
+    {
+      "case": "a_promotion_names_a_rule_a_field_or_an_end",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "promote",
+      "site": "proto_db/semantic/migrations.py:1519",
+      "step": 9,
+      "text": "Invalid migration: a tighten states a tighter element: 'abstract' or 'complete' true of a type that is not; 'acme.inv.Item' is, or {'enforced': True} is not that"
+    },
+    {
+      "case": "a_promotion_names_a_rule_a_field_or_an_end",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "promote",
+      "site": "proto_db/semantic/migrations.py:2096",
+      "step": 10,
+      "text": "Invalid migration: to is the tighter element, a map, not 'required'"
+    },
+    {
+      "case": "a_backfill_batch_is_a_positive_int",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "backfill",
+      "site": "proto_db/semantic/migrations.py:1863",
+      "step": 14,
+      "text": "Invalid migration: a backfill batch is a positive int, not 0"
+    },
+    {
+      "case": "a_migration_state_only_advances",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "replace-migration",
+      "site": "proto_db/semantic/session.py:1236",
+      "step": 15,
+      "text": "A migration is replaced by itself in a later state, one of ['declared', 'backfilling', 'complete'], not {'op': 'rename', 'from': {'name': 'label', 'kind': 'field', 'value_type': 'str', 'meaning': 'What the item is called on its shelf'}, 'to': {'name': 'title', 'kind': 'field', 'value_type': 'str', 'meaning': 'What the item is called on its shelf', 'aliases': ['label']}, 'state': 'finished'}"
+    },
+    {
+      "case": "a_migration_op_is_one_this_revision_declares",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1347",
+      "step": 9,
+      "text": "Invalid migration: op is 'explode', not one of ['rename', 'change_type', 'relax', 'tighten', 'attribute_to_role', 'relation_to_relationship', 'reclassify', 'retire', 'promote_note']"
+    },
+    {
+      "case": "a_migration_op_is_one_this_revision_declares",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1413",
+      "step": 10,
+      "text": "Invalid migration: a 'change_type' migration changes an attribute, a role or a constraint, not the type 'acme.inv.Item'"
+    },
+    {
+      "case": "a_migration_op_is_one_this_revision_declares",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1493",
+      "step": 11,
+      "text": "Invalid migration: a relax states a looser element: 'enforced' false of an enforced constraint; 'acme.inv.Item.label' is not one"
+    },
+    {
+      "case": "a_migration_op_is_one_this_revision_declares",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1557",
+      "step": 12,
+      "text": "Invalid migration: a tighten states a tighter element: 'required' true of a stored field that is not required; 'acme.inv.Item.heavy' is not one, or True is not true"
+    },
+    {
+      "case": "a_migration_op_is_one_this_revision_declares",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1365",
+      "step": 13,
+      "text": "Invalid migration: a tighten states a tighter element: 'acme.inv.Item.qty' has its value type enforced already"
+    },
+    {
+      "case": "a_migration_op_is_one_this_revision_declares",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1578",
+      "step": 14,
+      "text": "Invalid migration: an 'attribute_to_role' migration takes a stored text field (holding cell names) without a default or an enumeration; 'acme.inv.Item.qty' is not one"
+    },
+    {
+      "case": "a_migration_op_is_one_this_revision_declares",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1584",
+      "step": 15,
+      "text": "Invalid migration: an 'attribute_to_role' names the role, an identifier, not '1 owner'"
+    },
+    {
+      "case": "a_migration_op_is_one_this_revision_declares",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1591",
+      "step": 16,
+      "text": "Invalid migration: an 'attribute_to_role' states its conversion: how the stored text becomes a cell name of the target"
+    },
+    {
+      "case": "a_retired_element_takes_no_migration",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1403",
+      "step": 15,
+      "text": "Invalid migration: 'acme.inv.Item.label' is retired"
+    },
+    {
+      "case": "a_backfill_runs_a_migration_in_force_only",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "backfill",
+      "site": "proto_db/semantic/migrations.py:1706",
+      "step": 11,
+      "text": "Invalid migration: the migration '<m_p>' is not in force (it is proposed)"
+    },
+    {
+      "case": "a_complete_migration_never_goes_back",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "replace-migration",
+      "site": "proto_db/semantic/session.py:1030",
+      "step": 17,
+      "text": "The statement '<m>' is not in force; only an accepted statement that nothing supersedes is replaced or retracted"
+    },
+    {
+      "case": "a_relation_to_relationship_is_checked",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1633",
+      "step": 11,
+      "text": "Invalid migration: the relationship 'acme.sales.Liking' has two roles, and 'role' and 'member' name them (['customer', 'target']), not 'fan' and 'thing'"
+    },
+    {
+      "case": "a_relation_to_relationship_is_checked",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1331",
+      "step": 12,
+      "text": "Invalid migration: the conversion of a relation_to_relationship is a map from a field of the relationship to an expression, not ['const', 1]"
+    },
+    {
+      "case": "a_relation_to_relationship_is_checked",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1657",
+      "step": 13,
+      "text": "Invalid migration: the conversion states 'colour', which is not a stored field of 'acme.sales.Liking'"
+    },
+    {
+      "case": "a_relation_to_relationship_is_checked",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1358",
+      "step": 14,
+      "text": "Invalid migration: a 'relax' migration states ['required'] or ['cardinality'] or ['enforced', 'level'] in 'to', not {'key_enforced': False}"
+    },
+    {
+      "case": "a_relation_to_relationship_is_checked",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1514",
+      "step": 15,
+      "text": "Invalid migration: a tighten states a tighter element: 'key_enforced' true of a relationship whose key is not enforced; 'acme.sales.Liking' has no key, or its key is enforced already"
+    },
+    {
+      "case": "a_relation_to_relationship_is_checked",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "unrelate",
+      "site": "proto_db/semantic/entities.py:1943",
+      "step": 16,
+      "text": "unrelate takes the version of a relationship atom or a relationship's type name, not int"
+    },
+    {
+      "case": "a_rule_is_relaxed_to_a_level_and_never_retired",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1493",
+      "step": 9,
+      "text": "Invalid migration: a relax states a looser element: 'enforced' false of an enforced constraint; 'acme.catalog.Product.positive_price' is not one"
+    },
+    {
+      "case": "a_rule_is_relaxed_to_a_level_and_never_retired",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "declare-migration",
+      "site": "proto_db/semantic/migrations.py:1352",
+      "step": 10,
+      "text": "Invalid migration: the subject 'acme.catalog.Product.positive_price' is not a type or an attribute or a role of the model, by its current name"
+    },
+    {
+      "case": "a_migration_is_checked_again_when_it_is_accepted",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "accept",
+      "site": "proto_db/semantic/migrations.py:1399",
+      "step": 16,
+      "text": "Invalid migration: the subject 'acme.inv.Item.label' is not a type or an attribute or a role of the model, by its current name (an alias or a retired name names no element a migration can change)"
+    },
+    {
+      "case": "a_migration_declared_before_a_change_of_its_element_is_declared_again",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "group": "task19_migrations",
+      "op": "accept",
+      "site": "proto_db/semantic/migrations.py:1409",
+      "step": 16,
+      "text": "Invalid migration: its 'from' is not 'acme.inv.Item.weight' as the model holds it now; the element changed since the migration was declared, so it is declared again"
     }
   ]
 }

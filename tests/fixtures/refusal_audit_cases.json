@@ -1,0 +1,2696 @@
+{
+ "about": "The refusal audit's cases of phase 5, Task 19 (tests/interop/rc6_refusal_map.tsv): each reaches, through the public write API, a refusal of proto_db v2.0.0rc6 that no earlier case or ported test reaches. The step language is migration_cases.json's. Recorded with the other case files into tests/fixtures/refusal_cases.json (tests/interop/py_rc6_refusal_cases.py) and crossed by tests/interop/semantic_refusals_crossed.sh. Generated.",
+ "cases": [
+  {
+   "group": "task19_statements",
+   "name": "a_proposal_is_checked_field_by_field",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme_sales:open_orders",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "data_extension",
+     "subject": "acme.sales.Customer.name",
+     "value": {}
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Customer",
+     "value": "the open orders"
+    },
+    {
+     "op": "propose",
+     "kind": "data_extension",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "elements": [],
+      "extends": "acme.sales.Customer",
+      "module": "nodata"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "data_type",
+     "subject": "acme.sales.Lead",
+     "value": "a lead"
+    },
+    {
+     "op": "propose",
+     "kind": "data_type",
+     "subject": "acme.sales.Lead",
+     "value": {
+      "module": "data:leads",
+      "extends": "acme.sales.Lead",
+      "entity": {
+       "kind": "relationship"
+      },
+      "elements": []
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "evidence": [
+      1
+     ]
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "qualifiers": "en"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_statements",
+   "name": "an_extension_and_a_data_type_are_checked_before_they_are_proposed",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "extend",
+     "type": "",
+     "elements": []
+    },
+    {
+     "op": "extend",
+     "type": "acme.sales.Customer",
+     "elements": "nickname"
+    },
+    {
+     "op": "extend",
+     "type": "acme.sales.Customer",
+     "elements": [
+      "nickname"
+     ]
+    },
+    {
+     "op": "extend",
+     "type": "acme.sales.Customer",
+     "elements": [],
+     "entity": "a customer"
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.sales.Lead",
+     "supertypes": "acme.sales.Customer"
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.sales.Lead",
+     "entity": "a lead"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_statements",
+   "name": "a_retraction_states_its_reason",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "label": "d"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "retract",
+     "id": "d"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_entities",
+   "name": "an_end_without_an_inverse_holds_a_member_once",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       1
+      ]
+     ],
+     "label": "i2"
+    },
+    {
+     "op": "unlink",
+     "source": "bin",
+     "role": "items",
+     "target": "i2"
+    },
+    {
+     "op": "invoke",
+     "target": "i0",
+     "intent": ""
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_entities",
+   "name": "an_alias_and_its_name_are_never_both_given",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "label": "m_p",
+     "to": {
+      "name": "title"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "label",
+       "a"
+      ],
+      [
+       "title",
+       "b"
+      ]
+     ]
+    },
+    {
+     "op": "update",
+     "target": "i0",
+     "with": [
+      [
+       "label",
+       "a"
+      ],
+      [
+       "title",
+       "b"
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_entities",
+   "name": "an_atom_whose_roles_have_no_inverse_is_held_by_no_end",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty",
+    "acme_migrate"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "install",
+     "module": "acme_migrate"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "label": "company"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "unrelate",
+     "type": "acme.sales.Liking",
+     "with": [
+      [
+       "customer",
+       {
+        "ref": "bob"
+       }
+      ],
+      [
+       "target",
+       {
+        "ref": "widget"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_declared_migration_is_checked_op_by_op",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.nope.Thing",
+     "to": {
+      "name": "thing"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.kind.Sub.size",
+     "to": {
+      "name": "bulk"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "to": {
+      "name": "1 label"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "change_type",
+     "subject": "acme.inv.Item.qty",
+     "to": {
+      "value_type": "colour"
+     },
+     "conversion": [
+      "attr",
+      "qty"
+     ]
+    },
+    {
+     "op": "declare-migration",
+     "migration": "change_type",
+     "subject": "acme.inv.Item.qty",
+     "to": {
+      "value_type": "str"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "retire",
+     "subject": "acme.inv.Item.label",
+     "conversion": [
+      "attr",
+      "label"
+     ]
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "to": {
+      "name": "caption"
+     },
+     "conversion": [
+      "attr",
+      "label"
+     ]
+    },
+    {
+     "op": "declare-migration",
+     "migration": "change_type",
+     "subject": "acme.inv.Item.qty",
+     "to": {
+      "value_type": "str"
+     },
+     "conversion": 5
+    },
+    {
+     "op": "declare-migration",
+     "migration": "change_type",
+     "subject": "acme.inv.Item.qty",
+     "to": {
+      "value_type": "str"
+     },
+     "conversion": [
+      "frobnicate",
+      1
+     ]
+    },
+    {
+     "op": "declare-migration",
+     "migration": "relax",
+     "subject": "acme.inv.Item.label",
+     "to": {
+      "required": false
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "attribute_to_role",
+     "subject": "acme.inv.Item.label",
+     "to": {
+      "name": "owner",
+      "target": "acme.nope.Owner"
+     },
+     "conversion": [
+      "attr",
+      "label"
+     ]
+    },
+    {
+     "op": "declare-migration",
+     "migration": "relation_to_relationship",
+     "subject": "acme.inv.Bin.items",
+     "to": {
+      "relationship": "acme.inv.Item",
+      "role": "bin",
+      "member": "item"
+     }
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_promotion_names_a_rule_a_field_or_an_end",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "promote",
+     "subject": "acme.inv.Item",
+     "reason": "audited"
+    },
+    {
+     "op": "promote",
+     "subject": "acme.inv.Item.qty",
+     "reason": "audited",
+     "to": "required"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_backfill_batch_is_a_positive_int",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "label": "m_p",
+     "to": {
+      "name": "title"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "backfill",
+     "id": "m",
+     "attribution": {
+      "agent": "ann"
+     },
+     "batch": 0
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_migration_state_only_advances",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "label": "m_p",
+     "to": {
+      "name": "title"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "replace-migration",
+     "id": "m",
+     "set": {
+      "state": "finished"
+     },
+     "reason": "done"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_statements",
+   "name": "a_verified_query_tree_is_checked_term_by_term",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "question": "q",
+      "tree": "the open orders"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "question": "q",
+      "tree": {
+       "from": 5
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "question": "q",
+      "tree": {
+       "from": [
+        "attr",
+        "orders"
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "question": "q",
+      "tree": {
+       "from": [
+        "root",
+        "orders"
+       ],
+       "select": "number"
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "question": "q",
+      "tree": {
+       "from": [
+        "root",
+        "orders"
+       ],
+       "aggregate": [
+        "median",
+        [
+         "attr",
+         "number"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "question": "q",
+      "tree": {
+       "from": [
+        "root",
+        "orders"
+       ],
+       "group_by": []
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "question": "q",
+      "tree": {
+       "from": [
+        "root",
+        "orders"
+       ],
+       "aggregate": [
+        "count"
+       ],
+       "order_by": [
+        [
+         "attr",
+         "number"
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "verified_query",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "question": "q",
+      "tree": {
+       "from": [
+        "root",
+        "orders"
+       ],
+       "of_type": 5
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "migration",
+     "subject": "acme.sales.Customer.name",
+     "value": {
+      "op": "rename",
+      "state": "declared",
+      "to": {
+       "name": "title"
+      }
+     },
+     "qualifiers": {
+      "lang": "en"
+     }
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_statements",
+   "name": "a_statement_is_superseded_once_in_a_transaction",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "acme.sales.Customer",
+     "value": {
+      "en": "A customer: a company or a person that has placed at least one order"
+     },
+     "label": "p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "p",
+     "label": "d"
+    },
+    {
+     "op": "accept",
+     "id": "p"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_statements",
+   "name": "an_attribution_is_checked_when_the_transaction_begins",
+   "database": "db",
+   "module": "acme_sales",
+   "source": "kit:acme_sales",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": 5
+     }
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_migration_op_is_one_this_revision_declares",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "declare-migration",
+     "migration": "explode",
+     "subject": "acme.inv.Item.label"
+    },
+    {
+     "op": "declare-migration",
+     "migration": "change_type",
+     "subject": "acme.inv.Item",
+     "to": {
+      "value_type": "str"
+     },
+     "conversion": [
+      "attr",
+      "qty"
+     ]
+    },
+    {
+     "op": "declare-migration",
+     "migration": "relax",
+     "subject": "acme.inv.Item.label",
+     "to": {
+      "required": false
+     },
+     "conversion": [
+      "attr",
+      "label"
+     ]
+    },
+    {
+     "op": "declare-migration",
+     "migration": "tighten",
+     "subject": "acme.inv.Item.heavy",
+     "to": {
+      "required": true
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "tighten",
+     "subject": "acme.inv.Item.qty",
+     "to": {
+      "value_type_enforced": true
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "attribute_to_role",
+     "subject": "acme.inv.Item.qty",
+     "to": {
+      "name": "owner",
+      "target": "acme.inv.Bin"
+     },
+     "conversion": [
+      "attr",
+      "qty"
+     ]
+    },
+    {
+     "op": "declare-migration",
+     "migration": "attribute_to_role",
+     "subject": "acme.inv.Item.label",
+     "to": {
+      "name": "1 owner",
+      "target": "acme.inv.Bin"
+     },
+     "conversion": [
+      "attr",
+      "label"
+     ]
+    },
+    {
+     "op": "declare-migration",
+     "migration": "attribute_to_role",
+     "subject": "acme.inv.Item.label",
+     "to": {
+      "name": "owner",
+      "target": "acme.inv.Bin"
+     }
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_retired_element_takes_no_migration",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "retire",
+     "subject": "acme.inv.Item.label",
+     "label": "r_p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "r_p",
+     "label": "r"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "to": {
+      "name": "caption"
+     }
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_backfill_runs_a_migration_in_force_only",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "to": {
+      "name": "title"
+     },
+     "label": "m_p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "backfill",
+     "id": "m_p",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_complete_migration_never_goes_back",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "label": "m_p",
+     "to": {
+      "name": "title"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "backfill",
+     "id": "m",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "replace-migration",
+     "id": "m",
+     "set": {
+      "state": "declared"
+     },
+     "reason": "again"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_relation_to_relationship_is_checked",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty",
+    "acme_migrate"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "install",
+     "module": "acme_migrate"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "label": "company"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "declare-migration",
+     "migration": "relation_to_relationship",
+     "subject": "acme.sales.Customer.liked",
+     "to": {
+      "relationship": "acme.sales.Liking",
+      "role": "fan",
+      "member": "thing"
+     },
+     "conversion": {
+      "since": [
+       "const",
+       "2026-11-30"
+      ]
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "relation_to_relationship",
+     "subject": "acme.sales.Customer.liked",
+     "to": {
+      "relationship": "acme.sales.Liking",
+      "role": "customer",
+      "member": "target"
+     },
+     "conversion": [
+      "const",
+      1
+     ]
+    },
+    {
+     "op": "declare-migration",
+     "migration": "relation_to_relationship",
+     "subject": "acme.sales.Customer.liked",
+     "to": {
+      "relationship": "acme.sales.Liking",
+      "role": "customer",
+      "member": "target"
+     },
+     "conversion": {
+      "colour": [
+       "const",
+       "red"
+      ]
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "relax",
+     "subject": "acme.sales.Liking",
+     "to": {
+      "key_enforced": false
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "tighten",
+     "subject": "acme.sales.Liking",
+     "to": {
+      "key_enforced": true
+     }
+    },
+    {
+     "op": "unrelate",
+     "type": 5,
+     "with": []
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_rule_is_relaxed_to_a_level_and_never_retired",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.core.Company",
+     "with": [
+      [
+       "name",
+       "ACME"
+      ]
+     ],
+     "label": "company"
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "bob",
+     "with": [
+      [
+       "name",
+       "Bob"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "1000"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.sales.Customer",
+     "label": "ann",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ],
+      [
+       "credit_limit",
+       {
+        "decimal": "100"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "widget",
+     "with": [
+      [
+       "name",
+       "widget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "10"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "acme.catalog.Product",
+     "label": "gadget",
+     "with": [
+      [
+       "name",
+       "gadget"
+      ],
+      [
+       "list_price",
+       {
+        "decimal": "25"
+       }
+      ],
+      [
+       "company",
+       {
+        "ref": "company"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "declare-migration",
+     "migration": "relax",
+     "subject": "acme.catalog.Product.positive_price",
+     "to": {
+      "enforced": false,
+      "level": "loud"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "retire",
+     "subject": "acme.catalog.Product.positive_price"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_migration_is_checked_again_when_it_is_accepted",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "to": {
+      "name": "title"
+     },
+     "label": "a_p"
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "to": {
+      "name": "caption"
+     },
+     "label": "b_p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "a_p",
+     "label": "a"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "b_p"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_migrations",
+   "name": "a_migration_declared_before_a_change_of_its_element_is_declared_again",
+   "database": "db",
+   "module": "acme_qty",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       3
+      ],
+      [
+       "label",
+       "first"
+      ],
+      [
+       "code",
+       "X-1"
+      ],
+      [
+       "weight",
+       10
+      ]
+     ],
+     "label": "i0"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Item",
+     "with": [
+      [
+       "qty",
+       5
+      ],
+      [
+       "label",
+       "second"
+      ],
+      [
+       "code",
+       "X-2"
+      ],
+      [
+       "weight",
+       2000
+      ]
+     ],
+     "label": "i1"
+    },
+    {
+     "op": "create",
+     "type": "acme.inv.Bin",
+     "with": [
+      [
+       "name",
+       "A1"
+      ]
+     ],
+     "label": "bin"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i0"
+    },
+    {
+     "op": "link",
+     "source": "bin",
+     "role": "items",
+     "target": "i1"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.weight",
+     "to": {
+      "name": "grams"
+     },
+     "label": "a_p"
+    },
+    {
+     "op": "declare-migration",
+     "migration": "change_type",
+     "subject": "acme.inv.Item.weight",
+     "to": {
+      "value_type": "float"
+     },
+     "conversion": [
+      "attr",
+      "weight"
+     ],
+     "label": "b_p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "b_p",
+     "label": "b"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "a_p"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  }
+ ]
+}

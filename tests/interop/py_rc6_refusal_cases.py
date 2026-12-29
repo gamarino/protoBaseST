@@ -30,7 +30,7 @@ from proto_db.errors import ProtoDBError                    # noqa: E402
 
 #: The case files of phase 5 whose cases py_rc6_entity_writes.py interprets, in task order.
 CASE_FILES = ["entity_write_cases.json", "statement_write_cases.json", "rule_report_cases.json",
-              "data_type_cases.json", "migration_cases.json", "uml_cases.json", "pending_cases.json"]
+              "data_type_cases.json", "migration_cases.json", "uml_cases.json", "pending_cases.json", "refusal_audit_cases.json"]
 
 
 def _site(error):

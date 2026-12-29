@@ -1508,8 +1508,11 @@ PBStatements class >> _checkValue: aModel kind: aKind value: aValue
         , 'reason), both non-empty str, not ' , (self repr: aValue)].
     ^ self].
   aKind = 'migration' ifTrue: [
-    "_check_migration (:547): the item of a Migration record (PBCatalogModel checkMigrationItem:)."
-    (self _isMap: aValue) ifFalse: [
+    "_check_migration (:547): the item of a Migration record (PBCatalogModel checkMigrationItem:); rc6 asks for a
+     plain dict (type(value) is dict), so a canonical value (a PBFrozenDict, what propose makes of a map) is
+     refused: a migration is declared with declare_migration (proposeMigration:...), never proposed as a value
+     (Task 19 audit, statements.py:552)."
+    ((aValue isKindOf: PBItemMap) or: [aValue isMemberOf: Dictionary]) ifFalse: [
       ^ self _invalid: 'the value of a ''migration'' statement is a migration (declare it with declare_migration), not '
         , (self repr: aValue)].
     PBCatalogModel checkMigrationItem: aValue.
