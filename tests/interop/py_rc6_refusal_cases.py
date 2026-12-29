@@ -15,8 +15,8 @@ runs through that interpreter unchanged (its Case class, its seeds, its texts wi
 where "site" is 'proto_db/<path>:<line>' of the innermost traceback frame inside proto_db (the `raise` statement,
 or the call that a test's patch made raise) and "frames" every traceback frame inside proto_db, outermost first (a
 re-raise shows as the frame of its `raise` line: Task 19's pre-review round, the refusal map's re-raise sites), and
-"raised" every proto_db line that raised an exception while the step ran, caught or not (sys.monitoring RAISE; an
-inner refusal the final one quotes: Task 19 fix round 1). The output is canonical JSON (sorted keys, two-space indent, in case
+"raised" every `raise` statement of the audited files (the refusal map's sites) that raised while the step ran, caught
+or not (sys.monitoring RAISE; an inner refusal the final one quotes: Task 19 fix rounds 1 and 2). The output is canonical JSON (sorted keys, two-space indent, in case
 file, case and step order), so that its bytes are pinned (count and SHA-256, tests/interop/semantic_refusals_crossed.sh
 and record_refusal_cases.sh; decision P5-3). The protoBaseST half runs the same steps (tests/interop/_st_refusals.st)
 and checks, at each recorded step, the class, the text (through rc6_refusal_texts.tsv) and that nothing was written.
@@ -50,14 +50,28 @@ def _frames(error) -> list:
     return out
 
 
+def _raise_lines(path: str) -> frozenset:
+    """The lines of the `raise` statements of the source file path (where a RAISE event of one is reported)."""
+    import ast
+    with open(path, encoding="utf-8") as handle:
+        return frozenset(node.lineno for node in ast.walk(ast.parse(handle.read(), path))
+                         if isinstance(node, ast.Raise))
+
+
 class _Raises:
-    """The 'proto_db/<path>:<line>' of every exception raised inside proto_db while a step runs (sys.monitoring
-    RAISE events: the raise statement itself, caught later or not). A refusal that quotes an inner refusal it caught
-    (rc6 wraps a check's error 'from None', or collects a conversion's failures as text) is matched by the refusal
-    map against these sites together with the inner message (py_rc6_refusal_map.py; Task 19 fix round 1)."""
+    """The 'proto_db/<path>:<line>' of every `raise` statement of the audited files (the refusal map's sites,
+    py_rc6_raise_sites.AUDITED) that raised while a step runs (sys.monitoring RAISE events, caught later or not). A
+    refusal that quotes an inner refusal it caught (rc6 wraps a check's error 'from None', or collects a conversion's
+    failures as text) is matched by the refusal map against these sites together with the inner message
+    (py_rc6_refusal_map.py; Task 19 fix round 1). Nothing else is kept (fix round 2): an exception another line
+    raises, or one a C call raises inside an audited file, is no site of the map, and some depend on the run (a
+    cache miss of collections/avl.py whose occurrence depends on a tree's shape, which depends on random uuids), so
+    keeping them made the recorded bytes vary between runs."""
     TOOL = 3
 
     def __init__(self):
+        from py_rc6_raise_sites import AUDITED
+        self.audited = {path: None for path in AUDITED}
         self.sites = None
         mon = sys.monitoring
         mon.use_tool_id(self.TOOL, "rc6-refusal-raises")
@@ -71,9 +85,14 @@ class _Raises:
         i = name.rfind("/proto_db/")
         if i < 0:
             return
+        path = name[i + 1:]
+        if path not in self.audited:
+            return
+        if self.audited[path] is None:
+            self.audited[path] = _raise_lines(name)
         line = next((ln for start, end, ln in code.co_lines() if start <= offset < end), None)
-        if line is not None:
-            self.sites.add(f"{name[i + 1:]}:{line}")
+        if line is not None and line in self.audited[path]:
+            self.sites.add(f"{path}:{line}")
 
 
 RAISES = _Raises()

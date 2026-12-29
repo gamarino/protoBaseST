@@ -21,7 +21,7 @@ REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
 PINNED_REFUSALS=765
-PINNED_SHA256=6e7e251357c80809bc976a403265834c945ae12e03534453dc14bdb1472ccd92
+PINNED_SHA256=d1925a88497068569338910ff60b0bdfb5b74a6efde20c04e99879c17859eaad
 SET="$REPO/tests/fixtures/refusal_cases.json"
 fail() { echo "FAIL: $*"; exit 1; }
 [[ $# -eq 2 && "$1" == "--part" && "$2" =~ ^[0-9]+/[0-9]+$ ]] || { echo "usage: semantic_refusals_crossed.sh --part i/n" >&2; exit 2; }
