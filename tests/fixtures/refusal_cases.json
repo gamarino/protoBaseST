@@ -1690,7 +1690,6 @@
       "group": "relations",
       "op": "commit",
       "raised": [
-        "proto_db/collections/avl.py:224",
         "proto_db/core/atom.py:824",
         "proto_db/semantic/constraints.py:244",
         "proto_db/semantic/constraints.py:454",
@@ -2045,6 +2044,7 @@
       "group": "lineage",
       "op": "relate",
       "raised": [
+        "proto_db/collections/avl.py:224",
         "proto_db/collections/base.py:468",
         "proto_db/core/atom.py:764",
         "proto_db/core/atom.py:776",
@@ -2226,6 +2226,7 @@
       "group": "lineage",
       "op": "commit",
       "raised": [
+        "proto_db/collections/avl.py:224",
         "proto_db/core/atom.py:824",
         "proto_db/semantic/constraints.py:244",
         "proto_db/semantic/constraints.py:454",
@@ -18077,6 +18078,425 @@
       "statements_kept": 1,
       "step": 2,
       "text": "The statement '<d_p>' is already superseded in this transaction"
+    },
+    {
+      "case": "an_end_that_is_its_own_inverse_links_a_person_to_herself",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/semantic/session.py:704",
+        "proto_db/semantic/entities.py:340",
+        "proto_db/semantic/entities.py:1728",
+        "proto_db/semantic/entities.py:1714",
+        "proto_db/semantic/entities.py:1691",
+        "proto_db/semantic/entities.py:1466"
+      ],
+      "group": "task19_fix1",
+      "op": "link",
+      "raised": [
+        "proto_db/collections/avl.py:224",
+        "proto_db/collections/base.py:468",
+        "proto_db/core/atom.py:764",
+        "proto_db/core/atom.py:776",
+        "proto_db/core/atom.py:780",
+        "proto_db/core/atom.py:824",
+        "proto_db/core/atom.py:919",
+        "proto_db/semantic/entities.py:1466",
+        "proto_db/semantic/entities.py:1691",
+        "proto_db/semantic/entities.py:1714",
+        "proto_db/semantic/entities.py:1728",
+        "proto_db/semantic/entities.py:340",
+        "proto_db/semantic/session.py:704",
+        "proto_db/transactions.py:3499"
+      ],
+      "site": "proto_db/semantic/entities.py:1466",
+      "step": 3,
+      "text": "The end 'friends' of 'ew.Person' already holds an identity handle"
+    },
+    {
+      "case": "an_end_that_is_its_own_inverse_links_a_person_to_herself",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/semantic/session.py:709",
+        "proto_db/semantic/entities.py:340",
+        "proto_db/semantic/entities.py:1728",
+        "proto_db/semantic/entities.py:1714",
+        "proto_db/semantic/entities.py:1691",
+        "proto_db/semantic/entities.py:1473"
+      ],
+      "group": "task19_fix1",
+      "op": "unlink",
+      "raised": [
+        "proto_db/collections/base.py:468",
+        "proto_db/core/atom.py:764",
+        "proto_db/core/atom.py:776",
+        "proto_db/core/atom.py:780",
+        "proto_db/core/atom.py:824",
+        "proto_db/core/atom.py:919",
+        "proto_db/semantic/entities.py:1473",
+        "proto_db/semantic/entities.py:1691",
+        "proto_db/semantic/entities.py:1714",
+        "proto_db/semantic/entities.py:1728",
+        "proto_db/semantic/entities.py:340",
+        "proto_db/semantic/session.py:709",
+        "proto_db/transactions.py:3499"
+      ],
+      "site": "proto_db/semantic/entities.py:1473",
+      "step": 7,
+      "text": "The end 'friends' of 'ew.Person': an identity handle is not linked to it"
+    },
+    {
+      "case": "a_union_another_process_made_unbuildable_is_refused_at_its_import_round",
+      "class": "ProtoConflictError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/transactions.py:4308",
+        "proto_db/transactions.py:4346",
+        "proto_db/transactions.py:4223"
+      ],
+      "group": "task19_fix1",
+      "op": "commit",
+      "raised": [
+        "proto_db/collections/avl.py:224",
+        "proto_db/core/atom.py:764",
+        "proto_db/core/atom.py:873",
+        "proto_db/core/atom.py:919",
+        "proto_db/registry.py:694",
+        "proto_db/registry.py:715",
+        "proto_db/registry.py:889",
+        "proto_db/registry.py:897",
+        "proto_db/transactions.py:4197",
+        "proto_db/transactions.py:4219",
+        "proto_db/transactions.py:4223",
+        "proto_db/transactions.py:4308",
+        "proto_db/transactions.py:4346"
+      ],
+      "site": "proto_db/transactions.py:4223",
+      "step": 2,
+      "text": "The union of this transaction's modules with the concurrently installed 'ew_cyc_x' cannot be built: Registry-name parent cycle: ew.CycX -> ew.CycY -> ew.CycX"
+    },
+    {
+      "case": "every_import_round_of_a_commit_meets_another_install",
+      "class": "ProtoConflictError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/transactions.py:4308",
+        "proto_db/transactions.py:4348"
+      ],
+      "group": "task19_fix1",
+      "op": "commit",
+      "raised": [
+        "proto_db/collections/avl.py:224",
+        "proto_db/core/atom.py:764",
+        "proto_db/core/atom.py:873",
+        "proto_db/core/atom.py:919",
+        "proto_db/registry.py:694",
+        "proto_db/transactions.py:4197",
+        "proto_db/transactions.py:4308",
+        "proto_db/transactions.py:4348"
+      ],
+      "site": "proto_db/transactions.py:4348",
+      "step": 3,
+      "text": "Modules were installed concurrently through 64 attempts of this commit; retry it"
+    },
+    {
+      "case": "an_intent_its_module_shadows_with_a_plain_value_is_refused_when_read",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/semantic/entities.py:355",
+        "proto_db/semantic/entities.py:1303"
+      ],
+      "group": "task19_fix1",
+      "op": "read",
+      "raised": [
+        "proto_db/core/atom.py:824",
+        "proto_db/semantic/entities.py:1303",
+        "proto_db/semantic/entities.py:355",
+        "proto_db/transactions.py:3499"
+      ],
+      "site": "proto_db/semantic/entities.py:1303",
+      "step": 4,
+      "text": "The catalog describes the intent 'label_of' of 'ew.CodeBox', and the registry resolves 'label_of' to str, not an intent"
+    },
+    {
+      "case": "a_data_extension_enforces_its_value_type_over_a_record_the_transaction_wrote_before",
+      "class": "ProtoConstraintError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/transactions.py:4304",
+        "proto_db/transactions.py:3591",
+        "proto_db/semantic/constraints.py:249",
+        "proto_db/semantic/migrations.py:2489"
+      ],
+      "group": "task19_fix1",
+      "op": "commit",
+      "raised": [
+        "proto_db/collections/avl.py:224",
+        "proto_db/core/atom.py:764",
+        "proto_db/core/atom.py:824",
+        "proto_db/core/atom.py:873",
+        "proto_db/semantic/constraints.py:249",
+        "proto_db/semantic/entities.py:1203",
+        "proto_db/semantic/migrations.py:2489",
+        "proto_db/transactions.py:3591",
+        "proto_db/transactions.py:4304"
+      ],
+      "site": "proto_db/semantic/migrations.py:2489",
+      "step": 10,
+      "text": "The commit of this transaction's statement changes: a value of the kind 'str' is not a value of the kind 'int' that ew.Shop.rating declares; its value type is enforced (the structural rule ew.Shop.rating.value_type)"
+    },
+    {
+      "case": "a_data_type_named_like_an_element_a_migration_is_about",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/semantic/session.py:377",
+        "proto_db/semantic/session.py:1044",
+        "proto_db/semantic/statements.py:1114",
+        "proto_db/semantic/statements.py:1031"
+      ],
+      "group": "task19_fix1",
+      "op": "declare-type",
+      "raised": [
+        "proto_db/collections/avl.py:224",
+        "proto_db/core/atom.py:722",
+        "proto_db/semantic/session.py:1044",
+        "proto_db/semantic/session.py:377",
+        "proto_db/semantic/statements.py:1027",
+        "proto_db/semantic/statements.py:1031",
+        "proto_db/semantic/statements.py:1077",
+        "proto_db/semantic/statements.py:1114",
+        "proto_db/semantic/statements.py:1530",
+        "proto_db/semantic/statements.py:1633",
+        "proto_db/semantic/statements.py:1650"
+      ],
+      "site": "proto_db/semantic/statements.py:1031",
+      "step": 7,
+      "text": "Invalid statement: the data type does not compose with the statements in force: The statement <m> states a 'rename' of the type 'ew.Shop.city'"
+    },
+    {
+      "case": "a_data_type_named_like_a_rule_a_level_is_about",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/semantic/session.py:377",
+        "proto_db/semantic/session.py:1044",
+        "proto_db/semantic/statements.py:1114",
+        "proto_db/semantic/statements.py:1031"
+      ],
+      "group": "task19_fix1",
+      "op": "declare-type",
+      "raised": [
+        "proto_db/collections/avl.py:224",
+        "proto_db/core/atom.py:722",
+        "proto_db/semantic/session.py:1044",
+        "proto_db/semantic/session.py:377",
+        "proto_db/semantic/statements.py:1027",
+        "proto_db/semantic/statements.py:1031",
+        "proto_db/semantic/statements.py:1077",
+        "proto_db/semantic/statements.py:1114",
+        "proto_db/semantic/statements.py:1485",
+        "proto_db/semantic/statements.py:1633",
+        "proto_db/semantic/statements.py:1650"
+      ],
+      "site": "proto_db/semantic/statements.py:1031",
+      "step": 9,
+      "text": "Invalid statement: the data type does not compose with the statements in force: The statement <l> sets the level of 'acme.catalog.Product.positive_price', which is not a rule"
+    },
+    {
+      "case": "a_data_type_proposed_as_an_item_names_its_module",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/semantic/session.py:1085",
+        "proto_db/semantic/session.py:1044",
+        "proto_db/semantic/statements.py:1105",
+        "proto_db/semantic/statements.py:616",
+        "proto_db/semantic/statements.py:603"
+      ],
+      "group": "task19_fix1",
+      "op": "propose",
+      "raised": [
+        "proto_db/semantic/session.py:1044",
+        "proto_db/semantic/session.py:1085",
+        "proto_db/semantic/statements.py:1105",
+        "proto_db/semantic/statements.py:603",
+        "proto_db/semantic/statements.py:616"
+      ],
+      "site": "proto_db/semantic/statements.py:603",
+      "step": 1,
+      "text": "Invalid statement: the module of a data extension is 'data:<module>', not 'visits'"
+    },
+    {
+      "case": "a_defined_concept_retracted_while_a_subtype_copy_is_described",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/transactions.py:4304",
+        "proto_db/transactions.py:3591",
+        "proto_db/semantic/constraints.py:227",
+        "proto_db/semantic/migrations.py:2297",
+        "proto_db/semantic/session.py:225",
+        "proto_db/semantic/session.py:206",
+        "proto_db/semantic/statements.py:1650",
+        "proto_db/semantic/statements.py:1633",
+        "proto_db/semantic/statements.py:1413",
+        "proto_db/semantic/statements.py:1401"
+      ],
+      "group": "task19_fix1",
+      "op": "commit",
+      "raised": [
+        "proto_db/semantic/constraints.py:227",
+        "proto_db/semantic/migrations.py:2297",
+        "proto_db/semantic/session.py:206",
+        "proto_db/semantic/session.py:225",
+        "proto_db/semantic/statements.py:1401",
+        "proto_db/semantic/statements.py:1413",
+        "proto_db/semantic/statements.py:1633",
+        "proto_db/semantic/statements.py:1650",
+        "proto_db/transactions.py:3591",
+        "proto_db/transactions.py:4304"
+      ],
+      "site": "proto_db/semantic/statements.py:1401",
+      "step": 12,
+      "text": "The statement <d> is about 'ew.BigShop.big', which is not an element of the model"
+    },
+    {
+      "case": "a_promotion_whose_field_the_same_transaction_renames",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/transactions.py:4304",
+        "proto_db/transactions.py:3591",
+        "proto_db/semantic/constraints.py:227",
+        "proto_db/semantic/migrations.py:2416",
+        "proto_db/semantic/migrations.py:2000"
+      ],
+      "group": "task19_fix1",
+      "op": "commit",
+      "raised": [
+        "proto_db/collections/avl.py:224",
+        "proto_db/core/atom.py:764",
+        "proto_db/core/atom.py:873",
+        "proto_db/semantic/constraints.py:227",
+        "proto_db/semantic/migrations.py:2000",
+        "proto_db/semantic/migrations.py:2416",
+        "proto_db/transactions.py:3591",
+        "proto_db/transactions.py:4304"
+      ],
+      "site": "proto_db/semantic/migrations.py:2000",
+      "step": 4,
+      "text": "Invalid migration: a promotion takes an operational rule ('Type.constraint'), a field ('Type.attr'), an end ('Type.end') or a type, not 'ew.Shop.city'"
+    },
+    {
+      "case": "a_role_bound_by_lineage_an_engine_write_points_at_a_record_without_a_period",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/semantic/entities.py:355",
+        "proto_db/semantic/entities.py:1308",
+        "proto_db/semantic/entities.py:355",
+        "proto_db/semantic/entities.py:1333",
+        "proto_db/semantic/entities.py:1132"
+      ],
+      "group": "task19_fix1",
+      "op": "read",
+      "raised": [
+        "proto_db/collections/avl.py:224",
+        "proto_db/semantic/entities.py:1132",
+        "proto_db/semantic/entities.py:1308",
+        "proto_db/semantic/entities.py:1333",
+        "proto_db/semantic/entities.py:355",
+        "proto_db/transactions.py:3499"
+      ],
+      "site": "proto_db/semantic/entities.py:1132",
+      "step": 7,
+      "text": "The role bound by lineage designates '<bolt>', a 'acme.ln.Product', which has no period; a lineage is read at a date"
+    },
+    {
+      "case": "a_record_with_a_period_an_engine_write_left_without_its_start",
+      "class": "ProtoConstraintError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/semantic/session.py:688",
+        "proto_db/semantic/entities.py:342",
+        "proto_db/semantic/entities.py:2182",
+        "proto_db/semantic/entities.py:2167",
+        "proto_db/semantic/constraints.py:131",
+        "proto_db/semantic/constraints.py:161"
+      ],
+      "group": "task19_fix1",
+      "op": "update",
+      "raised": [
+        "proto_db/core/atom.py:764",
+        "proto_db/core/atom.py:776",
+        "proto_db/core/atom.py:780",
+        "proto_db/core/atom.py:824",
+        "proto_db/core/atom.py:919",
+        "proto_db/semantic/constraints.py:131",
+        "proto_db/semantic/constraints.py:161",
+        "proto_db/semantic/entities.py:1203",
+        "proto_db/semantic/entities.py:2167",
+        "proto_db/semantic/entities.py:2182",
+        "proto_db/semantic/entities.py:342",
+        "proto_db/semantic/session.py:688",
+        "proto_db/transactions.py:3499"
+      ],
+      "site": "proto_db/semantic/constraints.py:161",
+      "step": 4,
+      "text": "The contract <k2> has no valid_from: a record with a period says when it starts holding; give its valid_from"
+    },
+    {
+      "case": "an_identified_atom_whose_role_an_engine_write_cleared_is_unrelated",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/semantic/session.py:730",
+        "proto_db/semantic/entities.py:340",
+        "proto_db/semantic/entities.py:1899",
+        "proto_db/semantic/entities.py:1983",
+        "proto_db/semantic/entities.py:2000"
+      ],
+      "group": "task19_fix1",
+      "op": "unrelate",
+      "raised": [
+        "proto_db/collections/avl.py:224",
+        "proto_db/core/atom.py:824",
+        "proto_db/semantic/entities.py:1899",
+        "proto_db/semantic/entities.py:1984",
+        "proto_db/semantic/entities.py:2000",
+        "proto_db/semantic/entities.py:340",
+        "proto_db/semantic/session.py:730",
+        "proto_db/transactions.py:3499"
+      ],
+      "site": "proto_db/semantic/entities.py:2000",
+      "step": 10,
+      "text": "unrelate: the atom's role 'pricelist' holds no entity"
+    },
+    {
+      "case": "an_install_gives_a_key_over_a_field_a_change_of_type_moved",
+      "class": "ProtoValidationError",
+      "file": "refusal_audit_cases.json",
+      "frames": [
+        "proto_db/transactions.py:3769",
+        "proto_db/semantic/migrations.py:1152",
+        "proto_db/semantic/migrations.py:1005",
+        "proto_db/semantic/migrations.py:978"
+      ],
+      "group": "task19_fix1",
+      "op": "install",
+      "raised": [
+        "proto_db/collections/avl.py:224",
+        "proto_db/semantic/migrations.py:1005",
+        "proto_db/semantic/migrations.py:1152",
+        "proto_db/semantic/migrations.py:978",
+        "proto_db/transactions.py:3769"
+      ],
+      "site": "proto_db/semantic/migrations.py:978",
+      "step": 5,
+      "text": "Invalid migration: The install gives the stored relationship 'acme.lc.Item' the key ['basket', 'grade'], whose fields ['grade'] a change of type moved: their stored values are of two kinds, and a key over them is not built by this revision"
     }
   ]
 }

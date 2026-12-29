@@ -14,9 +14,9 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
-PINNED_STATUSES="statuses: case 291, n/a 99, pinned 24, ported 112, read 17, unreachable 12, unreached 31; 586 sites"
-PINNED_CAPTURE_PAIRS=134
-PINNED_CAPTURE_SHA256=3df2722909ef9a3aa0f68e03b58fe78daf9273713ec06da91fab457f4b26fb54
+PINNED_STATUSES="statuses: case 307, n/a 99, pinned 24, ported 113, read 17, shadowed 12, unreachable 14; 586 sites"
+PINNED_CAPTURE_PAIRS=136
+PINNED_CAPTURE_SHA256=626702e45eff75e9a07e66c708f9705b1af748af8fa27b321a9bd981eb6a950c
 fail() { echo "FAIL: $*"; exit 1; }
 RC6_REPO="${PROTOBASE_REPO:-$REPO/../ProtoBase}"
 [[ -d "$RC6_REPO/.git" ]] || { echo "SKIP: no ProtoBase repository at $RC6_REPO"; exit 77; }

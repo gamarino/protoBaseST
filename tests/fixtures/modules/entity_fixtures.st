@@ -331,3 +331,13 @@ EwChainModule subclass: #EwChain62.
 EwChainModule subclass: #EwChain63.
 EwChainModule subclass: #EwChain64.
 EwChainModule subclass: #EwChain65.
+
+"t19_lc_grade_key.py (Task 19 fix round 1): the stored relationship acme.lc.Item given the key (basket, grade), over a
+ field a change of type may have moved (rc6 migrations.py:978)."
+PBModule subclass: #T19LcGradeKeyModule.
+T19LcGradeKeyModule class >> moduleName ^ 't19_lc_grade_key'.
+T19LcGradeKeyModule class >> depends ^ #('acme_lc').
+T19LcGradeKeyModule class >> extensions ^ { T19LcItemGradeKey }.
+PBExtension subclass: #T19LcItemGradeKey.
+T19LcItemGradeKey class >> extends ^ 'acme.lc.Item'.
+T19LcItemGradeKey class >> entity ^ { 'key' -> #('basket' 'grade') }.

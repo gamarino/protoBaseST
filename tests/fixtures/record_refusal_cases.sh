@@ -10,8 +10,8 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-PINNED_REFUSALS=750
-PINNED_SHA256=b8ec2923b45d6d83e27163ea5cac8b04e929d9791e14d1fc92c73ab0bcc59ddd
+PINNED_REFUSALS=765
+PINNED_SHA256=6e7e251357c80809bc976a403265834c945ae12e03534453dc14bdb1472ccd92
 fail() { echo "FAIL: $*"; exit 1; }
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"

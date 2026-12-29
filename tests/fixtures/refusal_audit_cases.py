@@ -612,6 +612,13 @@ case(F, "an_identified_atom_whose_role_an_engine_write_cleared_is_unrelated", [
     begin(None), {"op": "engine-with", "target": "p", "with": [["pricelist", None]]}, commit(),
     begin(None), {"op": "unrelate", "target": "p"}, commit()], **LN)                    # entities.py:2000
 
+case(F, "an_install_gives_a_key_over_a_field_a_change_of_type_moved", [
+    begin(ANN), {"op": "declare-migration", "migration": "change_type", "subject": "acme.lc.Item.grade",
+                 "to": {"value_type": "int"}, "conversion": ["const", 0], "label": "m_p"},
+    {"op": "accept", "id": "m_p", "label": "m"}, commit(),
+    begin(ANN), {"op": "install", "module": "t19_lc_grade_key"}, commit()],                 # migrations.py:978
+     module="acme_lc", source="acme_lifecycle", database="lc")
+
 if __name__ == "__main__":
     about = ("The refusal audit's cases of phase 5, Task 19 (tests/interop/rc6_refusal_map.tsv): each reaches, "
              "through the public write API, a refusal of proto_db v2.0.0rc6 that no earlier case or ported test "

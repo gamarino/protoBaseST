@@ -27,6 +27,16 @@ every probe holds, 1 otherwise.
                          and query_stored alone, Operations._ordered and _grouped by Operations._query alone, which
                          Operations.query alone calls (so tests/interop/rc6_read_selectors.txt may cut them), and
                          each selector exists.
+
+The probes of the 'shadowed' rows (fix round 1: each names the premise it checks; the row's column b names it):
+
+  data_type_values       statements.py:614 (unreachable): every data_type value written is a dict.
+  types_stay             statements.py:793, :841, :1461, transactions.py:2813: a type, a module and a database stay.
+  kinds_structural       statements.py:797: no later module makes an entity type a relationship.
+  subjects_stay_resolved statements.py:1426, :1514: a subject resolves at the composition as at its check.
+  enumerations_from_code statements.py:1559: the composition's enumerations are the code's, which only grow.
+  declarable_order       migrations.py:1454 (unreachable), :1581, :1649: an earlier check of check_declarable.
+  commit_check_order     migrations.py:2179, rules.py:447: an earlier check of the same commit or call.
 """
 import ast
 import os
@@ -576,6 +586,225 @@ def same_atoms():
     assert _same((1, 2), (1, 2)) is True
     first = (atom,)
     assert _same(first, first) is True
+
+
+# -- fix round 1 (settle): the premises of the rows reopened from 'shadowed' ------------------------------------
+
+SESSION, STATEMENTS = "proto_db/semantic/session.py", "proto_db/semantic/statements.py"
+MIGRATIONS, COMPOSE = "proto_db/semantic/migrations.py", "proto_db/semantic/compose.py"
+
+
+def _callers(name):
+    return sorted({(path, qual) for path, qual, _ in calls_of(name, proto_db_files())})
+
+
+def _refuses(fn, kind):
+    """Whether fn holds an `if` whose test compares with the constant kind and whose body raises."""
+    return any(isinstance(n, ast.If) and kind in constants(n.test) and any(isinstance(b, ast.Raise) for b in n.body)
+               for n in ast.walk(fn))
+
+
+def _removes_keys(fn):
+    """The del statements and .pop/.popitem/.clear/remove_at calls of fn, unparsed."""
+    out = [ast.unparse(n) for n in ast.walk(fn) if isinstance(n, ast.Delete)]
+    out += [ast.unparse(n) for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+            and n.func.attr in ("pop", "popitem", "clear", "remove_at")]
+    return out
+
+
+def _statement_writers():
+    """The writers of a statement are the eight SemanticSession methods that call _write_statement; retract and replace
+    refuse the data kinds (a data statement is never retracted or replaced), accept and withdraw target an open proposal
+    ("proposed"), and withdraw writes no value (check_statement reads a value only for 'proposed' and 'accepted')."""
+    assert _callers("_write_statement") == [(SESSION, "SemanticSession." + m) for m in (
+        "_propose_migration", "accept", "declare_type", "extend", "propose", "replace", "retract", "withdraw")]
+    for method in ("retract", "replace"):
+        fn = fn_node(SESSION, "SemanticSession." + method)
+        assert _refuses(fn, "data_type") and _refuses(fn, "data_extension"), method
+    assert _refuses(fn_node(SESSION, "SemanticSession.retract"), "migration"), "a migration is never retracted"
+    for method in ("accept", "withdraw"):
+        targets = [c for c in ast.walk(fn_node(SESSION, "SemanticSession." + method)) if isinstance(c, ast.Call)
+                   and isinstance(c.func, ast.Attribute) and c.func.attr == "_target"]
+        assert len(targets) == 1 and "proposed" in constants(targets[0]), method
+    withdraw = fn_node(SESSION, "SemanticSession.withdraw")
+    copied = [n for n in ast.walk(withdraw) if isinstance(n, ast.Tuple) and "kind" in constants(n)]
+    assert copied and all("value" not in constants(t) for t in copied), "withdraw copies no value"
+
+
+@probe
+def data_type_values():
+    """statements.py:614: the value of every 'data_type' statement written is a dict. propose builds it with
+    data_type_value under `kind == 'data_type'`, declare_type with data_type_item, accept copies the proposal's
+    through mark_data_extension; retract and replace refuse a data type, withdraw writes no value
+    (_statement_writers). Called: data_type_value, data_type_item and mark_data_extension give a dict for each form
+    they take, a Mapping that is not a dict included."""
+    import types
+    from proto_db.semantic.statements import data_type_item, data_type_value, mark_data_extension
+    _statement_writers()
+    propose = fn_node(SESSION, "SemanticSession.propose")
+    guarded = [n for n in ast.walk(propose) if isinstance(n, ast.If) and "data_type" in constants(n.test)]
+    assert len(guarded) == 1 and "data_type_value" in ast.unparse(guarded[0].body[0]), "propose"
+    assert "data_type_item" in ast.unparse(fn_node(SESSION, "SemanticSession.declare_type")), "declare_type"
+    accept = ast.unparse(fn_node(SESSION, "SemanticSession.accept"))
+    assert "mark_data_extension(item['value'])" in accept and "DATA_KINDS" in accept, "accept"
+    item = {"extends": "ew.X", "module": "data:x", "entity": {"kind": "entity"}}
+    for value in (data_type_value("ew.X", {}), data_type_value("ew.X", types.MappingProxyType({"supertypes": []})),
+                  data_type_value("ew.X", item), data_type_value("ew.X", types.MappingProxyType(item)),
+                  data_type_item("ew.X")):
+        assert type(value) is dict and type(mark_data_extension(value)) is dict, value
+
+
+@probe
+def types_stay():
+    """statements.py:793, :841 and :1461, transactions.py:2813: what a statement in force names stays. A data type's
+    supertypes and a data extension's type are checked at the proposal and the acceptance against the model (the
+    code layer and the data types accepted before), and a data type's name joins `known` in commit order
+    (_checked_extensions: `known` starts as the code layer and only gains keys); the code layer is composed from the
+    stored Module items, which merged_model only adds to (an install never removes a module: no key removal there or
+    in compose_modules); a data type is never retracted or replaced (_statement_writers); a defined concept's
+    proposal checks its type (statements.py:316) and the composition removes no type (no key removal in the
+    composers). A Database is built only by new_database and open_database, the second after `databases.has(name)`;
+    no code removes a database (no remove_at on a databases map)."""
+    _statement_writers()
+    checked = fn_node(STATEMENTS, "_checked_extensions")
+    assert not _removes_keys(checked), _removes_keys(checked)
+    assigns = [n for n in ast.walk(checked) if isinstance(n, ast.Assign)
+               and any(isinstance(t, ast.Name) and t.id == "known" for t in n.targets)]
+    assert len(assigns) == 1 and ast.unparse(assigns[0].value) == "dict(code_entities)", "known starts as the code"
+    assert _callers("_checked_extensions") == [(STATEMENTS, "_check_data_statement"), (STATEMENTS, "_data_layer")]
+    assert _callers("_check_new_type") == [(STATEMENTS, "_check_data_value")]
+    assert _callers("_check_data_value") == [(STATEMENTS, "_checked_extensions")]
+    for path, qual in (("proto_db/semantic/store.py", "merged_model"), (COMPOSE, "compose_modules"),
+                       (STATEMENTS, "_composed"), (STATEMENTS, "_data_layer"), (STATEMENTS, "_compose_defined_concept"),
+                       (STATEMENTS, "_compose_migration"), (STATEMENTS, "_labelled"), (STATEMENTS, "_targets")):
+        removed = [r for r in _removes_keys(fn_node(path, qual)) if "entities" in r or "modules" in r or "items" in r]
+        assert not removed, (qual, removed)
+    free = ast.unparse(fn_node(STATEMENTS, "_check_free"))
+    assert "type_name not in entities" in free, "a defined concept names a type of the model"
+    transactions = "proto_db/transactions.py"
+    assert _callers("Database") == [(transactions, "ObjectSpace.new_database"), (transactions, "ObjectSpace.open_database")]
+    assert "databases.has(name)" in ast.unparse(fn_node(transactions, "ObjectSpace.open_database"))
+    for path in proto_db_files():
+        for qual, fn in functions(path):
+            for n in ast.walk(fn):
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "remove_at":
+                    assert "databases" not in ast.unparse(n.func.value), (path, qual, ast.unparse(n))
+
+
+@probe
+def kinds_structural():
+    """statements.py:797: a type of the model never becomes a relationship. The kind is structural: a catalog model in
+    which one Extension of a type states the kind relationship and another does not is refused
+    (catalog/model.py:_check_relationship_extensions, called here), so a module installed later cannot make a stored
+    entity type a relationship (refused at install: an rc6 try of an extension that adds participant roles to ew.Tag
+    meets that refusal); the composition writes 'roles' at one place only, for a type whose kind is relationship."""
+    from proto_db.catalog.model import _check_relationship_extensions
+    from proto_db.errors import ProtoValidationError
+    modules = {"a": {"extensions": [{"extends": "T"}]}, "b": {"extensions": [{"extends": "T", "entity": {"kind": "relationship"}}]}}
+    try:
+        _check_relationship_extensions(modules, {})
+    except ProtoValidationError:
+        pass
+    else:
+        raise AssertionError("an entity type made a relationship by a later extension is accepted")
+    writes = [(path, qual) for path in proto_db_files() for qual, fn in functions(path) for n in ast.walk(fn)
+              if isinstance(n, ast.Assign) and any(isinstance(t, ast.Subscript) and "roles" in constants(t.slice)
+                                                   for t in n.targets)]
+    assert writes == [(COMPOSE, "_compose_type")], writes
+    fn = fn_node(*writes[0])
+    guarded = [n for n in ast.walk(fn) if isinstance(n, ast.If) and "relationship" in constants(n.test)
+               and any("roles" in ast.unparse(b) for b in n.body)]
+    assert guarded, "the roles of a relationship only"
+
+
+@probe
+def subjects_stay_resolved():
+    """statements.py:1426 and :1514: a label's or a migration's subject resolves at the composition as at its check.
+    _check_subject (the proposal and the acceptance) and the composers _labelled and _compose_migration resolve with
+    the one function resolve_subject; a label about an intent or a constraint is refused there (statements.py:266),
+    and a migration's subject is checked by check_declarable by its current name (migrations.py:1399). An element
+    keeps its kind: compose refuses a name redefined as another kind of element (compose.py:535) and a data statement
+    refuses changing an element's structure (statements.py:886); a name a migration left is perennial
+    (check_free_name, E3). The one composition that removes an element is a defined concept's retraction, which
+    SemanticSession.retract checks with _check_undescribed (a statement in force about it refuses it), and a statement
+    about a subtype's copy of it then fails the composition at statements.py:1401 (refusal_audit_cases.json
+    a_defined_concept_retracted_while_a_subtype_copy_is_described#12), so no such state commits."""
+    for qual in ("_check_subject", "_labelled", "_compose_migration"):
+        assert "resolve_subject(entities, " in ast.unparse(fn_node(STATEMENTS, qual)), qual
+    assert "'intents', 'constraints'" in ast.unparse(fn_node(STATEMENTS, "_check_subject")), "labels at proposal"
+    retract = ast.unparse(fn_node(SESSION, "SemanticSession.retract"))
+    assert "defined_concept" in retract and "_check_undescribed" in retract, "a concept's retraction is checked"
+    assert "is redefined as a" in ast.unparse(tree(COMPOSE)), "compose refuses another kind for a name"
+    assert "never reused" in ast.unparse(tree(MIGRATIONS)) or "perennial" in ast.unparse(fn_node(MIGRATIONS, "check_free_name"))
+    assert _callers("check_declarable") == [(MIGRATIONS, "declared"), (STATEMENTS, "check_statement")]
+
+
+@probe
+def enumerations_from_code():
+    """statements.py:1559: the tighten of a field that names an enumeration is checked by check_declarable against
+    the composed model's enumerations (migrations.py:1546), at the declaration and the acceptance; the composition's
+    enumerations are a copy of the code's (_composed), a data statement declares no enumeration (statements.py:864),
+    and the code's only grow (no key removal in compose_modules or merged_model)."""
+    composed = ast.unparse(fn_node(STATEMENTS, "_composed"))
+    assert "precedence.enumerations = copy.deepcopy(code_enumerations)" in composed, "a copy of the code's"
+    assert "names an enumeration" in ast.unparse(fn_node(STATEMENTS, "_check_data_value")), "data declares none"
+    assert "model.get('enumerations', {}).get(name)" in ast.unparse(fn_node(MIGRATIONS, "_check_tighten"))
+    for path, qual in (("proto_db/semantic/store.py", "merged_model"), (COMPOSE, "compose_modules"), (STATEMENTS, "_composed")):
+        assert not [r for r in _removes_keys(fn_node(path, qual)) if "enumerations" in r], qual
+
+
+@probe
+def declarable_order():
+    """migrations.py:1454, :1581 and :1649, checks of check_declarable that an earlier one makes unreachable.
+    :1454: the subject is resolved with constraints only for the ops of _ON_CONSTRAINTS (relax, tighten), so a retire
+    never resolves a constraint (_element without constraints is called here on an entity whose only element is a
+    constraint). :1581: _check_attribute_to_role is called by check_declarable only, after the names_read refusal
+    (:1418) for attribute_to_role, and every name of filed_names(keys=True) is a name of names_read (both read the
+    roles' index_by paths; called here on a model). :1649: the conversion of a relation_to_relationship is built by
+    declared() with _atom_conversion, whose value is {'ast': (ATOM, ...)} or a refusal (:1331), and a stored item keeps
+    it (accept copies it, replace keeps all but the state: migration_items)."""
+    from proto_db.semantic import migrations as m
+    assert "retire" not in m._ON_CONSTRAINTS and m._ON_CONSTRAINTS == frozenset({"relax", "tighten"})
+    assert m._element({"T": {"constraints": [{"name": "x"}]}}, "T.x") is None
+    assert m._element({"T": {"constraints": [{"name": "x"}]}}, "T.x", constraints=True)[1] == "constraints"
+    body = fn_node(MIGRATIONS, "check_declarable")
+    src = ast.unparse(body)
+    assert "_element(entities, subject, constraints=op in _ON_CONSTRAINTS)" in src
+    assert _callers("_check_attribute_to_role") == [(MIGRATIONS, "check_declarable")]
+    assert _callers("_check_relation_to_relationship") == [(MIGRATIONS, "check_declarable")]
+    assert src.index("names_read(model)") < src.index("_check_attribute_to_role("), "names_read first"
+    assert "attribute_to_role" in constants(next(n for n in ast.walk(body) if isinstance(n, ast.If)
+                                                 and "names_read(model)" in ast.unparse(n.body)).test)
+    model = {"entities": {"R": {"roles": [{"name": "a", "target": "T", "index_by": ["qty", "maker.name"]}]},
+                          "T": {"attributes": [{"name": "qty"}]}}}
+    assert m.filed_names(model, keys=True) <= m.names_read(model)[0]
+    for qual, fn in functions(MIGRATIONS):
+        if qual == "filed_names":
+            assert "entity.get('roles', ())" in ast.unparse(fn) and "index_by" in ast.unparse(fn)
+    assert _callers("_atom_conversion") == [(MIGRATIONS, "declared")]
+    assert "ATOM" in ast.unparse(fn_node(MIGRATIONS, "_atom_conversion"))
+
+
+@probe
+def commit_check_order():
+    """migrations.py:2179 and rules.py:447, checks a check of the same commit or the same call refuses first.
+    :2179: check_commit checks the cardinality of every touched record (check_constraints, cardinality on, against the
+    composed catalog, where a tighten's bound is the element's: statements.py `target['cardinality'] =
+    to['cardinality']`) before check_tightened over the same records. :447: audit_key is called by rules.audit after
+    `key_rule(...) is not None`, and by check_promotable for a type's key_enforced, whose tighten _check_tighten
+    refuses for a relationship without a key (migrations.py:1514) at the declaration and the acceptance; a key is
+    structural (no key removal in the composers)."""
+    src = ast.unparse(fn_node("proto_db/semantic/constraints.py", "check_commit"))
+    assert src.index("\n    operations.check_constraints(touched, None, invariants=False)") \
+        < src.index("\n    check_tightened(session, touched)"), "the cardinality first"
+    assert "target['cardinality'] = to['cardinality']" in ast.unparse(fn_node(STATEMENTS, "_compose_migration"))
+    assert _callers("audit_key") == [(MIGRATIONS, "check_promotable"), ("proto_db/semantic/rules.py", "audit")]
+    audit = fn_node("proto_db/semantic/rules.py", "audit")
+    guard = next(n for n in ast.walk(audit) if isinstance(n, ast.If) and "audit_key" in ast.unparse(n.body))
+    assert "is not None" in ast.unparse(guard.test) and "key_rule" in ast.unparse(guard.test)
+    tighten = ast.unparse(fn_node(MIGRATIONS, "_check_tighten"))
+    assert "'roles' not in element or (not element.get('key'))" in tighten
+    assert _callers("check_promotable") == [(MIGRATIONS, "audit_transaction")]
 
 
 def main():

@@ -6587,6 +6587,55 @@
      "op": "commit"
     }
    ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "an_install_gives_a_key_over_a_field_a_change_of_type_moved",
+   "database": "lc",
+   "module": "acme_lc",
+   "source": "acme_lifecycle",
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "change_type",
+     "subject": "acme.lc.Item.grade",
+     "to": {
+      "value_type": "int"
+     },
+     "conversion": [
+      "const",
+      0
+     ],
+     "label": "m_p"
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "install",
+     "module": "t19_lc_grade_key"
+    },
+    {
+     "op": "commit"
+    }
+   ]
   }
  ]
 }

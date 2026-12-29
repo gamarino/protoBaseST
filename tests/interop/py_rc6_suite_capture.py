@@ -3,7 +3,8 @@
 tests/fixtures/rc6_suite_capture.tsv): every exception a frame of rc6's test code catches (an except clause, a
 pytest.raises block, a with-statement that suppresses it), whose origin is inside proto_db: the raise site (the
 innermost traceback frame in proto_db), appended as a JSON line to $RC6_CAPTURE_OUT. Uses sys.monitoring
-EXCEPTION_HANDLED (Python 3.12+)."""
+EXCEPTION_HANDLED (Python 3.12+). A handled exception that is a copy of its __cause__ (same class and text: a re-raise of
+an error another thread raised, as transactions.py:1741 shares one) records the cause's raise site too."""
 import json
 import os
 import sys
@@ -33,6 +34,13 @@ def _frames(tb) -> list:
 def _handled(code, offset, exc):
     if not code.co_filename.startswith(_TESTS):
         return
+    _record(code, exc)
+    cause = exc.__cause__
+    if cause is not None and type(cause) is type(exc) and str(cause) == str(exc):
+        _record(code, cause)    # a shared re-raise (a copy of the error another thread raised): the original's site too
+
+
+def _record(code, exc):
     frames = _frames(exc.__traceback__)
     if not frames:
         return
