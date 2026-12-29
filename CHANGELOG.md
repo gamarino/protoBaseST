@@ -7,6 +7,11 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Documentation
 
+- **Learner review of the write-side chapters** (phase 5, Task 22; decision P5-48). Two subagent personas read M7,
+  M8, M9, M10 and M12; their reports and the disposition of every finding are in
+  `docs/tutorial/model/reviews/2026-12-phase5.md`. The chapters now show the database setup, the shipped
+  declarations they rely on, the table of statement kinds, and define entity version, handle and the other terms the
+  readers missed.
 - **The documentation and the model track describe the write side** (phase 5, Task 21). No page says that writing
   the model is pending: the README, the reference, the deviations, the not-done list, the concept guide, the
   tutorial index, the model track's chapters (M7, M8, M9, M10 and M12 among them), its glossary, the example

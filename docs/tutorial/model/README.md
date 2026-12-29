@@ -157,14 +157,16 @@ to open a database for whose parts it has no code. `Import from: '../tutorial/_l
 
 A reader who has not seen the text is the best test of it. Each chapter is read by two independent reviewers
 playing the two readers above: a Smalltalker who has never studied ontologies, and a programmer who knows
-neither Smalltalk nor ontologies. M0 to M2 were reviewed first, then M8, then M3 to M6; every other chapter is reviewed when
+neither Smalltalk nor ontologies. M0 to M2 were reviewed first, then M8, then M3 to M6, then M7, M9, M10 and M12 (with M8
+again); every other chapter is reviewed when
 it is drafted. Each review reports what the reader could not follow, where they had to know a term before
 it was taught, and what they could do at the end. A finding is fixed or answered in the text before the
 release that makes the chapter run. The test for the first chapters is that both readers can explain, from M1
 alone, what "the meaning of a term lives in the database" means and why it matters. The reviews, with both
 readers' reports and what was done about each finding, are [the review of M0 to M2](reviews/2026-12-phase0.md),
-[the review of M8](reviews/2026-12-phase2.md) and [the review of M3 to M6](reviews/2026-12-phase3.md). So far
-all three were made by reviewers playing the readers;
+[the review of M8](reviews/2026-12-phase2.md), [the review of M3 to M6](reviews/2026-12-phase3.md) and
+[the review of the write-side chapters](reviews/2026-12-phase5.md). So far
+all four were made by reviewers playing the readers;
 no outside reader has reviewed the drafts yet.
 
 ## Where to start
@@ -186,4 +188,4 @@ M0 to M10 and M12 are drafts, and their programs run.
 *For maintainers:* the steps of the status note are phases 3 (reading), 5 (writing) and 6 (assistants and
 reports) of protoBaseST's rc6 parity programme; M8 is written in the Smalltalk spelling of decision P2-1 of
 [`docs/decisions.md`](../../decisions.md), and its learner review is decision P2-23; the learner review of M3
-to M6 is decision P3-47.
+to M6 is decision P3-47, and that of M7 to M10 and M12 decision P5-48.
