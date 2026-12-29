@@ -879,13 +879,19 @@ PBConstraints class >> changed: aNames old: anOld new: aNew
     (self same: (PBExpressionEvaluator storedStep: anOld name: name) as: (PBExpressionEvaluator storedStep: aNew name: name)) not].
 
 "_same: the same object, or equal plain values (exact tokens); records and collections other than the same object
- count as changed."
+ count as changed, and so does a value holding an atom (a tuple or a map of atoms: rc6's _no_atom refuses to
+ tokenize an atom, which _same catches as changed; PBKeys exactToken: would give every atom one token)."
 PBConstraints class >> same: aValue as: anOther
   aValue == anOther ifTrue: [^ true].
   ((PBExpressionEvaluator _isAtom: aValue) or: [PBExpressionEvaluator _isAtom: anOther]) ifTrue: [^ false].
   (self _isCollection: aValue) ifTrue: [^ false].
   (self _isCollection: anOther) ifTrue: [^ false].
-  ^ [(PBKeys exactToken: aValue) = (PBKeys exactToken: anOther)] on: PBDBError do: [:e | e return: false].
+  ^ [(self _exactTokenNoAtom: aValue) = (self _exactTokenNoAtom: anOther)] on: PBDBError do: [:e | e return: false].
+
+"rc6 exact_token(value, _no_atom): the exact token of aValue, a PBValidationError for an atom anywhere in it."
+PBConstraints class >> _exactTokenNoAtom: aValue
+  ^ MessagePack encode: (PBCodec toWire: aValue
+    atomRef: [:anAtom | PBValidationError signal: 'an atom is compared by identity']).
 
 PBConstraints class >> _isCollection: aValue
   ^ aValue isClassObject not and: [(aValue isKindOf: PBList) or: [aValue isKindOf: PBSet]].

@@ -10,11 +10,13 @@ in file order, one process per group, as the tests run them: rc6 declares a regi
 runs through that interpreter unchanged (its Case class, its seeds, its texts with the labelled cells written
 '<label>'). For every step whose outcome is a refusal, the set records
     {"file", "group", "case", "step" (the index of the step in the case's steps), "op", "class", "text", "site",
-     "frames"}
+     "frames", "raised"}
 (the text as the case tests compare it: _unordered)
 where "site" is 'proto_db/<path>:<line>' of the innermost traceback frame inside proto_db (the `raise` statement,
 or the call that a test's patch made raise) and "frames" every traceback frame inside proto_db, outermost first (a
-re-raise shows as the frame of its `raise` line: Task 19's pre-review round, the refusal map's re-raise sites). The output is canonical JSON (sorted keys, two-space indent, in case
+re-raise shows as the frame of its `raise` line: Task 19's pre-review round, the refusal map's re-raise sites), and
+"raised" every proto_db line that raised an exception while the step ran, caught or not (sys.monitoring RAISE; an
+inner refusal the final one quotes: Task 19 fix round 1). The output is canonical JSON (sorted keys, two-space indent, in case
 file, case and step order), so that its bytes are pinned (count and SHA-256, tests/interop/semantic_refusals_crossed.sh
 and record_refusal_cases.sh; decision P5-3). The protoBaseST half runs the same steps (tests/interop/_st_refusals.st)
 and checks, at each recorded step, the class, the text (through rc6_refusal_texts.tsv) and that nothing was written.
@@ -48,6 +50,35 @@ def _frames(error) -> list:
     return out
 
 
+class _Raises:
+    """The 'proto_db/<path>:<line>' of every exception raised inside proto_db while a step runs (sys.monitoring
+    RAISE events: the raise statement itself, caught later or not). A refusal that quotes an inner refusal it caught
+    (rc6 wraps a check's error 'from None', or collects a conversion's failures as text) is matched by the refusal
+    map against these sites together with the inner message (py_rc6_refusal_map.py; Task 19 fix round 1)."""
+    TOOL = 3
+
+    def __init__(self):
+        self.sites = None
+        mon = sys.monitoring
+        mon.use_tool_id(self.TOOL, "rc6-refusal-raises")
+        mon.register_callback(self.TOOL, mon.events.RAISE, self._raised)
+        mon.set_events(self.TOOL, mon.events.RAISE)
+
+    def _raised(self, code, offset, exception):
+        if self.sites is None:
+            return
+        name = code.co_filename
+        i = name.rfind("/proto_db/")
+        if i < 0:
+            return
+        line = next((ln for start, end, ln in code.co_lines() if start <= offset < end), None)
+        if line is not None:
+            self.sites.add(f"{name[i + 1:]}:{line}")
+
+
+RAISES = _Raises()
+
+
 def _site(error):
     frames = _frames(error)
     return frames[-1] if frames else None
@@ -64,15 +95,21 @@ def _capturing_step(original):
     step's transaction before it refused (a promote proposes, then its acceptance is refused), how many."""
     def step(self, step_):
         before = _pending(self, step_)
+        outer, RAISES.sites = RAISES.sites, set()
         try:
             return original(self, step_)
         except ProtoDBError as error:
             self.__dict__.setdefault("_refusal_sites", {})[id(step_)] = _site(error)
             self.__dict__.setdefault("_refusal_frames", {})[id(step_)] = _frames(error)
+            self.__dict__.setdefault("_refusal_raised", {})[id(step_)] = sorted(RAISES.sites)
             after = _pending(self, step_)
             if before is not None and after is not None and after != before:
                 self.__dict__.setdefault("_refusal_kept", {})[id(step_)] = after - before
             raise
+        finally:
+            if outer is not None:
+                outer |= RAISES.sites
+            RAISES.sites = outer
     return step
 
 
@@ -101,16 +138,18 @@ def record_group(path: str, group: str) -> list:
         runner.__dict__["_refusal_sites"] = {}      # the seed's own sites are not the case's
         runner.__dict__["_refusal_kept"] = {}
         runner.__dict__["_refusal_frames"] = {}
+        runner.__dict__["_refusal_raised"] = {}
         outcomes = runner.run(case["steps"])
         sites = runner.__dict__["_refusal_sites"]
         kept = runner.__dict__.get("_refusal_kept", {})
         frames = runner.__dict__["_refusal_frames"]
+        raised = runner.__dict__["_refusal_raised"]
         for index, (step, outcome) in enumerate(zip(case["steps"], outcomes)):
             if "refusal" in outcome:
                 out.append({"file": file_name, "group": case["group"], "case": case["name"], "step": index,
                             "op": step["op"], "class": outcome["refusal"]["class"],
                             "text": _unordered(outcome["refusal"]["text"]), "site": sites.get(id(step)),
-                            "frames": frames.get(id(step), []),
+                            "frames": frames.get(id(step), []), "raised": raised.get(id(step), []),
                             **({"statements_kept": kept[id(step)]} if id(step) in kept else {})})
     return out
 

@@ -474,6 +474,13 @@ EntityCases >> _applyPolicy
     calls add: { statement at: 'status'. statement at: 'supersedes' ifAbsent: [nil]. attribution }. true]].
   policy = 'root-free' ifTrue: [block := [:statement :attribution | | free |
     free := PBRootHeld isHeld not. calls add: free. free]].
+  "'reentrant': accepts the proposal once more from inside its own evaluation, through the main transaction's
+   session (Task 19 fix round 1)."
+  policy = 'reentrant' ifTrue: [block := [:statement :attribution |
+    ((statement at: 'status') = 'accepted' and: [calls isEmpty]) ifTrue: [
+      calls add: (statement at: 'supersedes' ifAbsent: [nil]).
+      (self tx: 'main') semanticSession accept: (statement at: 'supersedes') reason: nil].
+    true]].
   block isNil ifTrue: [^ Error signal: 'unknown policy ' , policy].
   space acceptPolicy: block.
 
@@ -905,6 +912,9 @@ EntityCases >> step: aStep
     "With 'with' too, which rc6 refuses for a version (Task 19)."
     (aStep includesKey: 'version') ifTrue: [
       s unrelate: (versions at: (aStep at: 'version')) with: (self pairs: (aStep at: 'with' ifAbsent: [#()])). ^ nil].
+    "'stored': the stored record of a labelled cell itself (Task 19 fix round 1)."
+    (aStep includesKey: 'stored') ifTrue: [
+      s unrelate: (tr getMutable: (self cellOf: (aStep at: 'stored'))) with: #(). ^ nil].
     (aStep includesKey: 'target') ifTrue: [s unrelate: (self entity: (aStep at: 'target')) with: #(). ^ nil].
     s unrelate: (aStep at: 'type') with: (self pairs: (aStep at: 'with')).
     ^ nil].

@@ -479,6 +479,43 @@ case(R, "an_enumeration_becomes_structural_over_the_defaults_of_its_fields", [
                [["entities", "acme.uml.Ticket", "attributes", {"name": "note"}, "default"], "green"]]},  # :1551
     commit()], **UML)
 
+# === batch 10 (fix round 1): what the review found reachable =================================================
+F = "task19_fix1"
+EW = {"module": "ew_base", "database": "ew", "source": None}
+case(F, "a_link_meets_an_inverse_end_the_engine_left_out_of_step", [
+    {"op": "create", "type": "ew.Region", "label": "r", "with": [["name", "North"]]},
+    {"op": "create", "type": "ew.Shop", "label": "s", "with": [["name", "Main"], ["city", "Lyon"], ["region", {"ref": "r"}]]},
+    commit(), begin(None),
+    {"op": "raw-new", "name": "ew.Shop#t19copy", "like": "s", "with": [], "label": "s2"},
+    {"op": "unlink", "source": "s2", "role": "region", "target": "r"},          # entities.py:1473 (1683)
+    {"op": "engine-with", "target": "s", "with": [["region", None]]},
+    {"op": "link", "source": "s", "role": "region", "target": "r"},             # entities.py:1466 (1681)
+    commit()], **EW)
+case(F, "an_atom_is_unrelated_by_its_version_not_by_an_entity_record", mig_seed() + cells_seed() + [
+    begin(None),
+    {"op": "unrelate", "stored": "bob"},                                        # entities.py:1905
+    commit()], source=MIG)
+case(F, "a_relax_or_a_tighten_converts_nothing", mig_seed() + cells_seed() + [
+    begin(None),
+    migration("relax", "acme.catalog.Product.name", to={"required": False}, conversion=["attr", "name"]),  # :1463
+    migration("relation_to_relationship", f"{CUSTOMER}.liked", to=LIKING,
+              conversion={"since": ["const", 5]}),                              # migrations.py:1664
+    commit()], source=MIG)
+case(F, "a_value_type_enforced_after_its_tighten_was_declared", [
+    begin(None),
+    {"op": "probe-migration", "migration": "tighten", "subject": f"{CUSTOMER}.credit_limit",
+     "to": {"value_type_enforced": True}, "before": True,
+     "patch": [[["modules", "acme_sales", "value_types_enforced"], True]]},     # migrations.py:1529 (1365)
+    commit()],
+    database=_OLD["database"], module=None, source=_OLD["source"], earlier=_OLD["earlier"],
+    seed_steps=_OLD["seed_steps"])
+
+case(F, "an_acceptance_policy_that_accepts_the_proposal_again", [
+    begin(),
+    propose("definition", CUSTOMER, DEFINITION, label="d_p"),
+    {"op": "accept", "id": "d_p", "label": "d"},                                # transactions.py:3982
+    commit()], policy="reentrant")
+
 if __name__ == "__main__":
     about = ("The refusal audit's cases of phase 5, Task 19 (tests/interop/rc6_refusal_map.tsv): each reaches, "
              "through the public write API, a refusal of proto_db v2.0.0rc6 that no earlier case or ported test "

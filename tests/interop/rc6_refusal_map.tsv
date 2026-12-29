@@ -5,15 +5,20 @@
 # it in protoBaseST. Checked by tests/interop/rc6_refusal_map.sh. Tab-separated: the rc6 site (path:line under
 # proto_db/), the enclosing function, the exception as written, the status, and two evidence columns:
 #   case        <case file> <case>#<step>: a step of tests/fixtures/refusal_cases.json that rc6 refuses at the site,
-#               re-raises there (a traceback frame stands at its raise line), or whose text is the site's message,
-#               crossed by semantic_refusals_crossed.sh (class, text, nothing written);
+#               re-raises there (a traceback frame stands at its raise line), or that quotes an inner refusal the
+#               site raised in the same step (the site among the step's recorded raise lines, and the refusal's
+#               text holding the site's message), crossed by semantic_refusals_crossed.sh (class, text, nothing
+#               written);
 #   ported      <rc6 test> <protoBaseST test>: rc6's suite raises or re-raises at the site in that test (the pair of
 #               tests/fixtures/rc6_suite_capture.tsv), and a checklist row ports it to that test;
 #   pinned      <protoBaseST test file> <fragment>: the test holds that fragment of the site's message;
-#   shadowed    <earlier site> '<case file> <case>#<step>; <reason>' or 'rc6 <rc6 test>; <reason>': the earlier check
-#               refuses every input that would reach the site, on both sides: a crossed refusal of the set at the
-#               earlier site, or a pair of the capture there whose rc6 test a checklist row ports;
-#   n/a         <category> <reason>: reraise, python (Python-only code), engine (phases 2 to 4), corrupt;
+#   shadowed    <earlier site> '<case file> <case>#<step>; probe <name>; <reason>' or 'rc6 <rc6 test>; probe
+#               <name>; <reason>': the earlier check refuses every input that would reach the site, on both sides: a
+#               crossed refusal of the set at the earlier site, or a pair of the capture there whose rc6 test a
+#               checklist row ports, and a probe of py_rc6_refusal_probes.py checks the premise (none since fix
+#               round 1: the rows whose premise no probe checks are unreached);
+#   n/a         <category> <reason>: reraise, python (Python-only code), engine (phases 2 to 4), corrupt, caught
+#               (an internal error its own function catches on the spot);
 #   read        rc6_read_selectors.txt <reason>: the static graph reaches the site only through the read selectors
 #               (py_rc6_raise_sites.py --cut), and the probe read_selectors holds;
 #   unreachable <probe> <reason>: no public write reaches it, by the premise the probe of py_rc6_refusal_probes.py
@@ -23,8 +28,8 @@ semantic/session.py:120	semantic	ProtoUserError	ported	test_semantic_catalog_sto
 semantic/session.py:123	semantic	ProtoValidationError	ported	test_semantic_lineage.py::test_a_session_date_is_a_date_or_a_datetime	tests/unit/valid_time_read.st
 semantic/session.py:154	SemanticSession._transaction	ProtoUserError	case	statement_write_cases.json	a_session_over_a_snapshot_cannot_write_statements#0
 semantic/session.py:178	SemanticSession._writing	ProtoUserError	ported	test_semantic_intents.py::test_session_writes_inside_an_intent_go_through_the_context	tests/unit/intents_run.st
-semantic/session.py:543	SemanticSession._view	ProtoValidationError	case	statement_write_cases.json	the_value_checks_of_the_kinds#9
-semantic/session.py:561	SemanticSession.verified_queries	ProtoValidationError	case	entity_write_cases.json	create_refusals#3
+semantic/session.py:543	SemanticSession._view	ProtoValidationError	unreachable	view_qualifiers	only describe, statement_view and verbalization pass qualifiers to _view, and no engine code passes them qualifiers: an agent's or a user's read does
+semantic/session.py:561	SemanticSession.verified_queries	ProtoValidationError	read	rc6_read_selectors.txt	a refusal of a read selector (tests/interop/rc6_read_selectors.txt): verified_queries, which only the agent layer calls
 semantic/session.py:637	SemanticSession.list_entities	ProtoUserError	read	rc6_read_selectors.txt	a refusal of a read selector (tests/interop/rc6_read_selectors.txt), which a write reaches only as the engine's own read
 semantic/session.py:878	SemanticSession._since_version	ProtoValidationError	ported	test_semantic_definition_changes.py::test_a_since_of_another_database_is_refused	tests/unit/semantic_query_checks.st
 semantic/session.py:886	SemanticSession._since_version	ProtoValidationError	read	rc6_read_selectors.txt	a refusal of a read selector (tests/interop/rc6_read_selectors.txt), which a write reaches only as the engine's own read
@@ -71,7 +76,7 @@ semantic/entities.py:1037	_QueryReader.absent	_not_stored	read	rc6_read_selector
 semantic/entities.py:1051	StoredReader.default	_not_stored	read	rc6_read_selectors.txt	a refusal of a read selector (tests/interop/rc6_read_selectors.txt), which a write reaches only as the engine's own read
 semantic/entities.py:1054	StoredReader.absent	_not_stored	read	rc6_read_selectors.txt	a refusal of a read selector (tests/interop/rc6_read_selectors.txt), which a write reaches only as the engine's own read
 semantic/entities.py:1061	StoredReader.root	_invalid	read	rc6_read_selectors.txt	a refusal of a read selector (tests/interop/rc6_read_selectors.txt), which a write reaches only as the engine's own read
-semantic/entities.py:1132	resolve_lineage	_invalid	shadowed	semantic/compose.py:930	rc6 test_semantic_lineage.py::test_a_lineage_binding_needs_a_target_with_identity_and_a_period; a role bound by lineage targets a type with a period (compose.py:930 refuses the catalog otherwise), and a cell named for that type holds it or a subtype, which inherits the period
+semantic/entities.py:1132	resolve_lineage	_invalid	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/compose.py:930 (rc6 test_semantic_lineage.py::test_a_lineage_binding_needs_a_target_with_identity_and_a_period; a role bound by lineage targets a type with a period (compose.py:930 refuses the catalog otherwise), and a cell named for that type holds it or a subtype, which inherits the period)
 semantic/entities.py:1156	resolve_lineage	_plain	ported	test_semantic_lineage.py::test_a_lineage_with_two_members_at_the_date_is_refused_naming_them	tests/unit/semantic_query_shape.st
 semantic/entities.py:1218	Operations.handle	_invalid	case	entity_write_cases.json	atom_cannot_be_updated#5
 semantic/entities.py:1220	Operations.handle	_invalid	case	entity_write_cases.json	create_refusals#14
@@ -80,12 +85,12 @@ semantic/entities.py:1231	Operations.record	_invalid	case	pending_cases.json	a_r
 semantic/entities.py:1251	Operations.version_of	_operand_error	case	refusal_audit_cases.json	a_role_holds_records_handles_or_bound_references#6
 semantic/entities.py:1303	Operations.attribute	_invalid	unreached	open	reached only when a module's code resolves an intent's name to something else than the catalog it installed describes (code changed under a stored catalog); no fixture module has two versions
 semantic/entities.py:1329	Operations.navigate	_invalid	read	rc6_read_selectors.txt	a refusal of a read selector (tests/interop/rc6_read_selectors.txt), which a write reaches only as the engine's own read
-semantic/entities.py:1466	Operations._with_member	_invalid	shadowed	semantic/entities.py:1681	entity_write_cases.json link_and_unlink#15; relate passes fresh=True for the atom it creates, so the check runs for link alone, after link refuses a member the end already holds (:1681)
-semantic/entities.py:1473	Operations._with_member	_invalid	shadowed	semantic/entities.py:1683	entity_write_cases.json link_and_unlink#17; unlink refuses a member the end does not hold first (:1683); unrelate removes an atom it found in the end, and refuses one it did not find (:1949)
+semantic/entities.py:1466	Operations._with_member	_invalid	unreached	open	reached by a many end that is its own inverse, linked from an entity to itself (the second _with_member sees the first's write); no fixture module declares one. A raw write that leaves one side of a link out of step is refused first at :1681 (refusal_audit_cases.json a_link_meets_an_inverse_end_the_engine_left_out_of_step#7)
+semantic/entities.py:1473	Operations._with_member	_invalid	unreached	open	reached by a many end that is its own inverse, unlinked from an entity to itself, or by an unrelate or a removal whose owner's end lost the atom; no fixture declares the first. A raw write that leaves one side of a link out of step is refused first at :1683 (refusal_audit_cases.json a_link_meets_an_inverse_end_the_engine_left_out_of_step#5)
 semantic/entities.py:1490	Operations._rekey	ProtoCorruptionError	n/a	corrupt	a corruption guard: a sound space written by either runtime never reaches it
 semantic/entities.py:1509	Operations._target	_invalid	case	entity_write_cases.json	create_refusals#13
 semantic/entities.py:1516	Operations._role	_invalid	case	entity_write_cases.json	link_and_unlink#18
-semantic/entities.py:1518	Operations._role	_invalid	case	uml_cases.json	an_update_refuses_a_role#9
+semantic/entities.py:1518	Operations._role	_invalid	case	refusal_audit_cases.json	a_relationship_atom_is_written_through_relate_and_unrelate_only#10
 semantic/entities.py:1520	Operations._role	_invalid	case	entity_write_cases.json	link_maintains_both_ends#18
 semantic/entities.py:1531	Operations._fields	_invalid	case	refusal_audit_cases.json	an_alias_and_its_name_are_never_both_given#15
 semantic/entities.py:1534	Operations._fields	_invalid	case	entity_write_cases.json	create_refusals#10
@@ -117,7 +122,7 @@ semantic/entities.py:1808	Operations.supersede	_invalid	case	entity_write_cases.
 semantic/entities.py:1811	Operations.supersede	_invalid	case	entity_write_cases.json	supersede_refusals#15
 semantic/entities.py:1894	Operations.unrelate	_invalid	case	refusal_audit_cases.json	a_relationship_atom_is_written_through_relate_and_unrelate_only#12
 semantic/entities.py:1898	Operations.unrelate	_invalid	case	entity_write_cases.json	plain_relate_and_unrelate#18
-semantic/entities.py:1905	Operations.unrelate	_invalid	unreached	open	reached only with an atom's version from a session of another database, whose catalog lacks the relationship; the case language drives one database
+semantic/entities.py:1905	Operations.unrelate	_invalid	case	refusal_audit_cases.json	an_atom_is_unrelated_by_its_version_not_by_an_entity_record#11
 semantic/entities.py:1913	Operations.unrelate	_invalid	case	entity_write_cases.json	plain_relate_and_unrelate#17
 semantic/entities.py:1918	Operations.unrelate	_invalid	case	entity_write_cases.json	plain_relate_and_unrelate#13
 semantic/entities.py:1924	Operations.unrelate	_invalid	case	entity_write_cases.json	plain_relate_and_unrelate#16
@@ -127,7 +132,7 @@ semantic/entities.py:1943	Operations.unrelate	_invalid	case	refusal_audit_cases.
 semantic/entities.py:1949	Operations.unrelate	_invalid	case	entity_write_cases.json	plain_relate_and_unrelate#21
 semantic/entities.py:1968	Operations._unrelate_identified	_invalid	case	uml_cases.json	unrelate_refuses_an_identified_atom_another_relationship_still_holds#12
 semantic/entities.py:1972	Operations._unrelate_identified	_invalid	case	entity_write_cases.json	supersede_and_lineage#18
-semantic/entities.py:2000	Operations._atom_ends	_invalid	shadowed	semantic/entities.py:1220	entity_write_cases.json create_refusals#14; unrelate by type resolves every role's value to a handle first (:1220 refuses one that names no entity), and a stored atom holds each of its roles, which relate requires
+semantic/entities.py:2000	Operations._atom_ends	_invalid	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/entities.py:1220 (entity_write_cases.json create_refusals#14; unrelate by type resolves every role's value to a handle first (:1220 refuses one that names no entity), and a stored atom holds each of its roles, which relate requires)
 semantic/entities.py:2023	Operations.reclassify	_invalid	case	data_type_cases.json	a_record_is_reclassified_between_a_data_type_and_its_data_subtype#29
 semantic/entities.py:2026	Operations.reclassify	_invalid	case	data_type_cases.json	a_record_is_reclassified_between_a_data_type_and_its_data_subtype#30
 semantic/entities.py:2039	Operations.reclassify	_invalid	case	data_type_cases.json	a_record_is_reclassified_between_a_data_type_and_its_data_subtype#35
@@ -171,7 +176,7 @@ semantic/entities.py:3038	check_query	_invalid	ported	test_semantic_query_keys.p
 semantic/entities.py:3041	check_query	_invalid	case	refusal_audit_cases.json	a_verified_query_tree_is_checked_term_by_term#8
 semantic/entities.py:3043	check_query	_invalid	ported	test_semantic_valid_time.py::test_valid_at_of_the_wrong_kind_or_shape_is_refused	tests/unit/semantic_query_checks.st
 semantic/entities.py:3049	check_query	_invalid	ported	test_semantic_definition_changes.py::test_a_since_that_is_no_earlier_version_is_refused	tests/unit/semantic_query_checks.st
-semantic/constraints.py:161	check_period	ProtoConstraintError	shadowed	semantic/entities.py:1549	entity_write_cases.json create_refusals#4; a period's start is a required field (Validity), so create (:1549), update (:1640) and reclassify (:2045) refuse a record without it first
+semantic/constraints.py:161	check_period	ProtoConstraintError	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/entities.py:1549 (entity_write_cases.json create_refusals#4; a period's start is a required field (Validity), so create (:1549), update (:1640) and reclassify (:2045) refuse a record without it first)
 semantic/constraints.py:172	check_period	ProtoConstraintError	case	entity_write_cases.json	periods_checked_by_the_operation#7
 semantic/constraints.py:275	_check_cardinality	ProtoConstraintError	case	entity_write_cases.json	commit_cardinality#4
 semantic/constraints.py:449	check_relationship_keys	_key_violation	case	uml_cases.json	a_relationship_key_refuses_a_second_line_for_one_product#10
@@ -179,14 +184,14 @@ semantic/constraints.py:454	check_relationship_keys	_key_violation	case	entity_w
 semantic/constraints.py:529	_check_bound	ProtoConstraintError	case	uml_cases.json	bounds_are_checked_at_commit#30
 semantic/constraints.py:548	_check_invariants	ProtoValidationError	case	refusal_audit_cases.json	an_invariant_gives_a_boolean#6
 semantic/constraints.py:550	_check_invariants	_violation	case	entity_write_cases.json	credit_later_order_over_the_limit#11
-semantic/constraints.py:699	_no_atom	ProtoValidationError	unreached	open	reached only by a relationship key over a list or map field holding an atom; no fixture module declares one, and protoBaseST has no counterpart of the guard
+semantic/constraints.py:699	_no_atom	ProtoValidationError	n/a	caught	_no_atom is a callback of exact_token whose error _same catches on the spot as 'changed' (probe same_atoms; tests/unit/constraints_same_atoms.st)
 semantic/constraints.py:776	check_enforceable	ProtoNotSupportedError	ported	test_semantic_constraints.py::test_an_enforced_invariant_over_another_entity_is_refused	tests/unit/catalog_model.st
 semantic/constraints.py:781	check_enforceable	ProtoNotSupportedError	ported	test_semantic_rules.py::test_a_warned_rule_over_another_entity_is_refused_at_composition	tests/unit/catalog_model.st
 semantic/rules.py:157	evaluate_rule	(re-raise)	n/a	reraise	a re-raise of an error an inner check raised; the inner raise is a row of this map
 semantic/rules.py:244	_find_rule	ProtoValidationError	case	rule_report_cases.json	an_audit_of_a_structural_unknown_or_unauditable_rule_is_refused#8
 semantic/rules.py:247	_find_rule	ProtoValidationError	case	rule_report_cases.json	an_audit_of_a_structural_unknown_or_unauditable_rule_is_refused#11
 semantic/rules.py:254	_find_rule	ProtoValidationError	case	refusal_audit_cases.json	a_rule_is_audited_only_where_it_reads_its_own_entity#9
-semantic/rules.py:447	audit_key	ProtoValidationError	shadowed	semantic/migrations.py:1514	refusal_audit_cases.json a_relation_to_relationship_is_checked#15; audit calls audit_key only for a relationship with a key (rules.py:472), and promote declares the tighten first, which :1514 refuses for a relationship with no key
+semantic/rules.py:447	audit_key	ProtoValidationError	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/migrations.py:1514 (refusal_audit_cases.json a_relation_to_relationship_is_checked#15; audit calls audit_key only for a relationship with a key (rules.py:472), and promote declares the tighten first, which :1514 refuses for a relationship with no key)
 semantic/rules.py:449	audit_key	ProtoValidationError	case	uml_cases.json	a_stored_key_is_promoted_only_once_its_duplicates_are_resolved#19
 semantic/statements.py:223	_check_subject	_invalid	case	refusal_audit_cases.json	a_proposal_is_checked_field_by_field#1
 semantic/statements.py:228	_check_subject	_invalid	case	statement_write_cases.json	the_value_checks_of_the_kinds#6
@@ -235,8 +240,8 @@ semantic/statements.py:527	bind_parameters	ProtoValidationError	ported	test_sema
 semantic/statements.py:533	bind_parameters	ProtoValidationError	ported	test_semantic_agent_writes.py::test_a_parameter_value_is_judged_by_its_declared_kind_and_never_quoted	tests/unit/agent_replay.st
 semantic/statements.py:552	_check_migration	_invalid	case	refusal_audit_cases.json	a_verified_query_tree_is_checked_term_by_term#9
 semantic/statements.py:598	_check_data_extension	_invalid	case	migration_cases.json	a_data_extension_is_written_with_extend_not_propose#1
-semantic/statements.py:603	_check_data_extension	_invalid	shadowed	semantic/statements.py:659	data_type_cases.json what_a_data_type_may_not_declare#12; extend writes the module 'data:' and a name that :659 refuses empty or holding ':', and propose refuses every data_extension value (:598)
-semantic/statements.py:614	_check_data_type	_invalid	shadowed	semantic/statements.py:717	data_type_cases.json an_agent_proposes_a_type_and_a_person_accepts_it#14; propose and declare_type build a data_type value through data_type_value or data_type_item, which refuse a value that is no map (:717) and give a dict otherwise
+semantic/statements.py:603	_check_data_extension	_invalid	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/statements.py:659 (data_type_cases.json what_a_data_type_may_not_declare#12; extend writes the module 'data:' and a name that :659 refuses empty or holding ':', and propose refuses every data_extension value (:598))
+semantic/statements.py:614	_check_data_type	_invalid	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/statements.py:717 (data_type_cases.json an_agent_proposes_a_type_and_a_person_accepts_it#14; propose and declare_type build a data_type value through data_type_value or data_type_item, which refuse a value that is no map (:717) and give a dict otherwise)
 semantic/statements.py:619	_check_data_type	_invalid	case	refusal_audit_cases.json	a_proposal_is_checked_field_by_field#7
 semantic/statements.py:659	extension_item	_invalid	case	data_type_cases.json	what_a_data_type_may_not_declare#12
 semantic/statements.py:661	extension_item	_invalid	case	refusal_audit_cases.json	an_extension_and_a_data_type_are_checked_before_they_are_proposed#1
@@ -251,11 +256,11 @@ semantic/statements.py:717	data_type_value	_invalid	case	data_type_cases.json	an
 semantic/statements.py:723	data_type_value	_invalid	case	data_type_cases.json	an_agent_proposes_a_type_and_a_person_accepts_it#13
 semantic/statements.py:782	_check_new_type	_data_refusal	case	data_type_cases.json	a_data_type_states_no_validity_yet#1
 semantic/statements.py:787	_check_new_type	_data_refusal	case	data_type_cases.json	what_a_data_type_may_not_declare#13
-semantic/statements.py:793	_check_new_type	_data_refusal	shadowed	semantic/statements.py:1061	data_type_cases.json what_a_data_type_may_not_declare#4; a data type's supertypes are checked against the model at its proposal and its acceptance (:1061), and a type never leaves the model (a retired type keeps its entity)
-semantic/statements.py:797	_check_new_type	_data_refusal	shadowed	semantic/statements.py:1064	data_type_cases.json what_a_data_type_may_not_declare#3; a data type's supertypes are checked against the model at its proposal and its acceptance (:1064), and no type of the model becomes a relationship
+semantic/statements.py:793	_check_new_type	_data_refusal	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/statements.py:1061 (data_type_cases.json what_a_data_type_may_not_declare#4; a data type's supertypes are checked against the model at its proposal and its acceptance (:1061), and a type never leaves the model (a retired type keeps its entity))
+semantic/statements.py:797	_check_new_type	_data_refusal	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/statements.py:1064 (data_type_cases.json what_a_data_type_may_not_declare#3; a data type's supertypes are checked against the model at its proposal and its acceptance (:1064), and no type of the model becomes a relationship)
 semantic/statements.py:806	_check_new_type	_data_refusal	case	refusal_audit_cases.json	code_installed_over_a_data_type_that_states_another_supertypes#7
 semantic/statements.py:812	_check_new_type	_data_refusal	case	refusal_audit_cases.json	code_installed_over_a_data_type_that_states_another_elements#7
-semantic/statements.py:841	_check_data_value	refused	shadowed	semantic/statements.py:251	migration_cases.json a_data_module_extends_a_type_of_the_model#1; the subject of a data_extension is a type of the model, checked at its proposal and its acceptance (:251), and a type never leaves the model
+semantic/statements.py:841	_check_data_value	refused	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/statements.py:251 (migration_cases.json a_data_module_extends_a_type_of_the_model#1; the subject of a data_extension is a type of the model, checked at its proposal and its acceptance (:251), and a type never leaves the model)
 semantic/statements.py:846	_check_data_value	refused	case	migration_cases.json	a_data_module_states_free_entity_fields_only#1
 semantic/statements.py:852	_check_data_value	refused	case	migration_cases.json	a_data_module_declares_only_what_needs_no_code_and_no_audit_7#1
 semantic/statements.py:855	_check_data_value	refused	case	data_type_cases.json	what_a_data_type_may_not_declare#5
@@ -273,7 +278,7 @@ semantic/statements.py:983	_data_layer	DataLayerRefusal	case	migration_cases.jso
 semantic/statements.py:1010	_check_data_statement	_invalid	case	data_type_cases.json	a_data_type_takes_no_qualifiers_and_names_its_subject#2
 semantic/statements.py:1013	_check_data_statement	_invalid	case	data_type_cases.json	a_data_type_takes_no_qualifiers_and_names_its_subject#1
 semantic/statements.py:1029	_check_data_statement	(re-raise)	n/a	reraise	a re-raise of an error an inner check raised; the inner raise is a row of this map
-semantic/statements.py:1031	_check_data_statement	_invalid	shadowed	semantic/statements.py:951	refusal_audit_cases.json a_relation_becomes_a_relationship_of_its_own_ends#12; a data statement's trial composition fails in the data layer, a DataLayerRefusal (:951) re-raised; the statement layer composes statements in force that passed their own proposal's checks
+semantic/statements.py:1031	_check_data_statement	_invalid	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/statements.py:951 (refusal_audit_cases.json a_relation_becomes_a_relationship_of_its_own_ends#12; a data statement's trial composition fails in the data layer, a DataLayerRefusal (:951) re-raised; the statement layer composes statements in force that passed their own proposal's checks)
 semantic/statements.py:1044	_check_data_statement	_invalid	case	migration_cases.json	a_data_module_does_not_name_what_a_migration_renamed#7
 semantic/statements.py:1061	_check_new_type_supertypes	_invalid	case	data_type_cases.json	what_a_data_type_may_not_declare#4
 semantic/statements.py:1064	_check_new_type_supertypes	_invalid	case	data_type_cases.json	what_a_data_type_may_not_declare#3
@@ -282,27 +287,27 @@ semantic/statements.py:1081	_check_class_name_free	_invalid	pinned	tests/unit/da
 semantic/statements.py:1096	check_statement	_invalid	unreachable	statement_items	check_statement has one caller, SemanticSession._write_statement, whose every caller builds the item as a dict
 semantic/statements.py:1099	check_statement	_invalid	case	statement_write_cases.json	a_proposal_is_checked_against_the_model#0
 semantic/statements.py:1102	check_statement	_invalid	unreachable	statement_items	every item SemanticSession builds states a constant status of STATUSES
-semantic/statements.py:1109	check_statement	_invalid	shadowed	semantic/statements.py:552	refusal_audit_cases.json a_verified_query_tree_is_checked_term_by_term#9; qualifiers come from propose alone (declare_migration takes none), and propose refuses a migration value (:552)
+semantic/statements.py:1109	check_statement	_invalid	unreachable	migration_items	a migration statement never holds qualifiers: its item is built by _propose_migration without them, and propose refuses a migration value
 semantic/statements.py:1116	check_statement	_invalid	case	statement_write_cases.json	a_defined_concept_names_a_free_name_with_an_expression#13
 semantic/statements.py:1124	check_statement	_invalid	case	statement_write_cases.json	the_value_checks_of_the_kinds#9
 semantic/statements.py:1128	check_statement	_invalid	case	statement_write_cases.json	the_value_checks_of_the_kinds#10
 semantic/statements.py:1131	check_statement	_invalid	case	statement_write_cases.json	the_value_checks_of_the_kinds#11
 semantic/statements.py:1133	check_statement	_invalid	unreachable	statement_items	retract and withdraw check their reason with SemanticSession._reason before they build the item
-semantic/statements.py:1401	_targets	ProtoValidationError	shadowed	semantic/statements.py:254	statement_write_cases.json a_proposal_is_checked_against_the_model#1; a statement in force passed its proposal's check that its subject is an element of the model (:254), and an element never leaves the model (a retired one is marked, a renamed one aliased)
-semantic/statements.py:1426	_labelled	ProtoValidationError	shadowed	semantic/statements.py:266	statement_write_cases.json the_value_checks_of_the_kinds#8; a label statement about an intent or a constraint is refused at its proposal (:266)
-semantic/statements.py:1461	_compose_defined_concept	ProtoValidationError	shadowed	semantic/statements.py:316	statement_write_cases.json a_defined_concept_names_a_free_name_with_an_expression#9; a defined_concept is proposed about a type of the model (:316), which never leaves it
-semantic/statements.py:1485	_compose_rule_level	ProtoValidationError	shadowed	semantic/statements.py:285	rule_report_cases.json rule_statements_are_checked#9; a rule_level is proposed about a rule, 'Type.constraint' (:285), and a constraint never becomes another kind of element
-semantic/statements.py:1510	_compose_migration	ProtoValidationError	shadowed	semantic/statements.py:552	refusal_audit_cases.json a_verified_query_tree_is_checked_term_by_term#9; a migration in force is declared by declared(), whose ops (BUILT_OPS, :1347 and :1382) are the ones _compose_migration composes, or proposed as a value, which :552 refuses
-semantic/statements.py:1514	_compose_migration	ProtoValidationError	shadowed	semantic/migrations.py:1399	refusal_audit_cases.json a_migration_is_checked_again_when_it_is_accepted#16; a migration is checked at its acceptance by check_declarable, which refuses a subject that is not an element of the model by its current name (:1399)
-semantic/statements.py:1530	_compose_migration	ProtoValidationError	shadowed	semantic/migrations.py:1413	migration_cases.json a_promotion_takes_a_stored_field#13; check_declarable refuses an op other than retire and tighten on a type (:1413) at the declaration and at the acceptance
-semantic/statements.py:1559	_compose_migration	ProtoValidationError	shadowed	semantic/migrations.py:1546	uml_cases.json an_enforced_enumeration_is_not_tightened_again#1; the tighten of a field that names an enumeration the model does not declare is refused by check_declarable (:1546) at the declaration and at the acceptance
+semantic/statements.py:1401	_targets	ProtoValidationError	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/statements.py:254 (statement_write_cases.json a_proposal_is_checked_against_the_model#1; a statement in force passed its proposal's check that its subject is an element of the model (:254), and an element never leaves the model (a retired one is marked, a renamed one aliased))
+semantic/statements.py:1426	_labelled	ProtoValidationError	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/statements.py:266 (statement_write_cases.json the_value_checks_of_the_kinds#8; a label statement about an intent or a constraint is refused at its proposal (:266))
+semantic/statements.py:1461	_compose_defined_concept	ProtoValidationError	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/statements.py:316 (statement_write_cases.json a_defined_concept_names_a_free_name_with_an_expression#9; a defined_concept is proposed about a type of the model (:316), which never leaves it)
+semantic/statements.py:1485	_compose_rule_level	ProtoValidationError	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/statements.py:285 (rule_report_cases.json rule_statements_are_checked#9; a rule_level is proposed about a rule, 'Type.constraint' (:285), and a constraint never becomes another kind of element)
+semantic/statements.py:1510	_compose_migration	ProtoValidationError	unreachable	migration_items	every migration in force has an op of BUILT_OPS, the ops _compose_migration composes (probe built_ops: BUILT_OPS is MIGRATION_OPS without reclassify)
+semantic/statements.py:1514	_compose_migration	ProtoValidationError	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/migrations.py:1399 (refusal_audit_cases.json a_migration_is_checked_again_when_it_is_accepted#16; a migration is checked at its acceptance by check_declarable, which refuses a subject that is not an element of the model by its current name (:1399))
+semantic/statements.py:1530	_compose_migration	ProtoValidationError	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/migrations.py:1413 (migration_cases.json a_promotion_takes_a_stored_field#13; check_declarable refuses an op other than retire and tighten on a type (:1413) at the declaration and at the acceptance)
+semantic/statements.py:1559	_compose_migration	ProtoValidationError	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/migrations.py:1546 (uml_cases.json an_enforced_enumeration_is_not_tightened_again#1; the tighten of a field that names an enumeration the model does not declare is refused by check_declarable (:1546) at the declaration and at the acceptance)
 semantic/statements.py:1669	run_accept_policy	ProtoValidationError	case	statement_write_cases.json	default_policy_refuses_acceptance_by_an_agent#3
 semantic/statements.py:1746	_decoded_items	_corrupt	ported	test_semantic_statements.py::test_a_statements_root_of_another_type_is_corruption	tests/unit/statements_read.st
 semantic/statements.py:1750	_decoded_items	_corrupt	n/a	corrupt	a corruption guard: a sound space written by either runtime never reaches it
 semantic/statements.py:1752	_decoded_items	_corrupt	n/a	corrupt	a corruption guard: a sound space written by either runtime never reaches it
 semantic/statements.py:1779	check_supersessions	_corrupt	ported	test_semantic_statements.py::test_a_stored_supersession_of_an_unknown_statement_is_corruption	tests/unit/statements_read.st
 semantic/migrations.py:299	check_value_type	value_type_refusal	case	entity_write_cases.json	create_refusals#6
-semantic/migrations.py:319	applies	ProtoNotSupportedError	shadowed	semantic/migrations.py:1382	migration_cases.json a_reclassification_is_not_a_migration_statement#9; applies reads migrations in force, each declared through check_declarable, which refuses an op outside BUILT_OPS (:1382 and :1385) at the declaration and at the acceptance
+semantic/migrations.py:319	applies	ProtoNotSupportedError	unreachable	migration_items	every migration in force has an op of BUILT_OPS: declared() checks it, propose refuses a migration value, replace changes the state only
 semantic/migrations.py:384	_check_kind	ProtoValidationError	case	migration_cases.json	a_migration_whose_conversion_fails_is_not_accepted#14
 semantic/migrations.py:440	_role_target	ProtoValidationError	case	migration_cases.json	attribute_to_role_refuses_a_target_of_another_type#31
 semantic/migrations.py:446	_role_target	ProtoValidationError	case	migration_cases.json	a_conversion_never_creates_a_dangling_link#32
@@ -321,7 +326,7 @@ semantic/migrations.py:856	check_installed	ProtoConstraintError	case	entity_writ
 semantic/migrations.py:865	check_installed	value_type_refusal	case	entity_write_cases.json	value_install_checks_the_transactions_own_writes_at_commit#6
 semantic/migrations.py:917	_audit_periods	ProtoValidationError	case	entity_write_cases.json	period_install_over_stored_records#2
 semantic/migrations.py:947	_audit_identity	ProtoValidationError	case	entity_write_cases.json	identity_install_over_stored_atoms#4
-semantic/migrations.py:978	_check_key_storage	_invalid	shadowed	semantic/migrations.py:1423	uml_cases.json a_change_of_type_of_a_key_field_is_refused#1; a change of type of a field of a relationship's key is refused (:1423), so no key field holds stored values of two kinds
+semantic/migrations.py:978	_check_key_storage	_invalid	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/migrations.py:1423 (uml_cases.json a_change_of_type_of_a_key_field_is_refused#1; a change of type of a field of a relationship's key is refused (:1423), so no key field holds stored values of two kinds)
 semantic/migrations.py:1011	_audit_keys	ProtoValidationError	case	uml_cases.json	an_install_adding_a_key_is_refused_over_stored_duplicates#8
 semantic/migrations.py:1054	_audit_atoms	ProtoValidationError	case	entity_write_cases.json	refused_install_is_repaired_with_unrelate#7
 semantic/migrations.py:1095	_audit_invariants	ProtoValidationError	case	uml_cases.json	an_invariant_over_an_aggregate_the_same_install_adds_is_refused_without_claiming_violators#5
@@ -352,9 +357,9 @@ semantic/migrations.py:1440	check_declarable	_invalid	case	refusal_audit_cases.j
 semantic/migrations.py:1445	check_declarable	_invalid	case	refusal_audit_cases.json	a_declared_migration_is_checked_op_by_op#12
 semantic/migrations.py:1448	check_declarable	_invalid	case	refusal_audit_cases.json	a_relaxed_or_tightened_rule_is_one_the_engine_enforces#19
 semantic/migrations.py:1451	check_declarable	_invalid	case	refusal_audit_cases.json	a_declared_migration_is_checked_op_by_op#13
-semantic/migrations.py:1454	check_declarable	_invalid	shadowed	semantic/migrations.py:1352	migration_cases.json an_unknown_rule_is_not_promoted#9; declared() resolves a retirement's subject among types, attributes and roles only (:1352), so a constraint never reaches the retirement's check
+semantic/migrations.py:1454	check_declarable	_invalid	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/migrations.py:1352 (migration_cases.json an_unknown_rule_is_not_promoted#9; declared() resolves a retirement's subject among types, attributes and roles only (:1352), so a constraint never reaches the retirement's check)
 semantic/migrations.py:1456	check_declarable	_invalid	case	refusal_audit_cases.json	a_declared_migration_is_checked_op_by_op#14
-semantic/migrations.py:1463	check_declarable	_invalid	case	refusal_audit_cases.json	a_declared_migration_is_checked_op_by_op#14
+semantic/migrations.py:1463	check_declarable	_invalid	case	refusal_audit_cases.json	a_relax_or_a_tighten_converts_nothing#11
 semantic/migrations.py:1471	check_declarable	_invalid	case	refusal_audit_cases.json	a_relation_becomes_a_relationship_of_plain_atoms#14
 semantic/migrations.py:1475	check_declarable	_invalid	unreachable	declared_state	check_declarable is called by declared(), whose item states 'declared', and by check_statement for a declared migration only
 semantic/migrations.py:1484	_check_relax	_invalid	unreachable	relax_required	a relax reads back {'required': False} only from a required 'from', and :1408 refuses a 'from' that is not the element first
@@ -364,7 +369,7 @@ semantic/migrations.py:1495	_check_relax	_invalid	case	refusal_audit_cases.json	
 semantic/migrations.py:1514	_check_tighten	_invalid	case	refusal_audit_cases.json	a_relation_to_relationship_is_checked#15
 semantic/migrations.py:1519	_check_tighten	_invalid	case	migration_cases.json	what_a_value_type_promotion_takes_on_an_old_catalog#7
 semantic/migrations.py:1525	_check_tighten	_invalid	case	migration_cases.json	what_a_value_type_promotion_takes_on_an_old_catalog#1
-semantic/migrations.py:1529	_check_tighten	_invalid	case	migration_cases.json	what_a_value_type_promotion_takes_on_a_current_catalog#1
+semantic/migrations.py:1529	_check_tighten	_invalid	case	refusal_audit_cases.json	a_value_type_enforced_after_its_tighten_was_declared#1
 semantic/migrations.py:1538	_check_tighten	_invalid	case	uml_cases.json	a_bound_is_tightened_only_to_a_narrower_one#1
 semantic/migrations.py:1546	_check_tighten	_invalid	case	uml_cases.json	an_enforced_enumeration_is_not_tightened_again#1
 semantic/migrations.py:1551	_check_tighten	_invalid	case	refusal_audit_cases.json	an_enumeration_becomes_structural_over_the_defaults_of_its_fields#1
@@ -372,7 +377,7 @@ semantic/migrations.py:1557	_check_tighten	_invalid	case	refusal_audit_cases.jso
 semantic/migrations.py:1562	_check_tighten	_invalid	case	migration_cases.json	a_structural_rule_is_not_promoted_again#12
 semantic/migrations.py:1567	_check_tighten	_invalid	case	refusal_audit_cases.json	a_relaxed_or_tightened_rule_is_one_the_engine_enforces#18
 semantic/migrations.py:1578	_check_attribute_to_role	_invalid	case	refusal_audit_cases.json	a_migration_op_is_one_this_revision_declares#14
-semantic/migrations.py:1581	_check_attribute_to_role	_invalid	shadowed	semantic/migrations.py:1418	migration_cases.json retiring_an_element_the_catalog_reads_is_refused#9; an index path names the field it reads, so the catalog's own reads refuse the attribute_to_role first (:1418)
+semantic/migrations.py:1581	_check_attribute_to_role	_invalid	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/migrations.py:1418 (migration_cases.json retiring_an_element_the_catalog_reads_is_refused#9; an index path names the field it reads, so the catalog's own reads refuse the attribute_to_role first (:1418))
 semantic/migrations.py:1584	_check_attribute_to_role	_invalid	case	refusal_audit_cases.json	a_migration_op_is_one_this_revision_declares#15
 semantic/migrations.py:1588	_check_attribute_to_role	_invalid	case	refusal_audit_cases.json	a_declared_migration_is_checked_op_by_op#19
 semantic/migrations.py:1591	_check_attribute_to_role	_invalid	case	refusal_audit_cases.json	a_migration_op_is_one_this_revision_declares#16
@@ -386,22 +391,22 @@ semantic/migrations.py:1636	_check_relation_to_relationship	_invalid	case	refusa
 semantic/migrations.py:1639	_check_relation_to_relationship	_invalid	case	refusal_audit_cases.json	a_relation_becomes_a_relationship_of_its_own_ends#18
 semantic/migrations.py:1642	_check_relation_to_relationship	_invalid	case	refusal_audit_cases.json	a_relation_becomes_a_relationship_of_plain_atoms#11
 semantic/migrations.py:1646	_check_relation_to_relationship	_invalid	case	refusal_audit_cases.json	a_relation_becomes_a_relationship_of_plain_atoms#12
-semantic/migrations.py:1649	_check_relation_to_relationship	_invalid	shadowed	semantic/migrations.py:1331	refusal_audit_cases.json a_relation_to_relationship_is_checked#12; declared() builds a relation_to_relationship's conversion with _atom_conversion, which refuses one that is not a map from field to expression (:1331)
+semantic/migrations.py:1649	_check_relation_to_relationship	_invalid	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/migrations.py:1331 (refusal_audit_cases.json a_relation_to_relationship_is_checked#12; declared() builds a relation_to_relationship's conversion with _atom_conversion, which refuses one that is not a map from field to expression (:1331))
 semantic/migrations.py:1657	_check_relation_to_relationship	_invalid	case	refusal_audit_cases.json	a_relation_to_relationship_is_checked#13
 semantic/migrations.py:1660	_check_relation_to_relationship	_invalid	case	migration_cases.json	relation_to_relationship_conversion_reads_constants_only#11
-semantic/migrations.py:1664	_check_relation_to_relationship	_invalid	case	migration_cases.json	a_migration_whose_conversion_fails_is_not_accepted#14
+semantic/migrations.py:1664	_check_relation_to_relationship	_invalid	case	refusal_audit_cases.json	a_relax_or_a_tighten_converts_nothing#12
 semantic/migrations.py:1670	_check_relation_to_relationship	_invalid	case	refusal_audit_cases.json	a_relation_becomes_a_relationship_of_plain_atoms#13
 semantic/migrations.py:1701	in_force_migration	_invalid	pinned	tests/unit/semantic_write_gate.st	there is no migration statement
 semantic/migrations.py:1706	in_force_migration	_invalid	case	refusal_audit_cases.json	a_backfill_runs_a_migration_in_force_only#11
 semantic/migrations.py:1796	check_nothing_left	_invalid	case	migration_cases.json	a_migration_is_complete_only_when_nothing_is_left_to_convert#14
 semantic/migrations.py:1863	backfill	_invalid	case	refusal_audit_cases.json	a_backfill_batch_is_a_positive_int#14
-semantic/migrations.py:2000	check_promotable	_invalid	shadowed	semantic/migrations.py:1352	migration_cases.json an_unknown_rule_is_not_promoted#9; promote declares the tighten first, and declared() refuses a subject that is not a type, an attribute or a role (:1352)
+semantic/migrations.py:2000	check_promotable	_invalid	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/migrations.py:1352 (migration_cases.json an_unknown_rule_is_not_promoted#9; promote declares the tighten first, and declared() refuses a subject that is not a type, an attribute or a role (:1352))
 semantic/migrations.py:2035	check_promotable	ProtoValidationError	case	migration_cases.json	a_field_promotion_is_refused_while_an_entity_lacks_it#13
 semantic/migrations.py:2096	promote	_invalid	case	refusal_audit_cases.json	a_promotion_names_a_rule_a_field_or_an_end#10
 semantic/migrations.py:2122	_check_members	ProtoConstraintError	case	uml_cases.json	a_violating_value_written_in_the_promoting_transaction_is_refused_at_commit#3
 semantic/migrations.py:2167	check_tightened	ProtoConstraintError	case	uml_cases.json	a_direct_instance_created_in_the_promoting_transaction_is_refused_at_commit#3
 semantic/migrations.py:2174	check_tightened	value_type_refusal	case	migration_cases.json	a_promotion_checks_the_transactions_own_writes_at_commit#8
-semantic/migrations.py:2179	check_tightened	ProtoConstraintError	shadowed	semantic/constraints.py:275	entity_write_cases.json commit_cardinality#4; the tighter bound composes into the catalog the commit checks, so the commit's cardinality check (constraints.py:275) refuses a record the transaction wrote first
+semantic/migrations.py:2179	check_tightened	ProtoConstraintError	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check semantic/constraints.py:275 (entity_write_cases.json commit_cardinality#4; the tighter bound composes into the catalog the commit checks, so the commit's cardinality check (constraints.py:275) refuses a record the transaction wrote first)
 semantic/migrations.py:2188	check_tightened	ProtoConstraintError	case	migration_cases.json	a_field_written_without_value_by_the_promoting_transaction_is_refused_at_commit#11
 semantic/migrations.py:2364	audit_transaction	ProtoValidationError	case	migration_cases.json	a_migration_whose_conversion_fails_is_not_accepted#14
 semantic/migrations.py:2374	audit_transaction	ProtoValidationError	case	migration_cases.json	accepting_a_data_extension_over_stored_violators_is_refused#11
@@ -495,7 +500,7 @@ transactions.py:2505	ObjectSpace.__init__	ProtoValidationError	n/a	engine	an eng
 transactions.py:2528	ObjectSpace.__init__	(re-raise)	n/a	reraise	a re-raise of an error an inner check raised; the inner raise is a row of this map
 transactions.py:2704	ObjectSpace.sync	ProtoValidationError	n/a	engine	an engine refusal of the commit path, ported and tested by phases 2 to 4 (their checklists)
 transactions.py:2711	ObjectSpace._check_open	ProtoClosedError	ported	test_transactions.py::test_closed_space_refuses_work	tests/unit/precondition_transactions.st
-transactions.py:2813	Database._root_in	ProtoValidationError	shadowed	transactions.py:2752	refusal_audit_cases.json a_database_of_the_space_is_opened_by_its_name#0; a Database is handed out by new_database and open_database, which refuses a missing name (:2752), and the space never removes a database
+transactions.py:2813	Database._root_in	ProtoValidationError	unreached	open	shadowing premise unchecked by a probe (fix round 1): the earlier check transactions.py:2752 (refusal_audit_cases.json a_database_of_the_space_is_opened_by_its_name#0; a Database is handed out by new_database and open_database, which refuses a missing name (:2752), and the space never removes a database)
 transactions.py:2868	Database._check_owned	ProtoReferenceError	pinned	tests/unit/snapshot_refs.st	The reference names the database
 transactions.py:2870	Database._check_owned	ProtoReferenceError	pinned	tests/unit/snapshot_refs.st	another incarnation of the name, or another space
 transactions.py:2901	Database._snapshot_of	ProtoReferenceError	pinned	tests/unit/snapshot_refs.st	The reference names the database
@@ -521,7 +526,7 @@ transactions.py:3841	Transaction._resolution_registry	self._prebuild_error	n/a	e
 transactions.py:3939	Transaction.set_catalog_object	ProtoValidationError	ported	test_registry_roots.py::test_a_catalog_update_must_be_a_version_of_the_entry	tests/unit/registry_install.st
 transactions.py:3942	Transaction.set_catalog_object	ProtoValidationError	ported	test_registry_roots.py::test_a_catalog_update_must_be_a_version_of_the_entry	tests/unit/registry_install.st
 transactions.py:3959	Transaction.set_catalog_object	ProtoValidationError	pinned	tests/unit/registry_install.st	has no catalog object; install a module that extends it
-transactions.py:3982	Transaction._add_statement	ProtoValidationError	unreached	open	two threads closing one statement in one transaction; a session's own check refuses the second closing in one thread (session.py:1027), and protoBaseST refuses a call from another thread (P5-32)
+transactions.py:3982	Transaction._add_statement	ProtoValidationError	case	refusal_audit_cases.json	an_acceptance_policy_that_accepts_the_proposal_again#2
 transactions.py:4182	Transaction._merged_semantic_catalog	self._union_conflict	case	statement_write_cases.json	an_install_racing_the_acceptance_of_the_concept_is_refused_at_commit#8
 transactions.py:4203	Transaction._commit_registry	self._union_conflict	ported	test_registry_roots.py::test_union_that_cannot_be_built_is_refused_at_commit	tests/unit/registry_install_concurrency.st
 transactions.py:4223	Transaction._import_for_commit	self._union_conflict	unreached	open	a registry build that fails while a commit imports the modules a concurrent install added; rc6's suite reaches the siblings :4203 and :4229, not this raise
@@ -531,7 +536,7 @@ transactions.py:4337	Transaction._commit	(re-raise)	n/a	reraise	a re-raise of an
 transactions.py:4348	Transaction._commit	ProtoConflictError	unreached	open	every import round of a commit meets another concurrent install; reached by timing alone, never deterministically
 transactions.py:4442	Transaction._prepass	(re-raise)	n/a	reraise	a re-raise of an error an inner check raised; the inner raise is a row of this map
 transactions.py:4560	Transaction._catch_up	ProtoConflictError	ported	test_index_catch_up.py::test_catch_up_round_limit_then_conflict	tests/unit/index_catch_up.st
-transactions.py:4597	Transaction._catch_up_round	ProtoConflictError	case	entity_write_cases.json	concurrent_link_conflicts_on_the_shop#8
+transactions.py:4597	Transaction._catch_up_round	ProtoConflictError	ported	test_index_catch_up.py::test_unique_index_catch_up_refuses_a_concurrent_duplicate	tests/unit/index_catch_up.st
 transactions.py:4612	Transaction._published_database	ProtoConflictError	n/a	engine	an engine refusal of the commit path, ported and tested by phases 2 to 4 (their checklists)
 transactions.py:4659	Transaction._build_root	ProtoConflictError	n/a	engine	an engine refusal of the commit path, ported and tested by phases 2 to 4 (their checklists)
 transactions.py:4721	Transaction._applied_maps	ProtoConflictError	ported	test_unique_index.py::test_unique_concurrent_same_value_one_commits	tests/unit/unique_index.st
@@ -586,7 +591,7 @@ registry.py:1063	ModuleList.entries	_corrupt	ported	test_registry_roots.py::test
 registry.py:1101	Catalog._entries	_corrupt	n/a	corrupt	a corruption guard: a sound space written by either runtime never reaches it
 registry.py:1113	Catalog.get	_corrupt	ported	test_registry_roots.py::test_a_catalog_entry_must_be_a_plain_dbobject_with_persisted_parents	tests/unit/registry_roots.st
 registry.py:1127	registry_root	_corrupt	ported	test_registry_roots.py::test_wrong_typed_registry_root_is_corrupt	tests/unit/registry_roots.st
-registry.py:1172	merged_catalog	ProtoConflictError	case	entity_write_cases.json	concurrent_link_conflicts_on_the_shop#8
+registry.py:1172	merged_catalog	ProtoConflictError	ported	test_registry_roots.py::test_concurrent_updates_of_one_catalog_entry_conflict_once	tests/unit/registry_install_concurrency.st
 registry.py:1179	merged_catalog	ProtoConflictError	ported	test_registry_roots.py::test_a_catalog_update_of_a_name_a_concurrent_install_adds_first_conflicts	tests/unit/registry_install_concurrency.st
 registry.py:1233	install_plan	ProtoValidationError	pinned	tests/unit/registry_build.st	Module dependency cycle
 registry.py:1250	_declaration	ProtoNotSupportedError	n/a	python	a check of Python code (a module, a class, a lambda, an import) that protoBaseST code never meets

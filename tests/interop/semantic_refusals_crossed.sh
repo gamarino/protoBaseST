@@ -20,8 +20,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
-PINNED_REFUSALS=743
-PINNED_SHA256=cf64cf1e5b4fc43b347a151de59a1d1862cfcc31218a17766904750b2add1427
+PINNED_REFUSALS=750
+PINNED_SHA256=b8ec2923b45d6d83e27163ea5cac8b04e929d9791e14d1fc92c73ab0bcc59ddd
 SET="$REPO/tests/fixtures/refusal_cases.json"
 fail() { echo "FAIL: $*"; exit 1; }
 [[ $# -eq 2 && "$1" == "--part" && "$2" =~ ^[0-9]+/[0-9]+$ ]] || { echo "usage: semantic_refusals_crossed.sh --part i/n" >&2; exit 2; }

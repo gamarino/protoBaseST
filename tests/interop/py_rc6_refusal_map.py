@@ -7,19 +7,22 @@ Usage: python3 py_rc6_refusal_map.py <sites.tsv> <cut.tsv> <probes.log> <reposit
 Checks that the map holds exactly the sites of <sites.tsv> (with their function and exception), and every row's
 evidence:
   case         a refusal of tests/fixtures/refusal_cases.json (the crossed set) raised at the site, or re-raised
-               there (a traceback frame of the refusal stands at the site's raise line), or whose text is the
-               site's message (its literal parts in order, each formatted field any text; 12 literal characters at
-               least);
+               there (a traceback frame of the refusal stands at the site's raise line), or quoting an inner
+               refusal the site raised in the same step (the site among the step's recorded raise lines, and the
+               refusal's text holding the site's message: its literal parts in order, each formatted field any
+               text, 12 literal characters at least);
   ported       the checklist row that ports the rc6 test to the protoBaseST test, and the pair (site, rc6 test) of
                the rc6 suite capture tests/fixtures/rc6_suite_capture.tsv (the test raised or re-raised there);
   pinned       a protoBaseST test file that holds that fragment of the site's message;
   shadowed     an earlier check, at the site of column a, refuses every input that would reach the site: column b
-               is '<case file> <case>#<step>; <reason>' (a crossed refusal of the set at that site) or
-               'rc6 <rc6 test>; <reason>' (a pair of the capture at that site, the test ported by a checklist row);
+               is '<case file> <case>#<step>; probe <name>; <reason>' (a crossed refusal of the set at that site)
+               or 'rc6 <rc6 test>; probe <name>; <reason>' (a pair of the capture at that site, the test ported by
+               a checklist row), the probe of py_rc6_refusal_probes.py that checks the premise printing 'ok';
   unreachable  column a names a probe of py_rc6_refusal_probes.py that printed 'ok', column b the reason;
   read         the site is reached without the cut and not with it (only through the read selectors), and the
                probe read_selectors printed 'ok';
-  n/a          a known category (reraise, python, engine, corrupt) and a reason;
+  n/a          a known category (reraise, python, engine, corrupt, caught: an internal error its own function
+               catches on the spot) and a reason;
   unreached    a reason: a row the audit could not settle (docs/not-done.md names each).
 Every reason holds six words at least. Prints the counts per rc6 file and status, 'open: <site>' per unreached row;
 exit 0 when every check holds, 1 otherwise."""
@@ -29,11 +32,6 @@ import json
 import os
 import re
 import sys
-
-
-def fragments(message):
-    parts = [x.strip(" :;,.()") for x in re.split(r"\{\}|['\"]", message)]
-    return sorted([x for x in parts if len(x) >= 20], key=len, reverse=True)
 
 
 def template_matches(message, text):
@@ -50,6 +48,13 @@ def raised_at(refusal, site):
     """Whether the recorded refusal was raised or re-raised at site (its innermost frame, or a frame of it)."""
     frames = [f.removeprefix("proto_db/") for f in refusal.get("frames", ())]
     return (refusal["site"] or "").removeprefix("proto_db/") == site or site in frames
+
+
+def quoted_from(refusal, site, message):
+    """Whether the refusal quotes an inner refusal the site raised while the step ran: the site is one of the
+    step's recorded raise lines ("raised") and the refusal's text holds the site's message (a template)."""
+    raised = {f.removeprefix("proto_db/") for f in refusal.get("raised", ())}
+    return site in raised and template_matches(message, refusal["text"])
 
 
 def reason_of(text, failures, site):
@@ -110,9 +115,9 @@ def main():
             r = recorded.get((a, b))
             if r is None:
                 failures.append(f"{site}: no recorded refusal {a} {b}")
-            elif not (raised_at(r, site) or template_matches(message, r["text"])
-                      or any(x in r["text"] for x in fragments(message)[:1])):
-                failures.append(f"{site}: the refusal {a} {b} is raised at {r['site']} and is not the site's message")
+            elif not (raised_at(r, site) or quoted_from(r, site, message)):
+                failures.append(f"{site}: the refusal {a} {b} is raised at {r['site']}, neither through the site nor "
+                                f"quoting a refusal the site raised in the step")
         elif status == "ported":
             problem = ported_test(a, site)
             if problem is None and checklist[a][1] != b:
@@ -126,8 +131,11 @@ def main():
             elif not os.path.exists(path) or b not in open(path, encoding="utf-8", errors="replace").read():
                 failures.append(f"{site}: {a} does not hold {b!r}")
         elif status == "shadowed":
-            evidence, _, reason = b.partition("; ")
+            evidence, _, rest = b.partition("; ")
+            named, _, reason = rest.partition("; ")
             reason_of(reason, failures, site)
+            if not named.startswith("probe ") or named.removeprefix("probe ") not in probes:
+                failures.append(f"{site}: shadowed with no probe of its premise that printed ok ({named!r})")
             words = evidence.split(" ")
             if len(words) == 2 and words[0] == "rc6":
                 problem = ported_test(words[1], a)
@@ -151,7 +159,7 @@ def main():
                 failures.append(f"{site}: the probe read_selectors did not print ok")
         elif status in ("n/a", "unreached"):
             reason_of(b, failures, site)
-            if status == "n/a" and a not in ("reraise", "python", "engine", "corrupt"):
+            if status == "n/a" and a not in ("reraise", "python", "engine", "corrupt", "caught"):
                 failures.append(f"{site}: n/a of no known category {a!r}")
         else:
             failures.append(f"{site}: unknown status {status!r}")

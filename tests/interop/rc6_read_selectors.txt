@@ -1,19 +1,31 @@
-# The read selectors of proto_db v2.0.0rc6 (phase 5, Task 19, pre-review round): the functions through which alone
-# the static call graph of tests/interop/py_rc6_raise_sites.py reaches the refusal map's 'read' rows from a write
-# (py_rc6_raise_sites.py --cut this file; rc6_refusal_map.sh checks each 'read' row is reached without the cut and
-# not with it). One '<path>:<qualified name>' per line. A write reaches them only as the engine's own reads
-# (a backfill's diagnosis runs fixed queries; a write reads its records' ends), never with the caller's terms.
+# The read selectors of proto_db v2.0.0rc6 (phase 5, Task 19, pre-review round and fix round 1): the functions
+# through which alone the static call graph of tests/interop/py_rc6_raise_sites.py reaches the refusal map's 'read'
+# rows from a write (py_rc6_raise_sites.py --cut this file; rc6_refusal_map.sh checks each 'read' row is reached
+# without the cut and not with it). One '<path>:<qualified name>' per line. The probe read_selectors of
+# py_rc6_refusal_probes.py checks the cut is closed: every load of a selector's name outside the agent layer lies in
+# a selector (or, for a method of a class built only inside the cut, every construction of the class does), so a
+# write reaches one only through the agent layer, a user's read of a version, or a public read no engine code calls.
 proto_db/semantic/session.py:SemanticSession.list_entities      # the agent's listing of the types (its filter)
 proto_db/semantic/session.py:SemanticSession.check_declared     # the planning check of a query ('since')
+proto_db/semantic/session.py:SemanticSession.verified_queries   # the verified queries of a type
+proto_db/semantic/session.py:SemanticSession.query              # a query run by a session
+proto_db/semantic/session.py:SemanticSession._query
+proto_db/semantic/session.py:SemanticSession.navigate           # a role read off a version
 proto_db/semantic/entities.py:Operations.query                  # the query engine (its tree, 'since', order)
+proto_db/semantic/entities.py:Operations._query
+proto_db/semantic/entities.py:Operations._ordered               # the ordering of a query's rows
+proto_db/semantic/entities.py:Operations._grouped               # the grouping of a query's rows
+proto_db/semantic/entities.py:Operations.check_declared         # the planning check, the engine's side
 proto_db/semantic/entities.py:query_stored                      # the agent interface's raw-mode query
-proto_db/semantic/entities.py:_QueryReader._declared            # the reader Operations.query alone builds (:2321)
+proto_db/semantic/entities.py:Operations.navigate               # a role read off a version (version[role])
+proto_db/semantic/entities.py:Operations.attribute              # an attribute read off a version (version.name)
+proto_db/semantic/entities.py:_QueryReader._declared            # the reader Operations.query alone builds
 proto_db/semantic/entities.py:_QueryReader.default
 proto_db/semantic/entities.py:_QueryReader.absent
-proto_db/semantic/entities.py:StoredReader.default              # the reader query_stored alone builds (:3059)
+proto_db/semantic/entities.py:StoredReader.default              # the reader query_stored alone builds
 proto_db/semantic/entities.py:StoredReader.absent
 proto_db/semantic/entities.py:StoredReader.root
-proto_db/semantic/entities.py:Members.__getitem__               # a position read of an ordered end's members
-proto_db/semantic/entities.py:Operations.navigate               # a role read off a version (version[role])
-proto_db/semantic/entities.py:Operations._ordered               # the ordering of a query's rows (Operations.query)
-proto_db/semantic/entities.py:Operations._grouped               # the grouping of a query's rows (Operations.query)
+proto_db/semantic/entities.py:Members.__getitem__               # a position read of an end's members
+proto_db/semantic/diagnostics.py:_Diagnosis._distinct_per_group # the probing query of a diagnosis (mixed_units)
+proto_db/semantic/diagnostics.py:diagnose                       # a query's diagnosis (SemanticSession.diagnose)
+proto_db/semantic/diagnostics.py:unit_findings                  # the unit findings of a query's answer

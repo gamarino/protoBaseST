@@ -290,6 +290,13 @@ class Case:
                 self.calls.append(free)
                 return free
             return root_free
+        if name == "reentrant":             # accepts the proposal once more from inside its own evaluation, through
+            def reentrant(statement, attribution):   # the main transaction's session (Task 19 fix round 1)
+                if statement["status"] == "accepted" and not self.calls:
+                    self.calls.append(statement.get("supersedes"))
+                    semantic(self.tx("main")).accept(statement["supersedes"])
+                return True
+            return reentrant
         raise ValueError(f"unknown policy {name!r}")
 
     def deep(self, value):
@@ -830,6 +837,8 @@ class Case:
         if op == "unrelate":
             if "version" in step:           # with "with" too, which rc6 refuses for a version (Task 19)
                 s.unrelate(self.versions[step["version"]], **{name: self.value(v) for name, v in step.get("with", [])})
+            elif "stored" in step:          # the stored record of a labelled cell itself (Task 19 fix round 1)
+                s.unrelate(tr.get_mutable(self.labels[step["stored"]]))
             elif "target" in step:
                 s.unrelate(self.entity(step["target"]))
             else:
