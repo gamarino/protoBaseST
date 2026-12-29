@@ -1585,7 +1585,10 @@ The detail:
     posted in that order into the one dispatcher mailbox, so a commit never meets a permission
     still being ended. Its wait counts inside the permit's own bound (the space's `lockTimeout`
     when one was given, else `acquireTimeout`, as rc4's), and the `PBTimeoutError` names that
-    bound in milliseconds ('within 8000 ms'), never what is left of it (rc4 C1).
+    bound in milliseconds ('within 8000 ms'), never what is left of it (rc4 C1). rc6's `test_kept_permit_window.py`
+    is ported on this mapping (phase 5, Task 19 fix round 1; `tests/unit/cluster_kept_permit.st`): a seam of the test
+    holds the done (`RoundSeam doneGate`), and a commit asked meanwhile waits for it, bounded by its permit timeout
+    once (`transactions.py:1852`'s refusal, with protoBaseST's text).
   - `'replication'` in `stats` `'critical'` runs from the send of the replicate to the settle of
     the commit on the runner (it includes the time the answer waits in the runner's mailbox);
     rc4 times the `replicate` call.

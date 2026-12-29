@@ -40,12 +40,15 @@ towards 0.7.0. Entries are per task, newest first.
   P5-46). `PBSemanticWriteGate featuresReachedBy:in:for:` and `checkFeature:` are removed (every key is enabled
   since Task 16); `check:in:for:` becomes `check:` and `check:kind:in:` becomes `check:kind:` (with `check:table:`
   and `check:kind:table:` for test copies). `tests/interop/rc6_refusal_map.tsv` maps every rc6 raise a semantic write
-  reaches (586; 31 open, docs/not-done.md), checked by `rc6_refusal_map.sh` against the tag: a probe per
-  unreachable row (`py_rc6_refusal_probes.py`), the read selectors cut from the call graph
+  reaches (586, none open since fix round 1, docs/not-done.md), checked by `rc6_refusal_map.sh` against the tag: a
+  probe per unreachable row and per shadowing premise (`py_rc6_refusal_probes.py`), the read selectors cut from the call graph
   (`rc6_read_selectors.txt`), and a committed capture of rc6's suite (`tests/fixtures/rc6_suite_capture.tsv`,
   `record_rc6_suite_capture.sh`, pinned by count and SHA-256) for the ported and shadowed rows;
-  `semantic_refusals_crossed_part<n>.sh` crosses the 750 recorded rc6 refusals of the phase's write cases (`tests/fixtures/refusal_cases.json`): the same
-  class and text, nothing written.
+  `semantic_refusals_crossed_part<n>.sh` crosses the 765 recorded rc6 refusals of the phase's write cases (`tests/fixtures/refusal_cases.json`): the same
+  class and text, nothing written. Fix round 1 settled the last 31 rows: 16 new crossed cases (driver ops
+  `other-writer-install` and `arm-chain`, a second writer over the same directory; fixture modules `ew_self`, `ew_code`,
+  `ew_cyc_x`/`ew_cyc_y`, `ew_chain_<k>` and `t19_lc_grade_key` on both sides), seven grouped premise probes, and the port
+  of rc6 `test_kept_permit_window.py` (`tests/unit/cluster_kept_permit.st`, a `doneGate` on the commit seam).
 - **Queries over uncommitted writes answered with rc6's results** (phase 5, Task 17; decisions P3-31, P5-10,
   P5-44). The rc6 semantic corpus gains a group `pending`: 10 crossed cases
   (`tests/fixtures/pending_cases.json`) whose transactions stage entity writes, installs, accepted statements, data

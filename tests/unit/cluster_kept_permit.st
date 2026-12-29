@@ -42,9 +42,12 @@ queued := [:aKit | | own |
  whose done the seam holds, then a run: (retries: 0) asked while it is held. With expire, the clock moves 600 ms
  once that run: waits, and its answer is taken before the done is sent; otherwise the done is sent while it waits.
  Answers { that run:'s answer. the counter then. a later run:'s answer (expire only). the counter at the end.
- whether the held done was sent. the tokens at the end }."
-scenario := [:aDirectory :anAtom :someOptions :aBlock :expire | | k sp d sm gate wk res mid counterMid next out |
+ whether the held done was sent. the tokens at the end. whether every wait met its condition (a wait that did not
+ skips the later ones, so a broken premise fails the labels within one deadline) }."
+scenario := [:aDirectory :anAtom :someOptions :aBlock :expire | | k sp d sm gate wk res mid counterMid next out waited wait |
   k := CommitKit ids: #('s0') dir: aDirectory options: someOptions.
+  waited := true.
+  wait := [:aCondition | waited := waited and: [k waitUntil: aCondition]].
   sp := aBlock value: k.
   k waitUntil: [((k node: 's0') stats at: 'rejoining') not].
   d := sp newDatabase: 'db'.
@@ -53,22 +56,22 @@ scenario := [:aDirectory :anAtom :someOptions :aBlock :expire | | k sp d sm gate
   gate := Future new.
   sm doneGate swap: [:x | gate].
   d run: (CommitKit incr: 'held' tag: 's0') retries: 0.
-  k waitUntil: [sm trace value includes: 'done held'].
+  wait value: [sm trace value includes: 'done held'].
   wk := Worker new asActor.
   res := wk once: d block: (CommitKit incr: 'waiting' tag: 's0') retries: 0.
-  k waitUntil: [queued value: k].
+  wait value: [queued value: k].
   expire ifTrue: [
     anAtom swap: [:t | t + 600000].
     mid := k settle: res.
     counterMid := d newTransaction getRootObject: 'counter'].
   gate resolve: true.
-  k waitUntil: [sm trace value includes: 'done sent'].
+  wait value: [sm trace value includes: 'done sent'].
   expire
     ifTrue: [next := k settle: (wk once: d block: (CommitKit incr: 'next' tag: 's0') retries: 0)]
     ifFalse: [mid := k settle: res. counterMid := nil].
   out := { mid. counterMid. next. d newTransaction getRootObject: 'counter'. sm trace value includes: 'done sent'.
     ((d newTransaction getRootObject: 'tokens') keys asArray collect: [:each | each asString])
-      sort: [:a :b | a <= b] }.
+      sort: [:a :b | a <= b]. waited }.
   k shutdown.
   out].
 
@@ -83,8 +86,8 @@ r := scenario value: (tree , '/lock') asFileReference value: now value: options
   value: [:k | k open: 's0' lockTimeout: 500] value: true.
 c that: 'a done that does not arrive bounds the next runner with the permit timeout: PBTimeoutError naming the 500 ms lockTimeout, the whole wait counted once, nothing committed; the node commits once the done is sent'
   is: { (r at: 1) first. ((r at: 1) at: 2) asString. ((texts value: (r at: 1)) ifNil: ['']) includesSubstring: 'within 500 ms'.
-    ((texts value: (r at: 1)) ifNil: ['']) includesSubstring: 'within 0 ms'. r at: 2. (r at: 3) first. r at: 4. r at: 5. r at: 6 }
-  equals: { #error. 'PBTimeoutError'. true. false. 1. #ok. 2. true. #('held' 'next') }.
+    ((texts value: (r at: 1)) ifNil: ['']) includesSubstring: 'within 0 ms'. r at: 2. (r at: 3) first. r at: 4. r at: 5. r at: 6. r at: 7 }
+  equals: { #error. 'PBTimeoutError'. true. false. 1. #ok. 2. true. #('held' 'next'). true }.
 
 "(2) no lockTimeout: the coordinator's acquireTimeout, 400 ms"
 now := Atom on: Time microsecondClockValue.
@@ -94,8 +97,8 @@ r := scenario value: (tree , '/acquire') asFileReference value: now value: optio
   value: [:k | k open: 's0'] value: true.
 c that: 'without a lockTimeout the wait for a done that does not arrive is bounded by acquireTimeout: PBTimeoutError naming its 400 ms'
   is: { (r at: 1) first. ((r at: 1) at: 2) asString. ((texts value: (r at: 1)) ifNil: ['']) includesSubstring: 'within 400 ms'.
-    r at: 2. (r at: 3) first. r at: 4 }
-  equals: { #error. 'PBTimeoutError'. true. 1. #ok. 2 }.
+    r at: 2. (r at: 3) first. r at: 4. r at: 7 }
+  equals: { #error. 'PBTimeoutError'. true. 1. #ok. 2. true }.
 
 "(3) the done sent while the next run: waits"
 now := Atom on: Time microsecondClockValue.
@@ -104,7 +107,7 @@ options at: #clock put: [now value].
 r := scenario value: (tree , '/inside') asFileReference value: now value: options
   value: [:k | k open: 's0' lockTimeout: 500] value: false.
 c that: 'a commit asked while the done is held waits for it and commits once it is sent, with no retry'
-  is: { (r at: 1) first. r at: 4. r at: 5. r at: 6 }
-  equals: { #ok. 2. true. #('held' 'waiting') }.
+  is: { (r at: 1) first. r at: 4. r at: 5. r at: 6. r at: 7 }
+  equals: { #ok. 2. true. #('held' 'waiting'). true }.
 
 c report displayNl.
