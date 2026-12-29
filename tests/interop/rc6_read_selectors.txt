@@ -1,0 +1,19 @@
+# The read selectors of proto_db v2.0.0rc6 (phase 5, Task 19, pre-review round): the functions through which alone
+# the static call graph of tests/interop/py_rc6_raise_sites.py reaches the refusal map's 'read' rows from a write
+# (py_rc6_raise_sites.py --cut this file; rc6_refusal_map.sh checks each 'read' row is reached without the cut and
+# not with it). One '<path>:<qualified name>' per line. A write reaches them only as the engine's own reads
+# (a backfill's diagnosis runs fixed queries; a write reads its records' ends), never with the caller's terms.
+proto_db/semantic/session.py:SemanticSession.list_entities      # the agent's listing of the types (its filter)
+proto_db/semantic/session.py:SemanticSession.check_declared     # the planning check of a query ('since')
+proto_db/semantic/entities.py:Operations.query                  # the query engine (its tree, 'since', order)
+proto_db/semantic/entities.py:query_stored                      # the agent interface's raw-mode query
+proto_db/semantic/entities.py:_QueryReader._declared            # the reader Operations.query alone builds (:2321)
+proto_db/semantic/entities.py:_QueryReader.default
+proto_db/semantic/entities.py:_QueryReader.absent
+proto_db/semantic/entities.py:StoredReader.default              # the reader query_stored alone builds (:3059)
+proto_db/semantic/entities.py:StoredReader.absent
+proto_db/semantic/entities.py:StoredReader.root
+proto_db/semantic/entities.py:Members.__getitem__               # a position read of an ordered end's members
+proto_db/semantic/entities.py:Operations.navigate               # a role read off a version (version[role])
+proto_db/semantic/entities.py:Operations._ordered               # the ordering of a query's rows (Operations.query)
+proto_db/semantic/entities.py:Operations._grouped               # the grouping of a query's rows (Operations.query)

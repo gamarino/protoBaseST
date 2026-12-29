@@ -2,10 +2,12 @@
 tests/interop/rc6_refusal_map.tsv, which rc6_refusal_map.sh re-derives with this script from a git archive of the
 tag and compares.
 
-Usage: python3 py_rc6_raise_sites.py <rc6 source root> [--why <path:line>]
+Usage: python3 py_rc6_raise_sites.py <rc6 source root> [--why <path:line> | --cut <selectors file>]
 Prints one tab-separated line per `raise` statement of the audited files that the call graph reaches from an S5-W
 entry point: path:line, the enclosing function, the exception (as written), the message's literal text with each
-formatted field written {}.
+formatted field written {}. With --cut, the graph never enters the functions the file lists (one
+'<path>:<qualified name>' per line, '#' comments; tests/interop/rc6_read_selectors.txt): a site it no longer
+reaches is reached only through them (the refusal map's 'read' rows, Task 19's pre-review round).
 
 The call graph is static and over-approximating: a call or reference `self.f`/`cls.f` inside a class resolves to
 the methods named f of that class, its bases and its subclasses (by name), a bare name to the module's own function
@@ -212,11 +214,11 @@ class Index:
                         out |= self.constructors(k)
         return out
 
-    def reached(self, entries):
+    def reached(self, entries, cut=frozenset()):
         seen, todo = set(entries), list(entries)
         while todo:
             for e in self.edges(todo.pop()):
-                if e not in seen:
+                if e not in seen and e not in cut:
                     seen.add(e)
                     todo.append(e)
         return seen
@@ -296,7 +298,14 @@ def main():
                 chain = index.why(ENTRIES, top)
                 print(" -> ".join(f"{p}:{n}" for p, n in chain) if chain else "unreached")
         return
-    seen = index.reached(ENTRIES)
+    cut = frozenset()
+    if len(sys.argv) == 4 and sys.argv[2] == "--cut":
+        names = [line.split("#")[0].strip() for line in open(sys.argv[3], encoding="utf-8")]
+        cut = frozenset(tuple(name.rsplit(":", 1)) for name in names if name)
+        missing = sorted(f"{p}:{q}" for p, q in cut if (p, q) not in index.defs)
+        if missing:
+            raise SystemExit(f"no such function to cut: {missing}")
+    seen = index.reached(ENTRIES, cut)
     for path in AUDITED:
         for ln, top, q, exc, msg in raises(root, path):
             if top is not None and top in seen:
