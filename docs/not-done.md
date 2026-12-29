@@ -294,7 +294,10 @@ Not tested, or not proven:
   finding for a follow-up task ([The semantic read layer](deviations.md#the-semantic-read-layer)). Re-measured
   at the end of phase 4 (Task 24): the two `group_by` trees of workload (d) over the same 2000 orders cost about
   17 G cycles (4.7 s) a run, a second finding for that task; a guarded root read inside a transaction costs about
-  80 µs ([Commits per second](deviations.md#commits-per-second)). The
+  80 µs ([Commits per second](deviations.md#commits-per-second)). The semantic write side (phase 5,
+  `bench/run_semantic_write.sh`): a transaction that creates and updates one customer costs about 185 M cycles with
+  20 customers in the database and about 317 M with 500. The cost grows with the extent, a finding for a follow-up
+  task ([Semantic writes](deviations.md#semantic-writes)). The
   dated figures, and how they were measured, are in [deviations.md](deviations.md#performance);
   they are indicative only. The space binding (phase 2, Task 9a) adds to every transaction start a
   read of the version's module list and the binding table's fast path, as `proto_db`'s start does. Since the

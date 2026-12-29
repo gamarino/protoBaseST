@@ -3895,6 +3895,46 @@ time) and the first call (cycles / instructions): (a) 7.77 M / 7.84 M / 2.0 ms a
 (`SEMANTIC_READ_SPECS="d:8"`). Two `group_by` trees over 2 000 orders costing 4.7 s is a finding for a follow-up
 task, like (b); why is not isolated.
 
+Re-measured at the end of phase 5 (Task 23, 2026-12-29, protoBaseST `354aea0`, protoST 0.19.3). The load average was
+3.3 to 4.3 before each measurement: the desktop and other work on the machine, so it was not idle. Every run was
+verified, one workload per command: (a) with 10 000 calls, (b) with 40 instead of 1 000 (one run costs about half a
+second, so 1 000 calls under `perf stat -r 3` would take about half an hour), (c) with 1 000, (d) with 8.
+
+| Workload | Each further call (cycles / instructions / time) | First call (cycles / instructions) |
+|---|---|---|
+| (a) | 6.10 M / 7.28 M / 2.1 ms | 2.78 G / 4.49 G |
+| (b) | 540 M / 650 M / 168 ms | 7.03 G / 9.86 G |
+| (c) | 9.39 M / 12.05 M / 3.3 ms | 2.85 G / 4.47 G |
+| (d) | 13.9 G / 21.2 G / 4.7 s | 26.6 G / 39.9 G |
+
+The two findings stand: (b) costs about ninety entity reads, and (d) costs seconds.
+
+### Semantic writes
+
+`bench/run_semantic_write.sh` (phase 5, Task 23) measures the write side of the semantic layer. `bench/semantic_write.st`
+writes a new space whose database `acme` has the demo's module `acme_sales` installed and a company. It then runs n
+transactions. Each transaction creates an `acme.sales.Customer` (name, credit_limit i, the company), then updates its
+credit_limit to i + 1, and commits. The program runs with 0, 1 and n transactions, each under
+`perf stat -r 3 -e cycles,instructions,task-clock`, serially.
+
+Every run reopens its space with a new object space and prints the work it did. The runner checks:
+- that the transactions committed, and the exact totals of the n customers' credit limits (n(n + 3)/2);
+- that `proto_db` v2.0.0rc6 reads each space (version n + 2, n customers, the same total);
+- for the last space, that rc6's verifier accepts it, with identical dumps.
+
+Measured at `354aea0` (protoST 0.19.3, load average 3.0 to 4.0, not idle). The first transaction costs 0.11 to 0.19 G
+cycles. The mean cost of each further transaction (two writes and a commit, as cycles / instructions / time) depends on n:
+
+| n | Each further transaction |
+|---|---|
+| 20 | 185 M / 207 M / 58 ms |
+| 200 | 254 M / 272 M / 88 ms |
+| 500 | 317 M / 310 M / 104 ms |
+
+So the cost of a transaction grows with the number of customers the database already holds: a write's or a commit's
+work scales with the size of the extent. Why is not isolated; this is a finding for a follow-up task. The figures are
+one machine's and indicative only. No comparison with `proto_db` is made: `proto_db` reads the result, it is not timed.
+
 ## Known protoST limits
 
 Defects found in protoST while building this were fixed in protoST, with a test, and are recorded

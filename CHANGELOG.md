@@ -293,6 +293,15 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Added
 
+- **Phase 5 verified, and a semantic write bench** (phase 5, Task 23). Step 1 passed: every checklist with
+  PHASE5_FINAL=1, and only `phase-6` and `phase-7` rows remain deferred (P5-8). Step 2 passed: the whole
+  collection, 667 files. The acceptance list is met, and the timer audit passed 81 of 81 files.
+  `bench/run_semantic_write.sh` with `bench/semantic_write.st` and `bench/py_semantic_write_check.py` measures n
+  transactions that each create and update one customer. Every run is verified: the committed work is counted, and
+  proto_db 2.0.0rc6 reads the space back. The semantic read bench was re-measured. The figures, which are
+  indicative only, are in [deviations.md](docs/deviations.md#semantic-writes). They include a finding: a
+  transaction's cost grows with the size of the extent.
+
 - **The G6 demonstration, end to end** (phase 5, Task 20; decision P5-47). `examples/model/g6_demo.sh` (the test)
   has proto_db 2.0.0rc6 write the ERP database (`build_erp.py`); `examples/model/g6_demo.st` opens it from
   Smalltalk, describes `erp.Person` and `erp.Opportunity`, answers two questions about Ann's pipeline, proposes the
