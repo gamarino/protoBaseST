@@ -21,6 +21,16 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Fixed
 
+- **Two cluster tests hung under machine load** (phase 5, Task 23; decision P5-49). Test code only, no change under
+  `src/`. (a) `CommitKit heldClockOptions` (`tests/unit/_cluster_commit.st`), the held node clock of the cluster-mode
+  case suites: an acquisition attempt is closed by its timer in real time, so one whose grants came later than
+  requestTimeout was a lost round, and its back-off, judged on the held clock, never ended; the options now set the
+  back-off to (0, 0), and `tests/unit/cluster_held_clock_lost_round.st` holds a node's grants until its round is lost
+  and shows it retried. `cluster_held_clock.st` (1) no longer uses a 10 ms requestTimeout: its builds are delayed past
+  the whole lease by the round's seam instead. (b) `tests/unit/cluster_kept_permit.st` set its done gate as soon as the
+  previous commit's `run:` answered, before that commit's done had been sent, and the gate could catch it; it now waits
+  until the owner retired every permission it issued.
+
 - **A stored key value holding an atom counted as unchanged** (phase 5, Task 19 fix round 1; decision P5-46).
   `PBConstraints same:as:` compared exact tokens, which give every atom one token, so two tuples of different atoms
   compared the same and a check that an unchanged value skips was skipped; it now counts a value holding an atom as

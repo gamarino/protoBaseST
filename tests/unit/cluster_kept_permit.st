@@ -52,6 +52,10 @@ scenario := [:aDirectory :anAtom :someOptions :aBlock :expire | | k sp d sm gate
   k waitUntil: [((k node: 's0') stats at: 'rejoining') not].
   d := sp newDatabase: 'db'.
   d run: [:t | t setRootObject: 'counter' value: 0. t setRootObject: 'tokens' value: PBDictionary new].
+  "The done of that commit (and of newDatabase:'s) is sent after run: answered: the gate below must hold the
+   held commit's done, never theirs, so it is set once the owner has retired every permission it issued
+   (phase 5, Task 23: under load the gate caught the earlier done, and the held run: waited for ever)."
+  wait value: [| own | own := (k node: 's0') nodeState ownership. own isNil or: [own pipeline isEmpty]].
   sm := SeamRound resetSeamOf: 's0'.
   gate := Future new.
   sm doneGate swap: [:x | gate].

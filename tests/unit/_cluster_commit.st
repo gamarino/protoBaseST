@@ -383,13 +383,16 @@ CommitKit class >> ids: anArray dir: aDirectory options: aDictionary
  R121, still checked at every send, never refuses; no lease, promise or attempt deadline passes, and timers still
  fire in real time (Future after:) and are judged on the held clock. startupGrace is 0, which a cluster's first
  start accepts (L17; every kit here starts fresh): a grace measured on a held clock would never end. The lease
- durations are the suites' (3000/2000/300 ms). tests/unit/cluster_held_clock.st shows a lease far shorter than
- any build committing on this clock."
+ durations are the suites' (3000/2000/300 ms). The back-off is (0, 0) (phase 5, Task 23): an acquisition attempt is
+ closed by its timer, in real time, so one whose grants are recorded later than requestTimeout (machine load) is a
+ lost round, and the back-off after it is judged on the node clock, whose end a held clock never reaches; with no
+ back-off the next round starts at once. tests/unit/cluster_held_clock.st shows a build longer than the whole lease
+ committing on this clock; tests/unit/cluster_held_clock_lost_round.st a lost round retried on it."
 CommitKit class >> heldClockOptions
   | held |
   held := Time microsecondClockValue.
   ^ Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300;
-    at: #startupGrace put: 0; at: #clock put: [held]; yourself.
+    at: #startupGrace put: 0; at: #backoff put: #(0 0); at: #clock put: [held]; yourself.
 
 CommitKit >> setIds: anArray dir: aDirectory options: aDictionary
   ids := anArray.
