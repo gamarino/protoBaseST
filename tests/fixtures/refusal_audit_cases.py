@@ -584,6 +584,34 @@ case(F, "a_defined_concept_retracted_while_a_subtype_copy_is_described", [
     begin(), {"op": "retract", "id": "c", "reason": "unused"},
     commit()], **EW)                                                                    # statements.py:1401
 
+case(F, "a_promotion_whose_field_the_same_transaction_renames", [
+    begin(), {"op": "promote", "subject": "ew.Shop.city", "to": {"required": True}, "reason": "audited"},
+    {"op": "declare-migration", "migration": "rename", "subject": "ew.Shop.city", "to": {"name": "town"},
+     "label": "m_p"}, {"op": "accept", "id": "m_p", "label": "m"},
+    commit()], **EW)                                                                    # migrations.py:2000
+
+LN = {"module": "acme_ln", "source": "acme_lineage", "database": "ln"}
+case(F, "a_role_bound_by_lineage_an_engine_write_points_at_a_record_without_a_period", [
+    {"op": "create", "type": "acme.ln.Customer", "with": [["name", "ann"]], "label": "cu"},
+    {"op": "create", "type": "acme.ln.Product", "with": [["name", "bolt"]], "label": "bolt"}, commit(),
+    begin(None), {"op": "engine-with", "target": "cu", "with": [["contract", ref("bolt")]]}, commit(),
+    begin(None), {"op": "read", "target": "cu", "attr": "contract"}], **LN)               # entities.py:1132
+case(F, "a_record_with_a_period_an_engine_write_left_without_its_start", [
+    {"op": "create", "type": "acme.ln.Contract", "with": [["number", 1], ["valid_from", {"date": "2026-01-01"}]],
+     "label": "k"}, commit(),
+    begin(None), {"op": "raw-new", "name": "acme.ln.Contract#t19open", "like": "k",
+                  "with": [["valid_from", None]], "label": "k2"},
+    {"op": "update", "target": "k2", "with": [["number", 2]]}, commit()], **LN)        # constraints.py:161
+
+case(F, "an_identified_atom_whose_role_an_engine_write_cleared_is_unrelated", [
+    {"op": "create", "type": "acme.ln.PriceList", "with": [["name", "retail"]], "label": "list"},
+    {"op": "create", "type": "acme.ln.Product", "with": [["name", "bolt"]], "label": "bolt"}, commit(),
+    begin(None), {"op": "relate", "type": "acme.ln.Price", "label": "p",
+                  "with": [["pricelist", ref("list")], ["product", ref("bolt")], ["price", 100],
+                           ["valid_from", {"date": "2026-01-01"}]]}, commit(),
+    begin(None), {"op": "engine-with", "target": "p", "with": [["pricelist", None]]}, commit(),
+    begin(None), {"op": "unrelate", "target": "p"}, commit()], **LN)                    # entities.py:2000
+
 if __name__ == "__main__":
     about = ("The refusal audit's cases of phase 5, Task 19 (tests/interop/rc6_refusal_map.tsv): each reaches, "
              "through the public write API, a refusal of proto_db v2.0.0rc6 that no earlier case or ported test "

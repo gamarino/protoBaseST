@@ -6329,6 +6329,264 @@
      "op": "commit"
     }
    ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "a_promotion_whose_field_the_same_transaction_renames",
+   "database": "ew",
+   "module": "ew_base",
+   "source": null,
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "promote",
+     "subject": "ew.Shop.city",
+     "to": {
+      "required": true
+     },
+     "reason": "audited"
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "ew.Shop.city",
+     "to": {
+      "name": "town"
+     },
+     "label": "m_p"
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "a_role_bound_by_lineage_an_engine_write_points_at_a_record_without_a_period",
+   "database": "ln",
+   "module": "acme_ln",
+   "source": "acme_lineage",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.ln.Customer",
+     "with": [
+      [
+       "name",
+       "ann"
+      ]
+     ],
+     "label": "cu"
+    },
+    {
+     "op": "create",
+     "type": "acme.ln.Product",
+     "with": [
+      [
+       "name",
+       "bolt"
+      ]
+     ],
+     "label": "bolt"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "engine-with",
+     "target": "cu",
+     "with": [
+      [
+       "contract",
+       {
+        "ref": "bolt"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "read",
+     "target": "cu",
+     "attr": "contract"
+    }
+   ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "a_record_with_a_period_an_engine_write_left_without_its_start",
+   "database": "ln",
+   "module": "acme_ln",
+   "source": "acme_lineage",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.ln.Contract",
+     "with": [
+      [
+       "number",
+       1
+      ],
+      [
+       "valid_from",
+       {
+        "date": "2026-01-01"
+       }
+      ]
+     ],
+     "label": "k"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "raw-new",
+     "name": "acme.ln.Contract#t19open",
+     "like": "k",
+     "with": [
+      [
+       "valid_from",
+       null
+      ]
+     ],
+     "label": "k2"
+    },
+    {
+     "op": "update",
+     "target": "k2",
+     "with": [
+      [
+       "number",
+       2
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "an_identified_atom_whose_role_an_engine_write_cleared_is_unrelated",
+   "database": "ln",
+   "module": "acme_ln",
+   "source": "acme_lineage",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.ln.PriceList",
+     "with": [
+      [
+       "name",
+       "retail"
+      ]
+     ],
+     "label": "list"
+    },
+    {
+     "op": "create",
+     "type": "acme.ln.Product",
+     "with": [
+      [
+       "name",
+       "bolt"
+      ]
+     ],
+     "label": "bolt"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "relate",
+     "type": "acme.ln.Price",
+     "label": "p",
+     "with": [
+      [
+       "pricelist",
+       {
+        "ref": "list"
+       }
+      ],
+      [
+       "product",
+       {
+        "ref": "bolt"
+       }
+      ],
+      [
+       "price",
+       100
+      ],
+      [
+       "valid_from",
+       {
+        "date": "2026-01-01"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "engine-with",
+     "target": "p",
+     "with": [
+      [
+       "pricelist",
+       null
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "unrelate",
+     "target": "p"
+    },
+    {
+     "op": "commit"
+    }
+   ]
   }
  ]
 }
