@@ -137,7 +137,7 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
   rule_exception and verified_query: tests/unit/rules_reports.st; Task 14 data_type: tests/unit/data_types_write.st)."
  kinds := #('migration' 'data_extension').
  c that: 'a proposal of a migration or a data extension passes the gate'
-   is: (kinds collect: [:k | refused value: [PBSemanticWriteGate check: #propose kind: k in: nil]])
+   is: (kinds collect: [:k | refused value: [PBSemanticWriteGate check: #propose kind: k]])
    equals: #('no error' 'no error').
  c that: 'the gate rows of the two kinds name Task 15'
    is: (kinds collect: [:k | (PBSemanticWriteGate rowOf: { #propose. k } in: PBSemanticWriteGate table) at: 4])
@@ -147,7 +147,7 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
        ((PBSemanticWriteGate rowOf: { op asSymbol. k } in: PBSemanticWriteGate table) at: 2) == #enabled]])
    equals: true.
  c that: 'an extension proposal passes the gate (Task 15 ports mark_data_extension with the audit of its acceptance)'
-   is: (refused value: [PBSemanticWriteGate check: #proposeExtension in: nil for: nil])
+   is: (refused value: [PBSemanticWriteGate check: #proposeExtension])
    equals: 'no error'.
  "An accept of an id the transaction does not hold is refused by rc6's own text (_target): every kind it could be is
   known to be enabled or not only once the statement is found."

@@ -278,7 +278,7 @@ PBObjectSpace >> _dropKept: aCaller
  acting for themselves."
 PBObjectSpace >> acceptPolicy: aBlock
   self _checkOpen.
-  PBSemanticWriteGate check: #acceptPolicy in: nil for: nil.
+  PBSemanticWriteGate check: #acceptPolicy.
   (aBlock isClassObject not and: [aBlock isKindOf: BlockClosure]) ifTrue: [
     aBlock numArgs = 2 ifFalse: [
       ^ PBValidationError signal: 'accept_policy must be a callable (statement, attribution) -> bool, not a block of '

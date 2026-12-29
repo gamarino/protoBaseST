@@ -190,7 +190,7 @@ dir := tree , '/rc6-data-extension'.
 done := OSProcess run: 'bash' arguments: { '../interop/_rc6_data_extension_space.sh'. 'write'. dir }.
 written := EntityCases json parse: ((done output lines detect: [:line | line beginsWith: '{'] ifNone: ['{}'])).
 space := PBObjectSpace storage: (PBFileStorage path: dir).
-[| model crew masked |
+[| crew masked |
  db := space openDatabase: 'db'.
  s := (db snapshotAt: db history first) semanticSession.
  masked := [:aList | (aList ifNil: [#()]) asArray collect: [:each |
@@ -204,13 +204,13 @@ space := PBObjectSpace storage: (PBFileStorage path: dir).
    equals: { 0. true. ((written at: 'crew' ifAbsent: [Dictionary new]) at: 'value_type' ifAbsent: ['rc6 wrote none']).
      ((written at: 'crew' ifAbsent: [Dictionary new]) at: 'provenance' ifAbsent: [#()]) asArray.
      (written at: 'visit_provenance' ifAbsent: [#()]) asArray }.
- model := s _verified.
- c that: 'a write over the data type its data extension extends reaches #dataExtensions; one over the data type nothing extends reaches #dataTypes only (rc6 compose: the extension''s id joins the entity''s provenance, it never declares it)'
-   is: ({ #update -> 'acme.service.Visit' -> #dataExtensions. #create -> 'acme.service.Call' -> #dataExtensions.
-       #create -> 'acme.service.Call' -> #dataTypes } collect: [:each |
-     (PBSemanticWriteGate featuresReachedBy: each key key in: model for: each key value)
-       anySatisfy: [:key | key asArray = { each value }]])
-   equals: #(true false true).
+ c that: 'a write over the data type its data extension extends, and one over a data type nothing extends, pass the gate with #dataExtensions or #dataTypes refused only as every gated write would (decision P5-46: the features a write reaches are no longer computed)'
+   is: ({ { #update. #dataExtensions }. { #create. #dataExtensions }. { #create. #dataTypes } } collect: [:each |
+     (refused value: [PBSemanticWriteGate check: each first table: (PBSemanticWriteGate table collect: [:row |
+       (PBSemanticWriteGate keyName: row first) = (PBSemanticWriteGate keyName: { each last })
+         ifTrue: [{ row first. #refused. row at: 3. row at: 4 }] ifFalse: [row]])])
+       = { #PBNotSupportedError. PBSemanticWriteGate textOf: { each last } }]) asArray
+   equals: #(true true true).
  tr := db newTransaction.
  [| ts |
   ts := tr semanticSession.

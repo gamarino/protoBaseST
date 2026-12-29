@@ -703,17 +703,16 @@ PBSemanticSession >> _writingTransaction
   tr _activeState.
   ^ tr.
 
-"The write gate of anOperation about aTypeName (nil: none): the operation's own key first, so a refused operation
- is refused before the catalog is read; then every feature the write reaches in the verified model."
-PBSemanticSession >> _gate: anOperation for: aTypeName
+"The write gate of anOperation (PBSemanticWriteGate check:, decision P5-46), after rc6's own first checks of a write
+ (_writingTransaction: a session over a snapshot is read-only, the transaction is active)."
+PBSemanticSession >> _gate: anOperation
   self _writingTransaction.
-  PBSemanticWriteGate check: anOperation in: nil for: nil.
-  ^ PBSemanticWriteGate check: anOperation in: self _verified for: aTypeName.
+  ^ PBSemanticWriteGate check: anOperation.
 
 "The write gate of the statement operation anOperation of aKind (nil: unknown)."
 PBSemanticSession >> _gateStatement: anOperation kind: aKind
   self _writingTransaction.
-  ^ PBSemanticWriteGate check: anOperation kind: aKind in: nil.
+  ^ PBSemanticWriteGate check: anOperation kind: aKind.
 
 "The kind of the statement aStatementId names in the version or among the transaction's pending ones (nil when it
  names none): what its accept, replace, retract or withdraw is gated by."
@@ -732,24 +731,10 @@ PBSemanticSession >> _gateStatement: anOperation on: aStatementId wanted: aWante
   kind isNil ifTrue: [^ self _target: aStatementId wanted: aWanted].
   ^ self _gateStatement: anOperation kind: kind.
 
-"The type name of the entity a handle names in the version the session reads (nil when it names no record): the
- type a write about the handle reaches the features of. Read only once the operation's own key passes."
-PBSemanticSession >> _typeOfHandle: aHandle
-  | value |
-  (aHandle isClassObject not and: [aHandle isKindOf: PBMutableObject]) ifFalse: [^ self _typeOfRecord: aHandle].
-  value := snapshot getMutable: aHandle name.
-  ^ self _typeOfRecord: value.
-
 PBSemanticSession >> _typeOfRecord: aValue
   (aValue isClassObject not and: [aValue isKindOf: PBEntityVersion]) ifTrue: [^ self _typeOfRecord: aValue record].
   (aValue isClassObject not and: [aValue isKindOf: PBAtom]) ifTrue: [^ aValue _pbRecordTypeName].
   ^ nil.
-
-"The gate of a write about the entity aHandle: the operation's key, then the features of the handle's type."
-PBSemanticSession >> _gate: anOperation about: aHandle
-  self _writingTransaction.
-  PBSemanticWriteGate check: anOperation in: nil for: nil.
-  ^ PBSemanticWriteGate check: anOperation in: self _verified for: (self _typeOfHandle: aHandle).
 
 "--- entities (session.py create :666, update :681, reclassify :690, link :700, unlink :706, relate :711,
  unrelate :720, supersede :732, invoke :745, note :399) ---"
@@ -760,27 +745,27 @@ PBSemanticSession >> _gate: anOperation about: aHandle
  Gated first (P5-2), then PBEntityWriter createVersion:given:, which reads the version inside the operation."
 PBSemanticSession >> create: aTypeName with: aFields
   PBIntentContext checkNotRunning.
-  self _gate: #create for: aTypeName.
+  self _gate: #create.
   ^ (PBEntityWriter on: self) createVersion: aTypeName given: (self class _pairs: aFields).
 
 "Change fields of the entity aHandle (a handle or a version; session.py update :681): its maintained aggregates'
  owners move by deltas. Answers nil."
 PBSemanticSession >> update: aHandle with: aChanges
   PBIntentContext checkNotRunning.
-  self _gate: #update about: aHandle.
+  self _gate: #update.
   ^ (PBEntityWriter on: self) update: aHandle changes: (self class _pairs: aChanges).
 
 "Link aTarget to the role aRole of aSource (session.py link :700): both ends and every maintained aggregate along the
  inverses. A one end already linked is refused (unlink it first). Answers nil."
 PBSemanticSession >> link: aSource role: aRole to: aTarget
   PBIntentContext checkNotRunning.
-  self _gate: #link about: aSource.
+  self _gate: #link.
   ^ (PBEntityWriter on: self) link: aSource role: aRole target: aTarget add: true.
 
 "Undo link:role:to: (session.py unlink :706). Answers nil."
 PBSemanticSession >> unlink: aSource role: aRole from: aTarget
   PBIntentContext checkNotRunning.
-  self _gate: #unlink about: aSource.
+  self _gate: #unlink.
   ^ (PBEntityWriter on: self) link: aSource role: aRole target: aTarget add: false.
 
 "The name -> value Associations of a write's fields: anArray of Associations as given (its order is the order rc6's
@@ -802,7 +787,7 @@ PBSemanticSession class >> _pairs: aFields
  PBEntityWriter relate:given:."
 PBSemanticSession >> relate: aTypeName with: aRolesAndFields
   PBIntentContext checkNotRunning.
-  self _gate: #relate for: aTypeName.
+  self _gate: #relate.
   ^ (PBEntityWriter on: self) relate: aTypeName given: (self class _pairs: aRolesAndFields).
 
 "Undo relate:with: (session.py unrelate :720): anAtom is the atom's version (a relate or a read gave it; the
@@ -810,9 +795,7 @@ PBSemanticSession >> relate: aTypeName with: aRolesAndFields
  atoms apart, some of its fields: exactly one atom must match. An identified atom's cell is removed. Answers nil."
 PBSemanticSession >> unrelate: anAtom with: aRolesAndFields
   PBIntentContext checkNotRunning.
-  (anAtom isString and: [anAtom isSymbol not])
-    ifTrue: [self _gate: #unrelate for: anAtom]
-    ifFalse: [self _gate: #unrelate about: anAtom].
+  self _gate: #unrelate.
   ^ (PBEntityWriter on: self) unrelate: anAtom given: (self class _pairs: aRolesAndFields).
 
 "A change in the world (session.py supersede :732, D109, D111): the identified atom anAtom (its handle or its
@@ -821,14 +804,13 @@ PBSemanticSession >> unrelate: anAtom with: aRolesAndFields
  successor's version."
 PBSemanticSession >> supersede: anAtom at: anInstant with: aChanges
   PBIntentContext checkNotRunning.
-  self _gate: #supersede about: anAtom.
+  self _gate: #supersede.
   ^ (PBEntityWriter on: self) supersede: anAtom at: anInstant changes: (self class _pairs: aChanges).
 
-"A reclassification reaches the features of the type left and of the type taken."
+"A reclassification (session.py reclassify): the entity aHandle takes the type aTypeName."
 PBSemanticSession >> reclassify: aHandle as: aTypeName
   PBIntentContext checkNotRunning.
-  self _gate: #reclassify about: aHandle.
-  self _gate: #reclassify for: aTypeName.
+  self _gate: #reclassify.
   ^ (PBEntityWriter on: self) reclassify: aHandle as: aTypeName.
 
 "--- types as values (decision D110 approach B, P5-24; entitytype.st) ---"
@@ -871,7 +853,7 @@ PBSemanticSession >> typeOf: aVersionOrHandle
  catalog roots are preconditions of it too. Answers nil."
 PBSemanticSession >> note: aHandle named: aName value: aValue
   PBIntentContext checkNotRunning.
-  self _gate: #note about: aHandle.
+  self _gate: #note.
   ^ (PBEntityWriter on: self) note: aHandle name: aName value: aValue.
 
 "Invoke the intent anIntentName on the entity aTarget (a handle or a version from the session) with the arguments of
@@ -880,7 +862,7 @@ PBSemanticSession >> note: aHandle named: aName value: aValue
  is answered. Called while an intent runs on this thread, it runs as one operation nested in the running intent's."
 PBSemanticSession >> invoke: anIntentName on: aTarget with: aPBCall
   PBIntentContext running isNil ifTrue: [self _writingTransaction].
-  self _gate: #invoke about: aTarget.
+  self _gate: #invoke.
   ^ (PBEntityWriter on: self) invoke: anIntentName on: aTarget call: aPBCall.
 
 "--- statements (session.py propose :1058, accept :1087, replace :1121, retract :1145, withdraw :1202) ---"
@@ -1149,7 +1131,7 @@ PBSemanticSession >> proposeExtensionOf: aTypeName elements: anElements entity: 
 PBSemanticSession >> proposeExtensionOf: aTypeName elements: anElements entity: anEntityOrNil module: aModuleOrNil
   | value item |
   PBIntentContext checkNotRunning.
-  self _gate: #proposeExtension for: nil.
+  self _gate: #proposeExtension.
   self _gateStatement: #propose kind: 'data_extension'.
   self _writingTransaction.
   value := PBStatements extensionItem: aTypeName elements: anElements entity: anEntityOrNil module: aModuleOrNil.
@@ -1173,7 +1155,7 @@ PBSemanticSession >> proposeType: aTypeName supertypes: aSupertypes elements: an
 PBSemanticSession >> proposeType: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil module: aModuleOrNil
   | value item |
   PBIntentContext checkNotRunning.
-  self _gate: #proposeType for: nil.
+  self _gate: #proposeType.
   self _gateStatement: #propose kind: 'data_type'.
   value := PBStatements dataTypeItem: aTypeName supertypes: aSupertypes elements: anElements entity: anEntityOrNil
     module: aModuleOrNil.
@@ -1185,7 +1167,7 @@ PBSemanticSession >> proposeType: aTypeName supertypes: aSupertypes elements: an
 PBSemanticSession >> proposeMigration: anOperation about: aSubject to: aToOrNil conversion: aConversionOrNil reason: aReason
   | value |
   PBIntentContext checkNotRunning.
-  self _gate: #proposeMigration for: nil.
+  self _gate: #proposeMigration.
   self _gateStatement: #propose kind: 'migration'.
   value := PBMigrations declared: self _verified op: anOperation subject: aSubject to: (self class _plainChange: aToOrNil)
     conversion: (self class _plainChange: aConversionOrNil).
@@ -1215,7 +1197,7 @@ PBSemanticSession >> promote: aRule reason: aReason
  migration proposed and accepted here, audited at commit (PBMigrations auditTransaction:)."
 PBSemanticSession >> promote: aRule reason: aReason to: aToOrNil
   PBIntentContext checkNotRunning.
-  self _gate: #promote for: nil.
+  self _gate: #promote.
   ^ PBMigrations promote: self subject: aRule reason: aReason to: (self class _plainChange: aToOrNil).
 
 "Audit the operational rule aRule ('Type.constraint', '<relationship>.key' or '<type>.<field>.required') over every
@@ -1223,7 +1205,7 @@ PBSemanticSession >> promote: aRule reason: aReason to: aToOrNil
  rules.py audit :459; phase 5, Task 12): the commit stores it under aRule in __semanticReports. Gated first (P5-2);
  a session over a snapshot is read-only (PBUserError). See PBRules audit:in:."
 PBSemanticSession >> audit: aRule
-  self _gate: #audit for: nil.
+  self _gate: #audit.
   ^ (Smalltalk at: #PBRules) audit: aRule in: self.
 
 "=== helpers ========================================================================================="

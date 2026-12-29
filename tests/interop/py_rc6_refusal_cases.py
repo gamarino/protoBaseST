@@ -1,0 +1,122 @@
+"""The recorded refusal set of phase 5, Task 19 (Review Focus 1): every step of the semantic write cases that
+proto_db v2.0.0rc6 refuses, with the class, the text and the rc6 line that raised it.
+
+Usage (the rc6 venv, as _rc6_entity_writes.sh sets it up; run through tests/interop/record_refusal_cases.sh):
+    python py_rc6_refusal_cases.py <tests/fixtures directory> <out.json>
+    python py_rc6_refusal_cases.py group <case file> <group>      (one group, JSON lines; what the first form runs)
+
+Every case of the case files of phase 5 that tests/interop/py_rc6_entity_writes.py runs (CASE_FILES, each group
+in file order, one process per group, as the tests run them: rc6 declares a registry module once per process)
+runs through that interpreter unchanged (its Case class, its seeds, its texts with the labelled cells written
+'<label>'). For every step whose outcome is a refusal, the set records
+    {"file", "group", "case", "step" (the index of the step in the case's steps), "op", "class", "text", "site"}
+(the text as the case tests compare it: _unordered)
+where "site" is 'proto_db/<path>:<line>' of the innermost traceback frame inside proto_db (the `raise` statement,
+or the call that a test's patch made raise). The output is canonical JSON (sorted keys, two-space indent, in case
+file, case and step order), so that its bytes are pinned (count and SHA-256, tests/interop/semantic_refusals_crossed.sh
+and record_refusal_cases.sh; decision P5-3). The protoBaseST half runs the same steps (tests/interop/_st_refusals.st)
+and checks, at each recorded step, the class, the text (through rc6_refusal_texts.tsv) and that nothing was written.
+Exit status 0 when every case ran.
+"""
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import py_rc6_entity_writes as writes                      # noqa: E402  (the interpreter, unchanged)
+from proto_db.errors import ProtoDBError                    # noqa: E402
+
+#: The case files of phase 5 whose cases py_rc6_entity_writes.py interprets, in task order.
+CASE_FILES = ["entity_write_cases.json", "statement_write_cases.json", "rule_report_cases.json",
+              "data_type_cases.json", "migration_cases.json", "uml_cases.json", "pending_cases.json"]
+
+
+def _site(error):
+    tb, found = error.__traceback__, None
+    while tb is not None:
+        name = tb.tb_frame.f_code.co_filename
+        i = name.rfind("/proto_db/")
+        if i >= 0:
+            found = f"{name[i + 1:]}:{tb.tb_lineno}"
+        tb = tb.tb_next
+    return found
+
+
+def _capturing_step(original):
+    def step(self, step_):
+        try:
+            return original(self, step_)
+        except ProtoDBError as error:
+            self.__dict__.setdefault("_refusal_sites", {})[id(step_)] = _site(error)
+            raise
+    return step
+
+
+writes.Case.step = _capturing_step(writes.Case.step)
+
+
+def _unordered(text: str) -> str:
+    """``text`` as tests/unit/_entitycases.st EntityCases _unordered: compares it: every parenthesised list of
+    labelled cells, '(<b>, <a>)', in label order (a refusal names them in the order of their uuids, random on either
+    side), and the label of check_nothing_left's (first: '<label>') written '<?>' (the first by cell name)."""
+    def ordered(match):
+        items = match.group(1).split(", ")
+        return "(" + ", ".join(sorted(items)) + ")" if all(x.startswith("<") and x.endswith(">") for x in items) \
+            else match.group(0)
+    text = re.sub(r"\((<[^()]*>)\)", ordered, text)
+    return re.sub(r"\(first: '<[^>]*>'\)", "(first: '<?>')", text)
+
+
+def record_group(path: str, group: str) -> list:
+    out = []
+    file_name = os.path.basename(path)
+    with open(path, encoding="utf-8") as handle:
+        cases = [case for case in json.load(handle)["cases"] if case["group"] == group]
+    for case in cases:
+        runner = writes._seeded(case)
+        runner.__dict__["_refusal_sites"] = {}      # the seed's own sites are not the case's
+        outcomes = runner.run(case["steps"])
+        sites = runner.__dict__["_refusal_sites"]
+        for index, (step, outcome) in enumerate(zip(case["steps"], outcomes)):
+            if "refusal" in outcome:
+                out.append({"file": file_name, "group": case["group"], "case": case["name"], "step": index,
+                            "op": step["op"], "class": outcome["refusal"]["class"],
+                            "text": _unordered(outcome["refusal"]["text"]), "site": sites.get(id(step))})
+    return out
+
+
+def record(fixtures: str) -> list:
+    import subprocess
+    out = []
+    for file_name in CASE_FILES:
+        path = os.path.join(fixtures, file_name)
+        with open(path, encoding="utf-8") as handle:
+            groups = list(dict.fromkeys(case["group"] for case in json.load(handle)["cases"]))
+        for group in groups:
+            ran = subprocess.run([sys.executable, os.path.abspath(__file__), "group", path, group],
+                                 capture_output=True, text=True)
+            if ran.returncode != 0:
+                raise SystemExit(f"{file_name} {group}: exit {ran.returncode}: {ran.stderr[-2000:]}")
+            out += [json.loads(line) for line in ran.stdout.splitlines() if line.strip()]
+    return out
+
+
+def main(fixtures: str, out_path: str) -> int:
+    refusals = record(fixtures)
+    document = {"about": __doc__.split("\n\n")[0].replace("\n", " "), "refusals": refusals}
+    with open(out_path, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(document, sort_keys=True, indent=2, ensure_ascii=False) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "group":
+        for each in record_group(sys.argv[2], sys.argv[3]):
+            print(json.dumps(each, sort_keys=True, ensure_ascii=False))
+        sys.exit(0)
+    if len(sys.argv) != 3:
+        print(__doc__, file=sys.stderr)
+        sys.exit(2)
+    sys.exit(main(sys.argv[1], sys.argv[2]))

@@ -1,35 +1,39 @@
-"protoBaseST: the feature-scoped write gate of the semantic layer (decision P5-2; plan phase 5, Task 6;
- pre-flight F1, F2, F21, F22).
+"protoBaseST: the feature-scoped write gate of the semantic layer (decisions P5-2 and P5-46; plan phase 5, Tasks 6
+ and 19; pre-flight F1, F2, F21, F22).
 
  proto_db v2.0.0rc6 checks a semantic write at each semantic operation and at commit
- (transactions.py:3580 _check_semantic_commit, semantic/constraints.py:211 check_commit). protoBaseST ports those
- checks task by task; until a task ports a check, every write that check would guard is refused here, with a text
+ (transactions.py:3580 _check_semantic_commit, semantic/constraints.py:211 check_commit). protoBaseST ported those
+ checks task by task; until a task ported a check, every write that check would guard was refused here, with a text
  naming the rc6 check and the task (PBNotSupportedError semanticGateText:task:). A write is never committed
- unchecked: an operation passes the gate only when its own key is enabled and every model feature its write
- reaches is enabled too.
+ unchecked: an operation passes the gate only when its own key is enabled and every feature key is enabled too.
 
  The gate is one constant table (PBSemanticWriteGate table), a row per key: { key. state. rc6 check. task }.
- - An operation key: the S5-W write operations (a Symbol: #create, #installModule, ...), each of which a task's
-   enabling rule turns #enabled.
+ - An operation key: the S5-W write operations (a Symbol: #create, #installModule, ...).
  - A statement key: { operation. kind }, for the five statement operations (propose, accept, replace, retract,
-   withdraw) by every kind of rc6's STATEMENT_KINDS (statements.py:111): each kind is ported by its own task.
+   withdraw) by every kind of rc6's STATEMENT_KINDS (statements.py:111).
  - A feature key: { feature } (a one-element Array), a feature of the model a write can reach (an invariant, a
-   bound, a key, a period, a maintained aggregate, an end index, ...): the operations of Tasks 9 and 10 are enabled first over models without them, and
-   each feature is enabled by the task that ports its check.
- In phase 5, Task 6 every row is #refused; each later task flips its own rows in this table (enabledKeys, operations
- and features alike; Task 7 enabled #installModule, for installs that write no semantic catalog, and
- #setCatalogObject; Task 9 #create, #update, #link, #unlink and the feature #maintainedAggregate; Task 10 #relate,
- #unrelate, #supersede and the features #keys, #periods, #identity, #lineage and #endIndex; Task 11 #invoke
- and the features #invariants, #relationshipInvariants and #versionBinding; Task 13 #note, #acceptPolicy and the
- statement pairs of the kinds it ports, enabledStatementKinds; Task 12 #audit, the features #warnedRules and
- #auditedRules, and the statement pairs of verified_query, rule_level and rule_exception; Task 14 #proposeType,
- #reclassify, the feature #dataTypes and the statement pairs of data_type; Task 15 #proposeMigration, #promote,
- #backfill, #proposeExtension, the features #migrations and #dataExtensions and the statement pairs of migration
- and data_extension; Task 16 the D84 features #abstract, #complete, #disjoint, #bounds, #enumerations and
- #transitions), and the table test
- (tests/unit/semantic_write_gate.st) pins it against an independent list. The table is a constant: no state is
- kept anywhere (no mutable process-wide state); a test that needs an enabled key builds its own copy
- (table:enabling:) and passes it to the check:...table: seams."
+   bound, a key, a period, a maintained aggregate, an end index, ...).
+ Each key was enabled by the task that ported every rc6 check behind it (enabledKeys, enabledStatementKinds: Task 7
+ #installModule, for installs that write no semantic catalog, and #setCatalogObject; Task 8 #installModule for
+ every install; Task 9 #create, #update, #link, #unlink and the feature #maintainedAggregate; Task 10 #relate,
+ #unrelate, #supersede and the features #keys, #periods, #identity, #lineage and #endIndex; Task 11 #invoke and the
+ features #invariants, #relationshipInvariants and #versionBinding; Task 13 #note, #acceptPolicy and the statement
+ pairs of the kinds it ports; Task 12 #audit, the features #warnedRules and #auditedRules, and the statement pairs
+ of verified_query, rule_level and rule_exception; Task 14 #proposeType, #reclassify, the feature #dataTypes and the
+ statement pairs of data_type; Task 15 #proposeMigration, #promote, #backfill, #proposeExtension, the features
+ #migrations and #dataExtensions and the statement pairs of migration and data_extension; Task 16 the D84 features
+ #abstract, #complete, #disjoint, #bounds, #enumerations and #transitions). Since Task 16 every key is enabled.
+
+ The final state (phase 5, Task 19, decision P5-46). Until Task 16 the gate computed the features each write
+ reached (the type, its ancestors and a closure over its roles and maintained aggregates, read from the verified
+ model) and refused a write that reached a refused one. With every key enabled that computation could refuse
+ nothing, so it was removed: a feature key turned #refused again refuses every gated write (the over-approximation
+ is safe: rc6 checks every entity a write touches at commit), and a key left refused at a release gets a text that
+ gives its reason and points to docs/deviations.md (F21). Task 19 audited the write paths against rc6's refusals
+ (tests/interop/rc6_refusal_map.tsv, checked by rc6_refusal_map.sh) and crossed every recorded refusal
+ (semantic_refusals_crossed.sh). The table test (tests/unit/semantic_write_gate.st) pins the table against an
+ independent list. The table is a constant: no state is kept anywhere (no mutable process-wide state); a test that
+ needs a refused key builds its own copy (table:enabling:) and passes it to the check:...table: seams."
 Object subclass: #PBSemanticWriteGate.
 
 "=== the table ===================================================================="
@@ -205,213 +209,36 @@ PBSemanticWriteGate class >> _pass: aKey in: aTable
 
 "=== the checks ==================================================================="
 
-"Refuse anOperation unless its key and every feature it reaches over aTypeName in aModel are enabled; the first
- refused key (the operation, then the features in table order) gives the text. aModel is the verified model of
- the version written (nil: no model, so no feature), aTypeName the type the write is about (nil: none)."
-PBSemanticWriteGate class >> check: anOperation in: aModel for: aTypeName
-  ^ self check: anOperation in: aModel for: aTypeName table: self table.
-
-PBSemanticWriteGate class >> check: anOperation in: aModel for: aTypeName table: aTable
-  self _pass: anOperation in: aTable.
-  (self featuresReachedBy: anOperation in: aModel for: aTypeName) do: [:feature | self _pass: feature in: aTable].
+"Refuse anOperation unless its key and every feature key are enabled; the first refused key (the operation, then
+ the features in table order) gives the text (decision P5-46). Since phase 5, Task 16 every key is enabled, so no
+ write is refused here; the features a write reaches are no longer computed: a feature key turned #refused again
+ refuses every gated write, a safe over-approximation of what the write reaches (rc6 checks every entity a write
+ touches at commit, anti-goal 3). What the table enables is read from enabledKeys, the source of table itself."
+PBSemanticWriteGate class >> check: anOperation
+  (self enabledKeys includes: anOperation) ifFalse: [^ self _pass: anOperation in: self table].
+  self _featureRows do: [:row |
+    (self enabledKeys includes: row first) ifFalse: [^ self _pass: { row first } in: self table]].
   ^ true.
 
-"Refuse the feature aFeature (a Symbol of the feature rows) unless it is enabled: a write whose own declaration
- states a feature (a tighten that makes a type abstract, say; phase 5, Task 15) is refused before its checks run."
-PBSemanticWriteGate class >> checkFeature: aFeature
-  ^ self _pass: { aFeature } in: self table.
+"check: over aTable (the seam of the gate's own tests: a copy with some keys refused, table:enabling:)."
+PBSemanticWriteGate class >> check: anOperation table: aTable
+  self _pass: anOperation in: aTable.
+  self _featureRows do: [:row | self _pass: { row first } in: aTable].
+  ^ true.
 
 "Refuse aStatementOperation (#propose, #accept, #replace, #retract, #withdraw) of aKind unless its key is
  enabled. aKind nil (a statement id that names no statement, or a kind rc6 does not know) needs every kind of the
  operation enabled, the first refused in table order giving the text: what such a call would check is not known
  before rc6's own checks run."
-PBSemanticWriteGate class >> check: aStatementOperation kind: aKind in: aModel
-  ^ self check: aStatementOperation kind: aKind in: aModel table: self table.
+PBSemanticWriteGate class >> check: aStatementOperation kind: aKind
+  ^ ((self _kindsOf: aKind) allSatisfy: [:kind | self enabledStatementKinds includes: kind])
+    ifTrue: [true]
+    ifFalse: [self check: aStatementOperation kind: aKind table: self table].
 
-PBSemanticWriteGate class >> check: aStatementOperation kind: aKind in: aModel table: aTable
-  | kinds |
-  kinds := (aKind notNil and: [self statementKinds includes: aKind]) ifTrue: [{ aKind }] ifFalse: [self statementKinds].
-  kinds do: [:kind | self _pass: { aStatementOperation asSymbol. kind } in: aTable].
+PBSemanticWriteGate class >> check: aStatementOperation kind: aKind table: aTable
+  (self _kindsOf: aKind) do: [:kind | self _pass: { aStatementOperation asSymbol. kind } in: aTable].
   ^ true.
 
-"=== the features a write reaches =================================================="
-
-"The feature keys ({ feature }) a write of anOperation about aTypeName reaches in aModel, in table order. A write
- reaches the features declared on aTypeName and on each of its ancestors (PBComposition linearizationOf:in:), a
- disjointness declared on either side (controller ruling, Task 1 review), and the features of every type of a
- closure (controller ruling, Task 6 re-review): every type a role or attribute of the written type or its ancestors
- targets, with the target's subtypes and the lineages of both (rc6 acts on the actual target record's type), then,
- transitively, every owner O a maintained aggregate climbs to: a reached type with an end toward O whose inverse O,
- or a subtype of O, keeps an aggregate over adds O, its subtypes and their lineages (rc6 _write calls _propagate,
- which writes each owner through _write again, entities.py:1254-1257 and :1400-1415, and _set_end on the target
- goes through _write, :1685-1691: Line -> Order.total -> Customer.total checks Customer at commit); a type already
- reached is not added again, so the closure ends over cycles. rc6's writes act on the other side of a role (controller ruling, Task 6 review: create and link check the target's
- inverse end, entities.py:1592-1597 and :1725-1727; _apply_link rewrites the target's cell, :1709-1714;
- check_commit, constraints.py:211, checks cardinality, relationship invariants and the warned and audited rules of
- every touched entity, targets included). Besides, #maintainedAggregate when a maintained aggregate
- (computed_stored) is kept by the written type, by one of its targets, or by a type over an end whose target is
- the written type or an ancestor of it (entities.py:1254-1257 _write and _propagate, :609 has_aggregates_over); and
- #endIndex when an element of the written type or of a target type declares index_by (the end indexes a write
- re-keys, :1700-1706). A write with no type, or about a type aModel does not hold, reaches none (the operation's
- own checks refuse an unknown type). Read from the verified model:
- - #abstract, #complete, #periods (validity), #identity (identified): the entity's own flags.
- - #invariants: a constraint not declared enforced=False; #relationshipInvariants besides when the entity has
-   roles. #warnedRules, #auditedRules: a constraint declared enforced=False with that level (a described rule of
-   no level is never checked).
- - #keys: a relationship (an entity with roles) with a key, or an element whose target is one.
- - #bounds: an element's cardinality or inverse_cardinality other than one, many, 0..1 and 1..*.
- - #enumerations: an element whose enumeration is enforced (PBComposition valuesEnforced:element:).
- - #transitions, #lineage, #versionBinding (binding 'lineage', 'version'), #migrations (aliases, retired,
-   storage on an element; retired on the entity): the element's declarations.
- - #dataTypes, #dataExtensions: an entity declared by a data module (PBStatements isDataDeclared:) reaches
-   #dataTypes; an element so declared reaches #dataTypes when only data_type statements declared it (the statement
-   ids of its provenance are those of data-declared entities), #dataExtensions otherwise (Task 15)."
-PBSemanticWriteGate class >> featuresReachedBy: anOperation in: aModel for: aTypeName
-  | entities lineage reached found index |
-  (aModel isNil or: [aTypeName isNil]) ifTrue: [^ #()].
-  entities := aModel at: 'entities' ifAbsent: [nil].
-  (entities isNil or: [(entities includesKey: aTypeName) not]) ifTrue: [^ #()].
-  lineage := PBComposition linearizationOf: aTypeName in: aModel.
-  "The types the write reaches, a closure guarded by the reached set: the lineage; every target of a role or
-   attribute of the lineage, with the target's subtypes and the lineages of both (rc6 acts on the actual target
-   record's type); then, transitively, every owner a maintained aggregate climbs to."
-  reached := OrderedCollection new.
-  self _reach: aTypeName in: aModel subtypes: false into: reached.
-  lineage do: [:name |
-    (self _elementsOf: (entities at: name)) do: [:element |
-      | target |
-      target := element at: 'target' ifAbsent: [nil].
-      (target notNil and: [entities includesKey: target]) ifTrue: [
-        self _reach: target in: aModel subtypes: true into: reached]]].
-  index := 1.
-  [index <= reached size] whileTrue: [
-    (self _elementsOf: (entities at: (reached at: index))) do: [:element |
-      | target inverse |
-      target := element at: 'target' ifAbsent: [nil].
-      inverse := element at: 'inverse' ifAbsent: [nil].
-      (target notNil and: [inverse notNil and: [(entities includesKey: target)
-          and: [(PBComposition subtypesOf: target in: aModel) anySatisfy: [:owner |
-            (entities includesKey: owner) and: [self _keepsAggregate: (entities at: owner) over: inverse]]]]])
-        ifTrue: [self _reach: target in: aModel subtypes: true into: reached]].
-    index := index + 1].
-  found := Set new.
-  reached do: [:name | self _featuresOf: (entities at: name) in: aModel entities: entities into: found].
-  entities keysAndValuesDo: [:name :entity |
-    ((entity at: 'disjoint_with' ifAbsent: [#()]) ifNil: [#()]) asArray do: [:other |
-      (lineage includes: other) ifTrue: [found add: #disjoint]].
-    (self _elementsOf: entity) do: [:element |
-      (element at: 'kind' ifAbsent: [nil]) = 'computed_stored' ifTrue: [
-        ((reached includes: name) or: [self _aggregate: element of: entity over: lineage])
-          ifTrue: [found add: #maintainedAggregate]]]].
-  ^ (self _featureRows select: [:row | found includes: row first]) collect: [:row | { row first }].
-
-"Add aTypeName and its lineage to aReached, with its subtypes and their lineages when withSubtypes; a type already
- reached is not added again (the guard that ends the closure over cycles)."
-PBSemanticWriteGate class >> _reach: aTypeName in: aModel subtypes: withSubtypes into: aReached
-  | names |
-  names := withSubtypes ifTrue: [PBComposition subtypesOf: aTypeName in: aModel] ifFalse: [{ aTypeName }].
-  (names includes: aTypeName) ifFalse: [names := names asOrderedCollection add: aTypeName; yourself].
-  names do: [:name |
-    (PBComposition linearizationOf: name in: aModel) do: [:each |
-      (aReached includes: each) ifFalse: [aReached add: each]]].
-
-"Whether anEntity keeps a maintained aggregate (computed_stored) over its end named anEndName (rc6
- aggregates_over: the expression's second item names the end), so that a write through that end's inverse
- propagates to it (entities.py:1254-1257 _write, :1400-1415 _propagate)."
-PBSemanticWriteGate class >> _keepsAggregate: anEntity over: anEndName
-  ^ (self _elementsOf: anEntity) anySatisfy: [:element |
-    | ast |
-    ast := ((element at: 'expression' ifAbsent: [nil]) ifNil: [PBItemMap new]) at: 'ast' ifAbsent: [nil].
-    (element at: 'kind' ifAbsent: [nil]) = 'computed_stored'
-      and: [ast notNil and: [ast isString not and: [ast size >= 2 and: [(ast at: 2) = anEndName]]]]].
-
-"The elements of anEntity: its attributes, roles and elements, as the verified model and a composed model hold them."
-PBSemanticWriteGate class >> _elementsOf: anEntity
-  | out |
-  out := OrderedCollection new.
-  #('attributes' 'roles' 'elements') do: [:key |
-    out addAll: ((anEntity at: key ifAbsent: [#()]) ifNil: [#()]) asArray].
-  ^ out.
-
-"Whether the maintained aggregate anElement (computed_stored) of anEntity is kept over an end whose target is one
- of the types of aLineage (rc6 aggregates_over: the expression's second item names the end)."
-PBSemanticWriteGate class >> _aggregate: anElement of: anEntity over: aLineage
-  | ast end endElement |
-  ast := ((anElement at: 'expression' ifAbsent: [nil]) ifNil: [PBItemMap new]) at: 'ast' ifAbsent: [nil].
-  (ast isNil or: [ast isString or: [ast size < 2]]) ifTrue: [^ false].
-  end := ast at: 2.
-  endElement := (self _elementsOf: anEntity) detect: [:each | (each at: 'name' ifAbsent: [nil]) = end] ifNone: [nil].
-  endElement isNil ifTrue: [^ false].
-  ^ aLineage includes: (endElement at: 'target' ifAbsent: [nil]).
-
-PBSemanticWriteGate class >> _truthy: aValue
-  ^ PBComposition _truthy: aValue.
-
-"Whether every statement that declared the data-declared element anElement is a data_type (Task 14) rather than a
- data_extension (Task 15): each statement id of its provenance is the declaring statement of a data-declared entity of
- aModel, the first statement its provenance names (rc6 _check_data_statement's declared_by and declaring: the
- data_type statement that made the entity comes first; a data type's statement declares its own elements and the
- inverses it adds to other types). An extension of a data type appends its own id to the entity's provenance
- (compose.py _own_folds, statements.py named), so it is never a declaring statement: an element it adds or changes
- reaches #dataExtensions (fix round 1)."
-PBSemanticWriteGate class >> _declaredByDataTypes: anElement in: aModel
-  | ids declaring |
-  ids := self _statementsOf: anElement.
-  ids isEmpty ifTrue: [^ false].
-  declaring := Set new.
-  (aModel at: 'entities' ifAbsent: [PBItemMap new]) keysAndValuesDo: [:name :entity | | own |
-    (PBStatements isDataDeclared: entity) ifTrue: [
-      own := self _statementsOf: entity.
-      own isEmpty ifFalse: [declaring add: own first]]].
-  ^ ids allSatisfy: [:id | declaring includes: id].
-
-"The statements the provenance of a data-declared item names: every entry after its data modules (data:<module>)."
-PBSemanticWriteGate class >> _statementsOf: anItem
-  ^ ((anItem at: 'provenance' ifAbsent: [#()]) ifNil: [#()]) asArray reject: [:each |
-    (PBStatements _isText: each) and: [each beginsWith: PBStatements dataModulePrefix]].
-
-PBSemanticWriteGate class >> _featuresOf: anEntity in: aModel entities: theEntities into: aSet
-  | relationship |
-  relationship := self _truthy: (anEntity at: 'roles' ifAbsent: [nil]).
-  (self _truthy: (anEntity at: 'abstract' ifAbsent: [nil])) ifTrue: [aSet add: #abstract].
-  (self _truthy: (anEntity at: 'complete' ifAbsent: [nil])) ifTrue: [aSet add: #complete].
-  (self _truthy: (anEntity at: 'disjoint_with' ifAbsent: [nil])) ifTrue: [aSet add: #disjoint].
-  (self _truthy: (anEntity at: 'validity' ifAbsent: [nil])) ifTrue: [aSet add: #periods].
-  (self _truthy: (anEntity at: 'identified' ifAbsent: [nil])) ifTrue: [aSet add: #identity].
-  (self _truthy: (anEntity at: 'retired' ifAbsent: [nil])) ifTrue: [aSet add: #migrations].
-  (relationship and: [self _truthy: (anEntity at: 'key' ifAbsent: [nil])]) ifTrue: [aSet add: #keys].
-  (PBStatements isDataDeclared: anEntity) ifTrue: [aSet add: #dataTypes].
-  ((anEntity at: 'constraints' ifAbsent: [#()]) ifNil: [#()]) asArray do: [:constraint |
-    (constraint at: 'enforced' ifAbsent: [true]) == false
-      ifTrue: [| level |
-        level := constraint at: 'level' ifAbsent: [nil].
-        level = 'warned' ifTrue: [aSet add: #warnedRules].
-        level = 'audited' ifTrue: [aSet add: #auditedRules]]
-      ifFalse: [
-        aSet add: #invariants.
-        relationship ifTrue: [aSet add: #relationshipInvariants]]].
-  (self _elementsOf: anEntity) do: [:element |
-    self _featuresOfElement: element in: aModel entities: theEntities into: aSet].
-
-PBSemanticWriteGate class >> _featuresOfElement: anElement in: aModel entities: theEntities into: aSet
-  | target binding |
-  #('cardinality' 'inverse_cardinality') do: [:key |
-    | cardinality |
-    cardinality := anElement at: key ifAbsent: [nil].
-    (cardinality notNil and: [(#('one' 'many' '0..1' '1..*') includes: cardinality) not]) ifTrue: [aSet add: #bounds]].
-  (PBComposition valuesEnforced: aModel element: anElement) ifTrue: [aSet add: #enumerations].
-  (self _truthy: (anElement at: 'transitions' ifAbsent: [nil])) ifTrue: [aSet add: #transitions].
-  (self _truthy: (anElement at: 'index_by' ifAbsent: [nil])) ifTrue: [aSet add: #endIndex].
-  binding := anElement at: 'binding' ifAbsent: [nil].
-  binding = 'lineage' ifTrue: [aSet add: #lineage].
-  binding = 'version' ifTrue: [aSet add: #versionBinding].
-  (#('aliases' 'retired' 'storage') anySatisfy: [:key | self _truthy: (anElement at: key ifAbsent: [nil])])
-    ifTrue: [aSet add: #migrations].
-  (PBStatements isDataDeclared: anElement) ifTrue: [
-    aSet add: ((self _declaredByDataTypes: anElement in: aModel) ifTrue: [#dataTypes] ifFalse: [#dataExtensions])].
-  target := anElement at: 'target' ifAbsent: [nil].
-  (target notNil and: [theEntities includesKey: target]) ifTrue: [
-    | other |
-    other := theEntities at: target.
-    ((self _truthy: (other at: 'roles' ifAbsent: [nil])) and: [self _truthy: (other at: 'key' ifAbsent: [nil])])
-      ifTrue: [aSet add: #keys]].
+"The kinds a statement operation of aKind is gated by: aKind, or every kind when aKind is nil or unknown."
+PBSemanticWriteGate class >> _kindsOf: aKind
+  ^ (aKind notNil and: [self statementKinds includes: aKind]) ifTrue: [{ aKind }] ifFalse: [self statementKinds].

@@ -1114,7 +1114,7 @@ PBTransaction >> installModule: aName
   self _inSemanticOperation ifTrue: [
     ^ PBUserError signal: 'Cannot install a module inside a semantic operation of the transaction; install it before '
       , 'or after the operation'].
-  PBSemanticWriteGate check: #installModule in: nil for: nil.
+  PBSemanticWriteGate check: #installModule.
   directory := database space moduleDirectory.
   [true] whileTrue: [| state installed plan additions introduced candidate stored registry found catalog news |
     state := self _stagingState.
@@ -1220,7 +1220,7 @@ PBTransaction >> setCatalogObject: aName to: anObject
   self _inSemanticOperation ifTrue: [
     ^ PBUserError signal: 'Cannot set a catalog object inside a semantic operation of the transaction (a running '
       , 'intent); set it before or after the operation'].
-  PBSemanticWriteGate check: #setCatalogObject in: nil for: nil.
+  PBSemanticWriteGate check: #setCatalogObject.
   PBModuleDeclaration _checkName: aName what: 'A registry name'.
   (anObject isClassObject not and: [anObject class == PBObject]) ifFalse: [
     ^ PBValidationError signal: 'The catalog object of ' , (PBCodec _pyRepr: aName) , ' must be a DBObject, not '
@@ -2614,7 +2614,7 @@ PBDatabase >> newTransactionAttributedTo: anAttribution
  (PBMigrations backfill:id:attributedTo:batch:). Answers a map {converted, remaining, state}. Gated first (P5-2)."
 PBDatabase >> backfill: aStatementId attributedTo: anAttribution batch: aBatch
   space _checkOpen.
-  PBSemanticWriteGate check: #backfill in: nil for: nil.
+  PBSemanticWriteGate check: #backfill.
   ^ (Smalltalk at: #PBMigrations) backfill: self id: aStatementId attributedTo: anAttribution batch: aBatch.
 
 PBDatabase >> backfill: aStatementId attributedTo: anAttribution

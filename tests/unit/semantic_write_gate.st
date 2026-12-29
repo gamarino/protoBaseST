@@ -1,4 +1,4 @@
-"EXPECT: ok 78"
+"EXPECT: ok 74"
 "The feature-scoped write gate (decision P5-2; plan phase 5, Task 6; pre-flight F1, F2, F6, F21, F22), and the
  writes of records of formats 5 and 8 (phase 5, Task 5; pre-flight F28).
 
@@ -12,12 +12,11 @@
  the table's own literal. Each refused operation is refused through its public selector with the table's text,
  PBNotSupportedError semanticGateText:task: (F21), which names the rc6 check and the task; a write over a
  snapshot's session is rc6's PBUserError first (session.py _transaction: a session over a snapshot is
- read-only). The features a write reaches (PBSemanticWriteGate featuresReachedBy:in:for:) are read from the
- model: the features declared on the written type and its ancestors, a disjointness either side declares
- (controller ruling, Task 1 review), and over one role step the features of every target type, a maintained
- aggregate over the type and an end index (controller ruling, Task 6 review), checked over a model of one type per
- feature; with an operation enabled in a
- test copy of the table, a write that reaches a refused feature is refused with that feature's text.
+ read-only). The mechanism (decision P5-46, Task 19): an operation passes when its own key and every feature key
+ are enabled, the first refused key in table order giving the text; checked over test copies of the table with
+ keys refused, since the table itself refuses nothing (every key enabled since Task 16). A refused feature refuses
+ every gated write: the features a write reaches are no longer computed (with every key enabled that computation
+ could refuse nothing), a safe over-approximation of what rc6 checks at commit.
 
  A session over a transaction is no longer refused (phase 5, Task 6; its reads: semantic_tx_reads.st). The
  invocation of an intent (PBBoundIntent >> invoke:, P3-37) binds, then goes through the session that read the
@@ -45,7 +44,7 @@ Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_regions'.
 
 | c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes scratch segmentBytes
-  before texts refused table ops opTasks statementOps kindTask features names rowOf ent model expected kinds s ann task13Kinds
+  before texts refused table ops opTasks statementOps kindTask features names rowOf kinds s ann task13Kinds
   cases gated variants enabled ranBefore |
 c := Check new.
 json := (Import from: 'json') JSON.
@@ -114,134 +113,47 @@ c that: 'textOf: is the gate text of the row''s check and task'
   is: (table reject: [:row | (PBSemanticWriteGate textOf: row first) = (PBNotSupportedError semanticGateText: (row at: 3) task: (row at: 4))]) size
   equals: 0.
 
-"=== the features a write reaches (featuresReachedBy:in:for:), one type per feature ==="
-ent := [:assocs | | m | m := PBItemMap new. assocs do: [:a | m at: a key put: a value]. m].
-model := ent value: {
-  'enumerations' -> (ent value: { 'm.E' -> (ent value: { 'name' -> 'm.E'. 'values' -> #('a' 'b'). 'enforced' -> true }) }).
-  'entities' -> (ent value: {
-    'm.Plain' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'n'. 'kind' -> 'field'. 'value_type' -> 'int' } } }).
-    'm.Abstract' -> (ent value: { 'abstract' -> true }).
-    'm.Sub' -> (ent value: { 'supertypes' -> #('m.Abstract') }).
-    'm.Complete' -> (ent value: { 'complete' -> true }).
-    'm.Left' -> (ent value: { 'disjoint_with' -> #('m.Right') }).
-    'm.Right' -> (ent value: { }).
-    'm.RightSub' -> (ent value: { 'supertypes' -> #('m.Right') }).
-    'm.Inv' -> (ent value: { 'constraints' -> { ent value: { 'name' -> 'inv'. 'expression' -> (ent value: { 'ast' -> #('const' true) }) } } }).
-    'm.Warned' -> (ent value: { 'constraints' -> { ent value: { 'name' -> 'w'. 'enforced' -> false. 'level' -> 'warned' } } }).
-    'm.Audited' -> (ent value: { 'constraints' -> { ent value: { 'name' -> 'a'. 'enforced' -> false. 'level' -> 'audited' } } }).
-    'm.Described' -> (ent value: { 'constraints' -> { ent value: { 'name' -> 'd'. 'enforced' -> false } } }).
-    'm.Rel' -> (ent value: { 'roles' -> { ent value: { 'name' -> 'r'. 'target' -> 'm.Plain' } }. 'key' -> #('r').
-      'constraints' -> { ent value: { 'name' -> 'inv' } } }).
-    'm.Bounded' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'to'. 'target' -> 'm.Plain'. 'cardinality' -> '2..5' } } }).
-    'm.Enum' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'e'. 'kind' -> 'field'. 'enumeration' -> 'm.E' } } }).
-    'm.Life' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 's'. 'kind' -> 'field'. 'transitions' -> (ent value: { 'a' -> #('b') }) } } }).
-    'm.Period' -> (ent value: { 'validity' -> (ent value: { 'start' -> 'from'. 'end' -> 'to'. 'kind' -> 'date' }) }).
-    'm.Ident' -> (ent value: { 'roles' -> { ent value: { 'name' -> 'r'. 'target' -> 'm.Plain' } }. 'identified' -> true }).
-    'm.Lineage' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'l'. 'target' -> 'm.Plain'. 'binding' -> 'lineage' } } }).
-    'm.Bound' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'v'. 'target' -> 'm.Plain'. 'binding' -> 'version' } } }).
-    'm.Migrated' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'n'. 'kind' -> 'field'. 'aliases' -> #('old') } } }).
-    'm.DataType' -> (ent value: { 'provenance' -> #('data:module' 'stmt#00') }).
-    'm.DataExt' -> (ent value: { 'provenance' -> #('code'). 'attributes' -> { ent value: { 'name' -> 'x'. 'kind' -> 'field'.
-      'provenance' -> #('data:module' 'stmt#01') } } }).
-    'm.Owner' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'checked'. 'target' -> 'm.Inv'. 'cardinality' -> 'one' } } }).
-    'm.Holder' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'held'. 'target' -> 'm.Held'. 'cardinality' -> 'one'.
-      'inverse' -> 'holders' } } }).
-    'm.Held' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'holders'. 'target' -> 'm.Holder'. 'cardinality' -> '1..3'.
-      'inverse' -> 'held' } } }).
-    'm.Total' -> (ent value: { 'attributes' -> {
-      ent value: { 'name' -> 'lines'. 'target' -> 'm.Line'. 'cardinality' -> 'many' }.
-      ent value: { 'name' -> 'total'. 'kind' -> 'computed_stored'. 'expression' -> (ent value: { 'ast' -> #('sum' 'lines' 'amount') }) } } }).
-    'm.Line' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'amount'. 'kind' -> 'field'. 'value_type' -> 'int' } } }).
-    'm.Indexed' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'items'. 'target' -> 'm.Item'. 'cardinality' -> 'many'.
-      'inverse' -> 'owner'. 'index_by' -> #('name') } } }).
-    'm.Item' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'owner'. 'target' -> 'm.Indexed'. 'cardinality' -> 'one'.
-      'inverse' -> 'items' } } }).
-    'm.ALine' -> (ent value: { 'attributes' -> {
-      ent value: { 'name' -> 'amount'. 'kind' -> 'field'. 'value_type' -> 'int' }.
-      ent value: { 'name' -> 'order'. 'target' -> 'm.AOrder'. 'cardinality' -> 'one'. 'inverse' -> 'lines' } } }).
-    'm.AOrder' -> (ent value: { 'attributes' -> {
-      ent value: { 'name' -> 'lines'. 'target' -> 'm.ALine'. 'cardinality' -> 'many'. 'inverse' -> 'order' }.
-      ent value: { 'name' -> 'customer'. 'target' -> 'm.ACustomer'. 'cardinality' -> 'one'. 'inverse' -> 'orders' }.
-      ent value: { 'name' -> 'total'. 'kind' -> 'computed_stored'. 'expression' -> (ent value: { 'ast' -> #('sum' 'lines' 'amount') }) } } }).
-    'm.ACustomer' -> (ent value: {
-      'attributes' -> {
-        ent value: { 'name' -> 'orders'. 'target' -> 'm.AOrder'. 'cardinality' -> 'many'. 'inverse' -> 'customer' }.
-        ent value: { 'name' -> 'total'. 'kind' -> 'computed_stored'. 'expression' -> (ent value: { 'ast' -> #('sum' 'orders' 'total') }) } }.
-      'constraints' -> { ent value: { 'name' -> 'big'. 'enforced' -> false. 'level' -> 'warned' } } }).
-    'm.Party' -> (ent value: { }).
-    'm.Company' -> (ent value: { 'supertypes' -> #('m.Party').
-      'constraints' -> { ent value: { 'name' -> 'named'. 'expression' -> (ent value: { 'ast' -> #('const' true) }) } } }).
-    'm.Contract' -> (ent value: { 'attributes' -> { ent value: { 'name' -> 'party'. 'target' -> 'm.Party'. 'cardinality' -> 'one' } } }) }) }.
-expected := { 'm.Plain' -> #(). 'm.Abstract' -> #('abstract'). 'm.Sub' -> #('abstract'). 'm.Complete' -> #('complete').
-  'm.Left' -> #('disjoint'). 'm.Right' -> #('disjoint'). 'm.RightSub' -> #('disjoint'). 'm.Inv' -> #('invariants').
-  'm.Warned' -> #('warnedRules'). 'm.Audited' -> #('auditedRules'). 'm.Described' -> #().
-  'm.Rel' -> #('invariants' 'relationshipInvariants' 'keys'). 'm.Bounded' -> #('bounds'). 'm.Enum' -> #('enumerations').
-  'm.Life' -> #('transitions'). 'm.Period' -> #('periods'). 'm.Ident' -> #('identity'). 'm.Lineage' -> #('lineage').
-  'm.Bound' -> #('versionBinding'). 'm.Migrated' -> #('migrations'). 'm.DataType' -> #('dataTypes').
-  'm.DataExt' -> #('dataExtensions'). 'm.Unknown' -> #().
-  'm.Owner' -> #('invariants'). 'm.Holder' -> #('bounds'). 'm.Held' -> #('bounds'). 'm.Total' -> #('maintainedAggregate').
-  'm.Line' -> #('maintainedAggregate'). 'm.Indexed' -> #('endIndex'). 'm.Item' -> #('endIndex').
-  'm.ALine' -> #('warnedRules' 'maintainedAggregate'). 'm.AOrder' -> #('warnedRules' 'maintainedAggregate').
-  'm.ACustomer' -> #('warnedRules' 'maintainedAggregate'). 'm.Party' -> #(). 'm.Company' -> #('invariants').
-  'm.Contract' -> #('invariants') }.
-c that: 'the features a write reaches: those of the type and its ancestors, a disjointness either side declares, those of every role target over one step, a maintained aggregate over the type, an end index'
-  is: (expected collect: [:a | a key -> ((PBSemanticWriteGate featuresReachedBy: #create in: model for: a key)
-    collect: [:k | k first asString]) asArray]) asArray
-  equals: expected.
-c that: 'a write with no type (an audit, an install) reaches no feature'
-  is: (PBSemanticWriteGate featuresReachedBy: #audit in: model for: nil) size equals: 0.
-"With #create enabled in a test copy of the table whose every other key is refused (the mechanism, whatever the
- tasks enabled since), the first refused feature refuses, with its text."
+"=== the mechanism (decision P5-46): an operation passes when its key and every feature key are enabled ==="
+"Over test copies of the table (the table: seam), whatever the tasks enabled since: the features a write reaches
+ are no longer computed (Task 19), so a refused feature refuses every gated write, the first refused key in table
+ order giving the text."
+c that: 'the table as it is refuses no operation (every key enabled since Task 16)'
+  is: ((opTasks collect: [:a | refusal value: [PBSemanticWriteGate check: a key asSymbol]]) asSet asArray)
+  equals: #('no error').
 enabled := PBSemanticWriteGate table: (table collect: [:row | { row first. #refused. row at: 3. row at: 4 }])
   enabling: { #create }.
-c that: 'an enabled operation that reaches no refused feature passes the gate'
-  is: (refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.Plain' table: enabled]) equals: 'no error'.
-c that: 'an enabled operation whose write reaches a refused feature is refused with that feature''s text'
-  is: ({ 'm.Inv' -> #invariants. 'm.Rel' -> #invariants. 'm.Bounded' -> #bounds. 'm.Right' -> #disjoint } collect: [:a |
-    (refusal value: [PBSemanticWriteGate check: #create in: model for: a key table: enabled]) = (gate value: { a value })]) asArray
+c that: 'an enabled operation with every feature refused is refused with the first feature''s text, in table order'
+  is: (refusal value: [PBSemanticWriteGate check: #create table: enabled])
+  equals: (gate value: ((table detect: [:row | row first isString not and: [row first size = 1]]) first)).
+c that: 'a refused operation is refused with its own text before any feature (#update, refused in the copy)'
+  is: (refusal value: [PBSemanticWriteGate check: #update table: enabled]) equals: (gate value: #update).
+c that: 'with every feature enabled, the enabled operation passes and another stays refused with its own text'
+  is: { refusal value: [PBSemanticWriteGate check: #create
+      table: (PBSemanticWriteGate table: enabled enabling: (features collect: [:a | { a key asSymbol }]) asArray)].
+    refusal value: [PBSemanticWriteGate check: #update
+      table: (PBSemanticWriteGate table: enabled enabling: (features collect: [:a | { a key asSymbol }]) asArray)] }
+  equals: { 'no error'. gate value: #update }.
+c that: 'one feature left refused refuses every gated operation with that feature''s text (the safe over-approximation, P5-46)'
+  is: (#(#create #update #promote #installModule) collect: [:op | (refusal value: [PBSemanticWriteGate check: op
+      table: (table collect: [:row | (PBSemanticWriteGate keyName: row first) = 'feature bounds'
+        ifTrue: [{ row first. #refused. row at: 3. row at: 4 }] ifFalse: [row]])]) = (gate value: #(#bounds))]) asArray
   equals: #(true true true true).
-c that: 'a create whose own type has no feature is refused by what its role reaches: the target''s invariant, its bounded inverse end, an end index (Task 6 review ruling)'
-  is: ({ 'm.Owner' -> #invariants. 'm.Holder' -> #bounds. 'm.Item' -> #endIndex } collect: [:a |
-    (refusal value: [PBSemanticWriteGate check: #create in: model for: a key table: enabled]) = (gate value: { a value })]) asArray
-  equals: #(true true true).
-c that: 'an aggregate over the target refuses the create while #maintainedAggregate is refused, and passes once Task 9 enabled it'
-  is: { (refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.Line'
-      table: (table collect: [:row | (PBSemanticWriteGate keyName: row first) = 'feature maintainedAggregate'
-        ifTrue: [{ row first. #refused. row at: 3. row at: 4 }] ifFalse: [row]])]) = (gate value: #(#maintainedAggregate)).
-    refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.Line'
-      table: (PBSemanticWriteGate table: enabled enabling: { #(#maintainedAggregate) })] }
-  equals: { true. 'no error' }.
-"The closure (controller ruling, Task 6 re-review): a role reaches its target's subtypes (rc6 checks the actual target
- record's type), and a change climbs the maintained aggregates owner after owner (Line -> Order.total ->
- Customer.total: Customer is checked at commit), so it stays refused under Customer's key once #maintainedAggregate
- is enabled."
-c that: 'a create toward a role reaches the features of the target''s subtypes (Company < Party declares an invariant)'
-  is: (refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.Contract' table: enabled]) equals: (gate value: #(#invariants)).
-c that: 'a create of a line is refused naming the key of the customer its aggregates climb to, also with #maintainedAggregate enabled'
-  is: { refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.ALine' table: enabled].
-    refusal value: [PBSemanticWriteGate check: #create in: model for: 'm.ALine'
-      table: (PBSemanticWriteGate table: enabled enabling: { #(#maintainedAggregate) })] }
-  equals: { gate value: #(#warnedRules). gate value: #(#warnedRules) }.
-c that: 'a refused operation is refused with its own text, whatever it reaches (over a copy of the table with #promote refused, Task 15 having enabled every operation)'
-  is: (refusal value: [PBSemanticWriteGate check: #promote in: model for: 'm.Inv'
-    table: (table collect: [:row | row first == #promote ifTrue: [{ row first. #refused. row at: 3. row at: 4 }] ifFalse: [row]])])
-  equals: (gate value: #promote).
 "The mechanism over a copy of the table whose every key is refused (whatever the tasks enabled since)."
 enabled := PBSemanticWriteGate table: (table collect: [:row | { row first. #refused. row at: 3. row at: 4 }])
   enabling: { { #propose. 'definition' } }.
 c that: 'a statement operation is keyed by (operation, kind): an enabled pair passes, another kind is refused with its text'
-  is: { refusal value: [PBSemanticWriteGate check: #propose kind: 'definition' in: model table: enabled].
-    (refusal value: [PBSemanticWriteGate check: #propose kind: 'example' in: model table: enabled]) = (gate value: { #propose. 'example' }) }
+  is: { refusal value: [PBSemanticWriteGate check: #propose kind: 'definition' table: enabled].
+    (refusal value: [PBSemanticWriteGate check: #propose kind: 'example' table: enabled]) = (gate value: { #propose. 'example' }) }
   equals: { 'no error'. true }.
 c that: 'a statement of no known kind (an unknown id) needs every kind of its operation enabled'
-  is: (refusal value: [PBSemanticWriteGate check: #propose kind: nil in: model table: enabled])
+  is: (refusal value: [PBSemanticWriteGate check: #propose kind: nil table: enabled])
   equals: (gate value: { #propose. ((table detect: [:row | row first isString not and: [row first size = 2
     and: [(row first first = 'propose') and: [row first last ~= 'definition']]]]) first) last }).
 
 "Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   "A failing check before the skip fails the file: only what was not run is a skip."
-  c report = 'ok 17' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report = 'ok 13' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 61 checks not run' displayNl.
   Smalltalk exit: 0].

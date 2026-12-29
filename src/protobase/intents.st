@@ -182,32 +182,30 @@ PBIntentContext >> _given: aFields
 "=== the writes (rc6 SessionContext :785-804), the session's, gated, nested in the intent's operation ==="
 
 PBIntentContext >> create: aTypeName with: aFields
-  writer session _gate: #create for: aTypeName.
+  writer session _gate: #create.
   ^ writer createVersion: aTypeName given: (self _given: aFields).
 
 PBIntentContext >> get: aHandle
   ^ writer reader versionAt: (writer _handle: (self _entity: aHandle) where: 'get') name.
 
 PBIntentContext >> update: aHandle with: aChanges
-  writer session _gate: #update about: (self _entity: aHandle).
+  writer session _gate: #update.
   ^ writer update: (self _entity: aHandle) changes: (PBSemanticSession _pairs: aChanges).
 
 PBIntentContext >> link: aSource role: aRole to: aTarget
-  writer session _gate: #link about: (self _entity: aSource).
+  writer session _gate: #link.
   ^ writer link: (self _entity: aSource) role: aRole target: (self _entity: aTarget) add: true.
 
 PBIntentContext >> unlink: aSource role: aRole from: aTarget
-  writer session _gate: #unlink about: (self _entity: aSource).
+  writer session _gate: #unlink.
   ^ writer link: (self _entity: aSource) role: aRole target: (self _entity: aTarget) add: false.
 
 PBIntentContext >> relate: aTypeName with: aRolesAndFields
-  writer session _gate: #relate for: aTypeName.
+  writer session _gate: #relate.
   ^ writer relate: aTypeName given: (self _given: aRolesAndFields).
 
 PBIntentContext >> unrelate: anAtom with: aRolesAndFields
-  (anAtom isString and: [anAtom isSymbol not])
-    ifTrue: [writer session _gate: #unrelate for: anAtom]
-    ifFalse: [writer session _gate: #unrelate about: anAtom].
+  writer session _gate: #unrelate.
   ^ writer unrelate: anAtom given: (self _given: aRolesAndFields).
 
 "rc6 self._super().name(...): the definition of the running intent's name after the module whose definition runs
