@@ -6076,6 +6076,259 @@
      "op": "commit"
     }
    ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "a_data_type_named_like_an_element_a_migration_is_about",
+   "database": "ew",
+   "module": "ew_base",
+   "source": null,
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "ew.Shop.city",
+     "to": {
+      "name": "town"
+     },
+     "label": "m_p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "ew.Shop.city",
+     "label": "t_p",
+     "elements": [
+      {
+       "name": "zip",
+       "kind": "field",
+       "value_type": "str"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "a_data_type_named_like_a_rule_a_level_is_about",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_rules"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_rules"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "rule_level",
+     "subject": "acme.catalog.Product.positive_price",
+     "value": "warned",
+     "label": "l_p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "l_p",
+     "label": "l"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.catalog.Product.positive_price",
+     "label": "t_p",
+     "elements": [
+      {
+       "name": "zip",
+       "kind": "field",
+       "value_type": "str"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "a_data_type_proposed_as_an_item_names_its_module",
+   "database": "ew",
+   "module": "ew_base",
+   "source": null,
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "propose",
+     "kind": "data_type",
+     "subject": "ew.Visit",
+     "value": {
+      "extends": "ew.Visit",
+      "module": "visits",
+      "entity": {
+       "kind": "entity"
+      }
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "data_type",
+     "subject": "ew.Visit",
+     "value": {
+      "extends": "ew.Visit",
+      "module": "data:visits",
+      "entity": {
+       "kind": "entity"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "a_defined_concept_retracted_while_a_subtype_copy_is_described",
+   "database": "ew",
+   "module": "ew_base",
+   "source": null,
+   "steps": [
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "ew.BigShop",
+     "label": "b_p",
+     "supertypes": [
+      "ew.Shop"
+     ]
+    },
+    {
+     "op": "accept",
+     "id": "b_p",
+     "label": "b"
+    },
+    {
+     "op": "propose",
+     "kind": "defined_concept",
+     "subject": "ew.Shop.big",
+     "value": [
+      ">",
+      [
+       "attr",
+       "stock"
+      ],
+      [
+       "const",
+       10
+      ]
+     ],
+     "label": "c_p"
+    },
+    {
+     "op": "accept",
+     "id": "c_p",
+     "label": "c"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "propose",
+     "kind": "definition",
+     "subject": "ew.BigShop.big",
+     "value": {
+      "en": "A big shop"
+     },
+     "label": "d_p"
+    },
+    {
+     "op": "accept",
+     "id": "d_p",
+     "label": "d"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "retract",
+     "id": "c",
+     "reason": "unused"
+    },
+    {
+     "op": "commit"
+    }
+   ]
   }
  ]
 }

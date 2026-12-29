@@ -554,6 +554,36 @@ case(F, "a_data_extension_enforces_its_value_type_over_a_record_the_transaction_
     {"op": "accept", "id": "r_p", "label": "r"},
     commit()], **EW)                                                                  # migrations.py:2489
 
+case(F, "a_data_type_named_like_an_element_a_migration_is_about", [
+    begin(), {"op": "declare-migration", "migration": "rename", "subject": "ew.Shop.city", "to": {"name": "town"},
+              "label": "m_p"}, commit(),
+    begin(), {"op": "accept", "id": "m_p", "label": "m"}, commit(),
+    begin(), {"op": "declare-type", "type": "ew.Shop.city", "label": "t_p",                # statements.py:1530
+              "elements": [{"name": "zip", "kind": "field", "value_type": "str"}]}], **EW)  # (and :1031)
+case(F, "a_data_type_named_like_a_rule_a_level_is_about", rules_seed() + [
+    begin(), propose("rule_level", RULE, "warned", label="l_p"), commit(),
+    begin(), {"op": "accept", "id": "l_p", "label": "l"}, commit(),
+    begin(), {"op": "declare-type", "type": RULE, "label": "t_p",                          # statements.py:1485
+              "elements": [{"name": "zip", "kind": "field", "value_type": "str"}]}],      # (and :1031)
+     module="acme_sales", source=PROMO)
+
+case(F, "a_data_type_proposed_as_an_item_names_its_module", [
+    begin(None), propose("data_type", "ew.Visit", {"extends": "ew.Visit", "module": "visits",
+                                                   "entity": {"kind": "entity"}}),           # statements.py:603
+    propose("data_type", "ew.Visit", {"extends": "ew.Visit", "module": "data:visits",
+                                      "entity": {"kind": "entity"}})], **EW)
+
+BIG = [">", ["attr", "stock"], ["const", 10]]
+case(F, "a_defined_concept_retracted_while_a_subtype_copy_is_described", [
+    begin(), {"op": "declare-type", "type": "ew.BigShop", "label": "b_p", "supertypes": ["ew.Shop"]},
+    {"op": "accept", "id": "b_p", "label": "b"},
+    propose("defined_concept", "ew.Shop.big", BIG, label="c_p"), {"op": "accept", "id": "c_p", "label": "c"},
+    commit(),
+    begin(), propose("definition", "ew.BigShop.big", {"en": "A big shop"}, label="d_p"),
+    {"op": "accept", "id": "d_p", "label": "d"}, commit(),
+    begin(), {"op": "retract", "id": "c", "reason": "unused"},
+    commit()], **EW)                                                                    # statements.py:1401
+
 if __name__ == "__main__":
     about = ("The refusal audit's cases of phase 5, Task 19 (tests/interop/rc6_refusal_map.tsv): each reaches, "
              "through the public write API, a refusal of proto_db v2.0.0rc6 that no earlier case or ported test "
