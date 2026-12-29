@@ -275,18 +275,33 @@ def labels_of(pairs):
     return [(chr(ord("a") + x), chr(ord("a") + y)) for x, y in pairs]
 
 
+def first_to_commit(scheduled, pair):
+    """The label of the transaction of the pair that commits first."""
+    at = spans(scheduled)
+    x, y = pair
+    return x if at[x][1] < at[y][1] else y
+
+
 def seeds(transactions, pairs):
-    """The first SEEDS_PER_FAMILY seeds from FIRST_SEED whose schedule overlaps (a serial schedule shows nothing) and,
-    when the family names its intended contending pairs, in which every pair contends."""
+    """The seeds of a family, from FIRST_SEED on. Without intended pairs: the first SEEDS_PER_FAMILY seeds whose schedule
+    overlaps (a serial schedule shows nothing). With them: the first seed, in which every pair contends (both
+    transactions have begun before either commits), whose first pair commits in the order (x, y), then the first
+    whose first pair commits in the order (y, x), so each family is run in both commit orders of its pair (an audit
+    whose read is overwritten before it commits must conflict; one that commits first need not)."""
     found, seed = [], FIRST_SEED
-    while len(found) < SEEDS_PER_FAMILY:
+    pair = labels_of(pairs)[0] if pairs else None
+    wanted = [pair[0], pair[1]] if pair else [None] * SEEDS_PER_FAMILY
+    while wanted:
         scheduled = schedule(transactions, seed)[1]
         if overlapping(scheduled) and (not pairs or contending(scheduled, labels_of(pairs))):
-            found.append(seed)
+            first = first_to_commit(scheduled, pair) if pair else None
+            if first in wanted:
+                found.append(seed)
+                wanted.remove(first)
         seed += 1
         if seed > FIRST_SEED + 10000:
-            raise SystemExit("no seed makes every intended pair contend")
-    return found
+            raise SystemExit("no seed makes every intended pair contend in both commit orders")
+    return sorted(found)
 
 
 for family, about, world, kwargs, transactions, observation, *rest in FAMILIES:
@@ -308,7 +323,8 @@ if __name__ == "__main__":
              "retraction against its replacement; a proposal's withdrawal against its acceptance; the D84 complete "
              "tighten; the D84 disjoint types), two seeds a family: the first two from 1801 whose schedule overlaps "
              "(some transaction commits while another is open) and, for a family with intended contending 'pairs', "
-             "in which both transactions of every pair have begun before either commits. Each case's 'schedule' "
+             "in which both transactions of every pair have begun before either commits, one seed for each commit order "
+             "of the pair. Each case's 'schedule' "
              "[first, end) "
              "holds the scheduled steps, a seeded merge of its transactions 'txs' (each begin, steps, commit under its "
              "own tx label); the observation follows. Run by tests/interop/py_rc6_entity_writes.py (rc6) and "

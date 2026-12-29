@@ -1,4 +1,4 @@
-"EXPECT: ok 10"
+"EXPECT: ok 12"
 "The semantic history experiment fails when the engine is wrong (phase 5, Task 18; decision P5-45; the phase-4 plants
  of serializability_plants.st, P4-89). The cases of tests/fixtures/semantic_history_cases.json are pinned here by count
  and SHA-256 (generator semantic_history_cases.py, record_semantic_history_cases.sh). A defect is planted in the run's
@@ -23,15 +23,15 @@ Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_task18modes'.
 
-| c scratch cases planted |
+| c scratch cases planted audit at writeAt theirs mine tree |
 c := Check new.
 cases := SemanticSerialModel cases.
 c that: 'the semantic history cases hold the pinned count and SHA-256'
   is: { ((EntityCases json parse: cases asFileReference contents) at: 'cases') size.
     cases asFileReference binaryContents sha256 hex asLowercase }
-  equals: #(34 '23858f06605e0504e96272c4456034b1df5fd7e69054e02831bce5e5a0ff698d').
+  equals: #(34 '286c6c136d1cc3e37395c6e8079cee34f587d4c426d38ff1fd5fc777e4e46b14').
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 9 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 11 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -59,4 +59,20 @@ planted := [:runnerClass :plant :names | | tree result |
     is: ((row at: 3) reject: [:at | (result at: #serial) anySatisfy: [:x | x beginsWith: at]]) asArray equals: #().
   c that: 'plant ' , row first printString , ': rc6 still answers the serial histories as protoBaseST does'
     is: (result at: #serialRc6) equals: #()].
+"=== the audit's read protection (fix round 3): in audit_write_seed_1804 the price write of gadget commits before the
+ audit of positive_price that read gadget, so rc6 refuses the audit on the cell <gadget>, and protoBaseST must too
+ (the order audit-then-write, seed 1801, is a legal serialization and both commit) ==="
+audit := (EntityCases casesOf: cases group: SemanticSerialModel group) detect: [:x | (x at: 'name') = 'audit_write_seed_1804'].
+at := (1 to: (audit at: 'steps') size) detect: [:i | ((((audit at: 'steps') at: i) at: 'op') = 'commit')
+  and: [(((audit at: 'steps') at: i) at: 'tx' ifAbsent: [nil]) = 'a']].
+writeAt := (1 to: (audit at: 'steps') size) detect: [:i | ((((audit at: 'steps') at: i) at: 'op') = 'commit')
+  and: [(((audit at: 'steps') at: i) at: 'tx' ifAbsent: [nil]) = 'b']].
+theirs := (EntityCases rc6: cases group: SemanticSerialModel group only: #('audit_write_seed_1804')) first last at: at.
+tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/semantic-history-audit.XXXXXX' }) output trimSeparators.
+mine := (SemanticSerialModel run: MigrationGroupCases cases: { audit } in: tree prepare: nil) first last at: at.
+('audit_write_seed_1804, the audit''s commit: rc6 ' , theirs) displayNl.
+c that: 'audit_write_seed_1804: the price write commits first, and rc6 refuses the audit with a conflict on the cell <gadget>'
+  is: { writeAt < at. theirs includesSubstring: 'ProtoConflictError'. theirs includesSubstring: '"kind": "cell"'.
+    theirs includesSubstring: '"key": "<gadget>"' } equals: #(true true true true).
+c that: 'audit_write_seed_1804: protoBaseST refuses the audit as rc6 does [group]' is: mine equals: theirs.
 c report displayNl.
