@@ -15,7 +15,8 @@ Three judgments, each answered as a list of differences (empty when it holds):
   2. the semantic serial model (SemanticSerialModel serialOf:outcomes:): the transactions of the schedule that
      committed, run one after the other in commit order over a new standalone space (the world before and the
      observation after unchanged), give the same outcome at every step the serial history keeps: each committed
-     transaction's own reads, writes and commit, and the final observation. A lost update or a stale read that commits
+     transaction's own reads, writes and commit, and the final observation (an audit report's read version aside,
+     comparable:). A lost update or a stale read that commits
      shows as a read or an observation the serial history does not give;
   3. rc6 runs the same serial histories, and they answer as protoBaseST's (the serial model crossed).
 A plant (PBObjectSpace >> _plant:, on the run's own space) must turn the first two red (semantic_history_plants.st).
@@ -105,11 +106,31 @@ SemanticSerialModel class >> violationsOf: aCase history: anOutcomes serial: aSe
   aPairs do: [:pair | | mine serial step |
     mine := anOutcomes at: pair first.
     serial := pair last <= aSerialOutcomes size ifTrue: [aSerialOutcomes at: pair last] ifFalse: ['<no step>'].
-    (EntityCases _unordered: mine) = (EntityCases _unordered: serial) ifFalse: [
+    (EntityCases _unordered: (self comparable: mine)) = (EntityCases _unordered: (self comparable: serial)) ifFalse: [
       step := (aCase at: 'steps') at: pair first.
       out add: (aCase at: 'name') , ' step ' , (pair first - 1) printString , ' (' , (step at: 'tx' ifAbsent: ['main'])
         , ' ' , (step at: 'op') , '): history ' , mine , String lf , '    serial ' , serial]].
   ^ out asArray.
+
+"aCanonical (an outcome's canonical text) with the version of every audit report in it written 'read': a report
+ names the version its audit read (rc6 RuleReport.version), and a serial history moves every transaction's snapshot
+ to its predecessor's commit by construction, so the version an audit read is the one value of an outcome that
+ differs between a history and its serial history without any read differing; the rest of the report (what was
+ checked, the violators, the exemptions) is compared."
+SemanticSerialModel class >> comparable: aCanonical
+  | parsed |
+  (aCanonical includesSubstring: '"kind": "audit"') ifFalse: [^ aCanonical].
+  parsed := EntityCases json parse: aCanonical.
+  ^ EntityCases canonical: (self _readVersion: parsed).
+
+SemanticSerialModel class >> _readVersion: aValue
+  (aValue isKindOf: Dictionary) ifTrue: [| out |
+    out := Dictionary new.
+    aValue keysAndValuesDo: [:k :v |
+      out at: k put: ((k = 'version' and: [(aValue at: 'kind' ifAbsent: [nil]) = 'audit']) ifTrue: ['read'] ifFalse: [self _readVersion: v])].
+    ^ out].
+  ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [^ aValue asArray collect: [:x | self _readVersion: x]].
+  ^ aValue.
 
 SemanticSerialModel class >> casesPart: aPart of: aCount
   | all |
@@ -170,3 +191,39 @@ SemanticSerialModel class >> summaryOf: aResult
 MigrationGroupCases subclass: #PlantedHistoryGroupCases.
 PlantedHistoryGroupCases >> plant: aPlantOrNil
   space _plant: aPlantOrNil.
+
+"The group mode with the stale pre-pass (rc6 tests/support/stale_prepass.py, as _serial_runs.st's SerialSpace):
+ every commit's pre-pass reads the transaction's own snapshot as R0, so it validates nothing another transaction
+ committed since; the conflict reaches the round, which validates the commit by the diff R0 -> R1 (R1 the filler's
+ root, which holds every commit since the snapshot) under the space root, and reapplies it on R1. With the steps of
+ a history in their order, a transaction that read a unit another one committed after its snapshot meets that
+ commit in its round's delta validation, never in the pre-pass: the group mode's own conflict check runs on every
+ history, with no thread and no timing (semantic_history_stale_*.st; the plant {#deltaBlind. #cell} of
+ semantic_history_plants.st blinds exactly that check). forced answers how many pre-passes were made stale."
+StampGroupSpace subclass: #StaleHistoryGroupSpace instanceVariableNames: 'forced'.
+StaleHistoryGroupSpace >> _newRunner
+  forced := Atom on: 0.
+  ^ super _newRunner.
+StaleHistoryGroupSpace >> forced
+  ^ forced isNil ifTrue: [0] ifFalse: [forced value].
+StaleHistoryGroupSpace >> _publishedRecordFor: aTransaction
+  | p |
+  aTransaction _snapshotPointer isNil ifTrue: [^ super _publishedRecordFor: aTransaction].
+  p := aTransaction _snapshotPointer.
+  p = (super _publishedRecordFor: aTransaction) pointer ifTrue: [^ super _publishedRecordFor: aTransaction].
+  forced swap: [:n | n + 1].
+  ^ PBRootRecord segment: p segmentBytes offset: p offset epoch: 0.
+
+PlantedHistoryGroupCases subclass: #StaleHistoryGroupCases.
+StaleHistoryGroupCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
+  path := aPath.
+  space := StaleHistoryGroupSpace storage: (PBFileStorage path: aPath).
+  self _applyPolicy.
+  space newDatabase: 'filler'.
+  db := space newDatabase: aDatabaseName.
+  aModuleName isNil ifFalse: [db run: [:t | t installModule: aModuleName]].
+  ^ self _setSteps.
+"How many commits of the history met the stale pre-pass (the rounds that validated a commit another transaction
+ had overtaken)."
+StaleHistoryGroupCases >> forced
+  ^ space forced.

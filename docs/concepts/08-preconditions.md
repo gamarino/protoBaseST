@@ -350,5 +350,8 @@ The claim that the result is serializable is tested two ways. A **serial history
 committed one at a time, in commit order. Each committed transaction must read and do what it read and did in the
 concurrent history, and the final state must be the same. A **history verifier** reads every committed version and
 recomputes from the stored records what a rule depends on, such as a customer's committed amount against its
-credit limit. It trusts none of the database's own computations. Both run in the tests over every kind of
-semantic write, and both report an error when a defect is planted in the engine (decision P5-45).
+credit limit. It trusts none of the database's own computations. In the tests, the serial history checks seeded
+concurrent histories of every family of semantic write, and it reports an error when a defect is planted in the
+engine. The history verifier checks one workload, order entry under a credit rule. It reports the violations
+and mismatches that raw writes plant in the stored data, but it is not run against a defect planted in the
+engine (decision P5-45).

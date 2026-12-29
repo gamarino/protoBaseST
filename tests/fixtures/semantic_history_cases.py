@@ -159,6 +159,50 @@ FAMILIES = [
      [{"op": "stored", "target": "i0", "attr": "title"}, {"op": "stored", "target": "i0", "attr": "label"},
       {"op": "stored", "target": "i1", "attr": "title"}, {"op": "migration-state", "id": "m"},
       {"op": "statements", "kind": "migration"}]),
+    ("rule_statements", "rule statements and an audit (Task 12's writes): a rule level accepted and a rule exception "
+     "and a verified query proposed, against a write the level covers, an audit of a rule and a violating write of "
+     "its family",
+     [{"op": "install", "module": "acme_rules"}, commit()] + cells_seed()
+     + [begin(), {"op": "propose", "kind": "rule_level", "subject": "acme.sales.Customer.limit_cap",
+                  "value": "described", "label": "lvl_p"}, commit()],
+     {**SALES, "source": ["kit:acme_sales", "acme_rules"]},
+     [[{"op": "accept", "id": "lvl_p", "label": "lvl"}],
+      [read("bob", "credit_limit"), update("bob", credit_limit=dec("9000"))],
+      [{"op": "audit", "rule": RULE}],
+      [read("gadget", "list_price"), update("gadget", list_price=dec("0"))],
+      [{"op": "propose", "kind": "rule_exception", "subject": RULE, "value": [{"name_of": "widget"}, "legacy"],
+        "cells": True, "label": "x_p"},
+       {"op": "propose", "kind": "verified_query", "subject": "acme.sales.Order",
+        "value": {"question": "q", "tree": {"from": ["root", "orders"]}}}]],
+     [{"op": "describe", "type": "acme.sales.Customer", "constraint": "limit_cap", "key": "level"},
+      read("bob", "credit_limit"), read("gadget", "list_price"), {"op": "reports"},
+      {"op": "statements", "kind": "rule_level"}, {"op": "statements", "kind": "rule_exception"}]),
+    ("statement_lifecycle", "a statement's replacement and retraction against each other, and a proposal withdrawn "
+     "while it is accepted",
+     [{"op": "install", "module": "acme_rules"}, commit()] + cells_seed()
+     + [begin(), {"op": "propose", "kind": "rule_level", "subject": "acme.sales.Customer.limit_cap",
+                  "value": "described", "label": "lvl_p"}, commit(),
+        begin(), {"op": "accept", "id": "lvl_p", "label": "lvl"}, commit(),
+        begin(), {"op": "propose", "kind": "rule_exception", "subject": RULE,
+                  "value": [{"name_of": "widget"}, "legacy"], "cells": True, "label": "x_p"}, commit()],
+     {**SALES, "source": ["kit:acme_sales", "acme_rules"]},
+     [[{"op": "retract", "id": "lvl", "reason": "unused"}],
+      [{"op": "replace", "id": "lvl", "value": "audited", "reason": "stricter"}],
+      [{"op": "withdraw", "id": "x_p", "reason": "unused"}],
+      [{"op": "accept", "id": "x_p", "label": "x"}]],
+     [{"op": "describe", "type": "acme.sales.Customer", "constraint": "limit_cap", "key": "level"},
+      {"op": "statements", "kind": "rule_level"}, {"op": "statements", "kind": "rule_exception"}]),
+    ("d84_types", "a complete tighten against a direct instance, two reclassifications into disjoint types, and "
+     "creates of a complete and an abstract type",
+     [begin(), create("acme.uml.Vehicle", "v", name="v"), commit()],
+     {"module": "acme_uml", "source": "acme_uml", "database": "uml"},
+     [[{"op": "promote", "subject": "acme.uml.Player", "reason": "audited", "to": {"complete": True}}],
+      [create("acme.uml.Player", name="late")],
+      [{"op": "reclassify", "target": "v", "type": "acme.uml.Car"}],
+      [{"op": "reclassify", "target": "v", "type": "acme.uml.Truck"}],
+      [create("acme.uml.Shape", label="blob"), create("acme.uml.Circle", label="sun"), create("acme.uml.Concept")]],
+     [{"op": "record-type", "target": "v"}, {"op": "entity-key", "type": "acme.uml.Player", "key": "complete"},
+      {"op": "query", "from": ["extent", "acme.uml.Shape"], "select": ["label"]}]),
     ("d84_bounds_enumerations", "two unlinks that together break a 2..5 bound, and an enforced enumeration's value",
      [begin(), create("acme.uml.Team", "t", name="t")]
      + [create("acme.uml.Player", f"p{i}", name=f"p{i}", team=ref("t")) for i in range(3)] + [commit()],
@@ -217,7 +261,8 @@ if __name__ == "__main__":
     about = ("The seeded concurrent histories of the semantic history experiment of phase 5, Task 18, one family of "
              "enabled writes each (entity create, update, relate under a key, reclassify; intents and lifecycles; "
              "statements and accept, data extensions; notes; rules and promotion; data types; migrations and "
-             "backfill; the D84 bounds and enumerations), two seeds a family (the first two from 1801 whose schedule overlaps: "
+             "backfill; the D84 bounds and enumerations; rule statements and an audit; a statement's replacement, "
+             "retraction and withdrawal; the D84 abstract, complete and disjoint types), two seeds a family (the first two from 1801 whose schedule overlaps: "
              "some transaction commits while another is open). Each case's 'schedule' [first, end) "
              "holds the scheduled steps, a seeded merge of its transactions 'txs' (each begin, steps, commit under its "
              "own tx label); the observation follows. Run by tests/interop/py_rc6_entity_writes.py (rc6) and "

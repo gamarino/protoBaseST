@@ -243,15 +243,18 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Added
 
-- **The semantic history verifier and the experiment over every enabled write** (phase 5, Task 18; decision
+- **The semantic history verifier, and a seeded experiment over every family of enabled writes** (phase 5, Task 18; decision
   P5-45). rc6's `benchmarks/semantic` history verifier and credit experiment are ported
   (`tests/unit/_semantic_serial_model.st`), and the 22 rows of `test_semantic_history_verifier.py` pass. rc6's
   verifier, `verify_history` and `reconcile` accept the histories protoBaseST writes
-  (`tests/interop/semantic_history_crossed.sh`). Twenty seeded concurrent histories cover ten families of enabled
-  writes (`tests/fixtures/semantic_history_cases.json`, pinned) and run in the group and cluster modes. Each is
-  judged against rc6, against its serial history in commit order (the semantic serial model,
-  `tests/unit/_task18modes.st`), and through rc6's run of that serial history. A cell plant and a root plant turn
-  the first two judgments red.
+  (`tests/interop/semantic_history_crossed.sh`). The history verifier is shown to find violations and mismatches
+  that raw writes plant in the stored data; it is not run against an engine defect. Twenty-six seeded concurrent
+  histories cover thirteen families of enabled writes (`tests/fixtures/semantic_history_cases.json`, pinned). They
+  run in the group mode, in the group mode with a stale pre-pass (so each round's own delta validation meets the
+  conflicts) and in the cluster mode. Each history is judged three ways: against rc6, against its serial history in
+  commit order (the semantic serial model, `tests/unit/_task18modes.st`), and through rc6's run of that serial
+  history. Three engine plants turn the first two judgments red: an unrecorded cell, an unrecorded root, and a
+  delta validation blind to cells.
 
 - **Entity create, update, link and unlink** (phase 5, Task 9; decision P5-32). `PBEntityWriter`
   (`src/protobase/entitywrites.st`) ports rc6's `Operations.create`, `update` and `link` with their checks and the
