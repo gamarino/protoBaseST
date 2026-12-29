@@ -5942,6 +5942,140 @@
      "off": true
     }
    ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "an_intent_its_module_shadows_with_a_plain_value_is_refused_when_read",
+   "database": "ew",
+   "module": "ew_base",
+   "source": null,
+   "steps": [
+    {
+     "op": "install",
+     "module": "ew_code"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "create",
+     "type": "ew.CodeBox",
+     "label": "b",
+     "with": [
+      [
+       "label",
+       "a"
+      ]
+     ]
+    },
+    {
+     "op": "read",
+     "target": "b",
+     "attr": "label_of"
+    }
+   ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "a_data_extension_enforces_its_value_type_over_a_record_the_transaction_wrote_before",
+   "database": "ew",
+   "module": "ew_base",
+   "source": null,
+   "steps": [
+    {
+     "op": "create",
+     "type": "ew.Region",
+     "label": "g",
+     "with": [
+      [
+       "name",
+       "North"
+      ]
+     ]
+    },
+    {
+     "op": "create",
+     "type": "ew.Shop",
+     "label": "s",
+     "with": [
+      [
+       "name",
+       "S"
+      ],
+      [
+       "region",
+       {
+        "ref": "g"
+       }
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "extend",
+     "type": "ew.Shop",
+     "elements": [
+      {
+       "name": "rating",
+       "kind": "field",
+       "value_type": "int",
+       "meaning": "The rating"
+      }
+     ],
+     "label": "r_p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "raw-new",
+     "name": "ew.Shop#t19rated",
+     "like": "s",
+     "with": [
+      [
+       "rating",
+       "high"
+      ]
+     ],
+     "label": "s2"
+    },
+    {
+     "op": "update",
+     "target": "s2",
+     "with": [
+      [
+       "name",
+       "T"
+      ]
+     ]
+    },
+    {
+     "op": "accept",
+     "id": "r_p",
+     "label": "r"
+    },
+    {
+     "op": "commit"
+    }
+   ]
   }
  ]
 }

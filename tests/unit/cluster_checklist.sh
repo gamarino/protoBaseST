@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The checklist of proto_db's cluster tests (spec 6.2): every test function of the
 # tests/unit/test_cluster_*.py files of proto_db v2.0.0rc6 (v2.0.0rc4 until phase 4, Task 19, which re-pinned
-# the rows of the seven files rc6 modified) has one row in cluster_checklist.tsv,
+# the rows of the seven files rc6 modified), and of tests/unit/test_kept_permit_window.py (the cluster round's kept
+# permission, R148; phase 5, Task 19 fix round 1), has one row in cluster_checklist.tsv,
 # and every row is one of:
 #   ported    <protoBaseST .st test file, repo-relative>  <family> the file exists and the family
 #                                                                   is one of its check labels, whole:
@@ -37,7 +38,8 @@ TAG=v2.0.0rc6
 source "$REPO/tests/lib/checklist_rows.sh"
 checklist_prepare
 
-files="$(git -C "$PB" ls-tree --name-only "$TAG" tests/unit/ | grep -E '^tests/unit/test_cluster_[A-Za-z0-9_]*\.py$')"
+files="$(git -C "$PB" ls-tree --name-only "$TAG" tests/unit/ \
+    | grep -E '^tests/unit/(test_cluster_[A-Za-z0-9_]*|test_kept_permit_window)\.py$')"
 [[ -n "$files" ]] || { echo "FAIL: no tests/unit/test_cluster_*.py at $TAG"; exit 1; }
 checklist_list $files
 

@@ -22,7 +22,8 @@
                 commit settled true, whether the node's readers already held the root of the
                 round's last #committed replicate, noted in committing: the publish runs before
                 the settle, Task 24), built (the keys of the roots its builds answered,
-                hasBuilt:).
+                hasBuilt:), doneGate (a Future: the next done of the round, the end of its permission,
+                is sent to the coordinator only once it resolves: rc6's finish that hangs, R82).
   SeamRound     a PBClusterRound that applies the RoundSeam of its node (Seams, by node id);
                 Rounds keeps the last round made for each node.
   SeamSpace     a PBObjectSpace whose cluster round is a SeamRound.
@@ -81,7 +82,7 @@ TraceStorage >> _newSegmentWriter: aByteArray version: anInteger
   poison == true ifTrue: [^ FileSystemError signal: 'injected failure: the disk is gone'].
   ^ super _newSegmentWriter: aByteArray version: anInteger.
 
-Object subclass: #RoundSeam instanceVariableNames: 'trace permitGate answerGate holdBase holdSend holdAnswer pauseSend buildDelay poison hideTier held settles committing built paused'.
+Object subclass: #RoundSeam instanceVariableNames: 'trace permitGate answerGate holdBase holdSend holdAnswer pauseSend buildDelay poison hideTier held settles committing built paused doneGate'.
 
 RoundSeam class >> new
   ^ self basicNew setUp.
@@ -102,6 +103,7 @@ RoundSeam >> setUp
   committing := Atom on: nil.
   built := Atom on: #().
   paused := Future new.
+  doneGate := Atom on: nil.
 
 RoundSeam >> trace ^ trace.
 RoundSeam >> permitGate ^ permitGate.
@@ -118,6 +120,7 @@ RoundSeam >> settles ^ settles.
 RoundSeam >> committing ^ committing.
 RoundSeam >> built ^ built.
 RoundSeam >> paused ^ paused.
+RoundSeam >> doneGate ^ doneGate.
 
 "Whether aLabeledRoot is one this node's round built (its key among built's)."
 RoundSeam >> hasBuilt: aLabeledRoot
@@ -200,7 +203,21 @@ SeamRound >> _askPermit
   ^ self seam after: gate pipe: super _askPermit.
 
 SeamRound >> _sendDone: aPermission outcome: anOutcome root: aRoot
+  | gate sent |
   self seam note: 'done'.
+  gate := self seam doneGate value.
+  gate isNil ifTrue: [^ super _sendDone: aPermission outcome: anOutcome root: aRoot].
+  self seam doneGate swap: [:x | nil].
+  self seam note: 'done held'.
+  sent := Future new.
+  gate thenDo: [:x | (self _heldDone: aPermission outcome: anOutcome root: aRoot)
+    thenDo: [:v | sent resolve: v]; catch: [:e | sent rejectWith: e]].
+  ^ sent.
+
+"The done doneGate deferred, sent once the gate resolved (on the worker that resolves it, as the coordinator's
+ interface is a Future: posting to its dispatcher needs no runner)."
+SeamRound >> _heldDone: aPermission outcome: anOutcome root: aRoot
+  self seam note: 'done sent'.
   ^ super _sendDone: aPermission outcome: anOutcome root: aRoot.
 
 SeamRound >> _askBase: aPermission

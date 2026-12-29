@@ -538,6 +538,22 @@ case(F, "every_import_round_of_a_commit_meets_another_install", [
     commit(),                                                                          # transactions.py:4348
     {"op": "arm-chain", "off": True}], directory="chain", **FILE_EW)
 
+case(F, "an_intent_its_module_shadows_with_a_plain_value_is_refused_when_read", [
+    {"op": "install", "module": "ew_code"}, commit(), begin(None),
+    {"op": "create", "type": "ew.CodeBox", "label": "b", "with": [["label", "a"]]},
+    {"op": "read", "target": "b", "attr": "label_of"}], **EW)                         # entities.py:1303
+
+RATING = {"name": "rating", "kind": "field", "value_type": "int", "meaning": "The rating"}
+case(F, "a_data_extension_enforces_its_value_type_over_a_record_the_transaction_wrote_before", [
+    {"op": "create", "type": "ew.Region", "label": "g", "with": [["name", "North"]]},
+    {"op": "create", "type": "ew.Shop", "label": "s", "with": [["name", "S"], ["region", {"ref": "g"}]]}, commit(),
+    begin(), {"op": "extend", "type": "ew.Shop", "elements": [RATING], "label": "r_p"}, commit(),
+    begin(),
+    {"op": "raw-new", "name": "ew.Shop#t19rated", "like": "s", "with": [["rating", "high"]], "label": "s2"},
+    {"op": "update", "target": "s2", "with": [["name", "T"]]},
+    {"op": "accept", "id": "r_p", "label": "r"},
+    commit()], **EW)                                                                  # migrations.py:2489
+
 if __name__ == "__main__":
     about = ("The refusal audit's cases of phase 5, Task 19 (tests/interop/rc6_refusal_map.tsv): each reaches, "
              "through the public write API, a refusal of proto_db v2.0.0rc6 that no earlier case or ported test "

@@ -216,6 +216,25 @@ EwCycY class >> extends ^ 'ew.CycY'.
 EwCycY class >> parents ^ #('ew.CycX').
 EwCycY class >> side ^ 'y'.
 
+"ew_code (no dependencies; phase 5, Task 19 fix round 1): the Smalltalk version of
+ tests/interop/rc6_entity_modules/ew_code.py. ew.CodeBox: a required label; the intent label_of, which the module's
+ own registry extension of ew.CodeBox shadows with the plain value 'v2' (a registry attribute contributes nothing to
+ the semantic catalog, so the install stores the intent)."
+PBModule subclass: #EwCodeModule.
+EwCodeModule class >> moduleName ^ 'ew_code'.
+EwCodeModule class >> depends ^ #().
+EwCodeModule class >> extensions ^ { EwCodeBox. EwCodeBoxPlain }.
+
+PBExtension subclass: #EwCodeBox.
+EwCodeBox class >> typeName ^ 'ew.CodeBox'.
+EwCodeBox class >> descriptors
+  ^ { PBFieldDescriptor named: 'label' type: 'str' with: { 'required' -> true }.
+      PBIntent named: 'label_of' with: { 'meaning' -> 'Answer the label' } do: [:this | this record at: 'label'] }.
+
+PBExtension subclass: #EwCodeBoxPlain.
+EwCodeBoxPlain class >> extends ^ 'ew.CodeBox'.
+EwCodeBoxPlain class >> label_of ^ 'v2'.
+
 "ew_chain_<k> (k from 1 to 65; no dependencies, no declaration; phase 5, Task 19 fix round 1): the Smalltalk version
  of tests/interop/rc6_entity_modules/ew_chain.py. EwChainModule is abstract (no module name); the subclass EwChain<k>
  declares ew_chain_<k>.
