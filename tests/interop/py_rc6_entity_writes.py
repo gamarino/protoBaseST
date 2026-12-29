@@ -171,6 +171,13 @@ class Case:
         self.oids: dict = {}            # label -> the oid of a version an oid step read (Task 11)
         self.marks: dict = {}           # label -> a record pointer or a catalog a mark step kept (Task 13)
 
+    def other_writer_install(self, module: str) -> None:
+        """Another writer of the case's file space installs module and commits, in a process of its own
+        (py_rc6_other_writer.py): this process has not imported the module's code then (Task 19 fix round 1)."""
+        helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), "py_rc6_other_writer.py")
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join(each for each in sys.path if each))
+        subprocess.run([sys.executable, helper, self.path, self.database, module], check=True, env=env)
+
     def tx(self, name: str):
         tr = self.txs.get(name)
         if tr is None or not tr.is_active:
@@ -976,6 +983,14 @@ class Case:
             return {"rows": [self.form(row) for row in rows]}
         if op == "install":
             tr.install_module(step["module"])
+            return None
+        if op == "other-writer-install":    # another process installs "module" over the file space (Task 19)
+            self.other_writer_install(step["module"])
+            return None
+        if op == "arm-chain":               # each import of ew_chain_<k> has another process install ew_chain_<k+1>
+            import ew_chain
+            ew_chain.arm(None if step.get("off") else
+                         (lambda k: self.other_writer_install(f"ew_chain_{k + 1}")))
             return None
         if op == "installed":
             return sorted(tr.installed_modules())

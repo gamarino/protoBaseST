@@ -179,3 +179,136 @@ ErShelf class >> descriptors
   ^ { PBFieldDescriptor named: 'name' type: 'str' with: { 'required' -> true }.
       PBRelationDescriptor named: 'items' target: 'er.Item'
         with: { 'cardinality' -> '0..1-to-many'. 'inverse' -> 'shelf'. 'ordered' -> true. 'index_by' -> #('maker.name') } }.
+
+"ew_self (no dependencies; phase 5, Task 19 fix round 1): the Smalltalk version of
+ tests/interop/rc6_entity_modules/ew_self.py. ew.Person: a required name; the ordered end friends (many-to-many),
+ its own inverse."
+PBModule subclass: #EwSelfModule.
+EwSelfModule class >> moduleName ^ 'ew_self'.
+EwSelfModule class >> depends ^ #().
+EwSelfModule class >> extensions ^ { EwSelfPerson }.
+
+PBExtension subclass: #EwSelfPerson.
+EwSelfPerson class >> typeName ^ 'ew.Person'.
+EwSelfPerson class >> descriptors
+  ^ { PBFieldDescriptor named: 'name' type: 'str' with: { 'required' -> true }.
+      PBRelationDescriptor named: 'friends' target: 'ew.Person'
+        with: { 'cardinality' -> 'many-to-many'. 'inverse' -> 'friends'. 'ordered' -> true } }.
+
+"ew_cyc_x and ew_cyc_y (no dependencies; phase 5, Task 19 fix round 1): the Smalltalk versions of
+ tests/interop/rc6_entity_modules/ew_cyc_x.py and ew_cyc_y.py, as reg7_cyc_x and reg7_cyc_y: each is valid alone,
+ and together their registry-name parents form a cycle."
+PBModule subclass: #EwCycXModule.
+EwCycXModule class >> moduleName ^ 'ew_cyc_x'.
+EwCycXModule class >> depends ^ #().
+EwCycXModule class >> extensions ^ { EwCycX }.
+PBExtension subclass: #EwCycX.
+EwCycX class >> extends ^ 'ew.CycX'.
+EwCycX class >> parents ^ #('ew.CycY').
+EwCycX class >> side ^ 'x'.
+
+PBModule subclass: #EwCycYModule.
+EwCycYModule class >> moduleName ^ 'ew_cyc_y'.
+EwCycYModule class >> depends ^ #().
+EwCycYModule class >> extensions ^ { EwCycY }.
+PBExtension subclass: #EwCycY.
+EwCycY class >> extends ^ 'ew.CycY'.
+EwCycY class >> parents ^ #('ew.CycX').
+EwCycY class >> side ^ 'y'.
+
+"ew_chain_<k> (k from 1 to 65; no dependencies, no declaration; phase 5, Task 19 fix round 1): the Smalltalk version
+ of tests/interop/rc6_entity_modules/ew_chain.py. EwChainModule is abstract (no module name); the subclass EwChain<k>
+ declares ew_chain_<k>.
+
+ EwChainDirectory is the module directory of the case that uses them ('directory': 'chain'): base, ew_base, ew_self
+ and the 65 chain modules, compiled once when it is made, so a lookup is a dictionary read (a directory over the
+ image's classes scans them all at each lookup, which 64 import rounds of growing lists make too slow for a crossed
+ part). Its lookup of ew_chain_<k> is the counterpart of the Python module's import: it then evaluates the hook a
+ case set with k (EwChainDirectory hook:), unset while the hook runs, so that the install the hook makes looks the
+ modules up without calling it again."
+PBModule subclass: #EwChainModule.
+EwChainModule class >> chainIndex ^ (self name asString copyFrom: 8 to: self name size) asNumber.
+EwChainModule class >> moduleName
+  self == EwChainModule ifTrue: [^ nil].
+  ^ 'ew_chain_' , self chainIndex printString.
+EwChainModule class >> depends ^ #().
+EwChainModule class >> extensions ^ #().
+
+PBModuleDirectory subclass: #EwChainDirectory classVariableNames: 'Hook'.
+EwChainDirectory class >> hook: aBlockOrNil Hook := aBlockOrNil.
+EwChainDirectory class >> fresh
+  ^ self withAll: (({ PBBaseModule. EwBaseModule. EwSelfModule } , ((1 to: 65) collect: [:k |
+      Smalltalk at: ('EwChain' , k printString) asSymbol])) collect: [:each | each declaration]).
+EwChainDirectory >> declarationNamed: aName
+  | found hook |
+  found := super declarationNamed: aName.
+  hook := Hook.
+  (hook notNil and: [found notNil and: [aName beginsWith: 'ew_chain_']]) ifTrue: [
+    Hook := nil.
+    [hook value: (aName copyFrom: 10 to: aName size) asNumber] ensure: [Hook := hook]].
+  ^ found.
+EwChainModule subclass: #EwChain1.
+EwChainModule subclass: #EwChain2.
+EwChainModule subclass: #EwChain3.
+EwChainModule subclass: #EwChain4.
+EwChainModule subclass: #EwChain5.
+EwChainModule subclass: #EwChain6.
+EwChainModule subclass: #EwChain7.
+EwChainModule subclass: #EwChain8.
+EwChainModule subclass: #EwChain9.
+EwChainModule subclass: #EwChain10.
+EwChainModule subclass: #EwChain11.
+EwChainModule subclass: #EwChain12.
+EwChainModule subclass: #EwChain13.
+EwChainModule subclass: #EwChain14.
+EwChainModule subclass: #EwChain15.
+EwChainModule subclass: #EwChain16.
+EwChainModule subclass: #EwChain17.
+EwChainModule subclass: #EwChain18.
+EwChainModule subclass: #EwChain19.
+EwChainModule subclass: #EwChain20.
+EwChainModule subclass: #EwChain21.
+EwChainModule subclass: #EwChain22.
+EwChainModule subclass: #EwChain23.
+EwChainModule subclass: #EwChain24.
+EwChainModule subclass: #EwChain25.
+EwChainModule subclass: #EwChain26.
+EwChainModule subclass: #EwChain27.
+EwChainModule subclass: #EwChain28.
+EwChainModule subclass: #EwChain29.
+EwChainModule subclass: #EwChain30.
+EwChainModule subclass: #EwChain31.
+EwChainModule subclass: #EwChain32.
+EwChainModule subclass: #EwChain33.
+EwChainModule subclass: #EwChain34.
+EwChainModule subclass: #EwChain35.
+EwChainModule subclass: #EwChain36.
+EwChainModule subclass: #EwChain37.
+EwChainModule subclass: #EwChain38.
+EwChainModule subclass: #EwChain39.
+EwChainModule subclass: #EwChain40.
+EwChainModule subclass: #EwChain41.
+EwChainModule subclass: #EwChain42.
+EwChainModule subclass: #EwChain43.
+EwChainModule subclass: #EwChain44.
+EwChainModule subclass: #EwChain45.
+EwChainModule subclass: #EwChain46.
+EwChainModule subclass: #EwChain47.
+EwChainModule subclass: #EwChain48.
+EwChainModule subclass: #EwChain49.
+EwChainModule subclass: #EwChain50.
+EwChainModule subclass: #EwChain51.
+EwChainModule subclass: #EwChain52.
+EwChainModule subclass: #EwChain53.
+EwChainModule subclass: #EwChain54.
+EwChainModule subclass: #EwChain55.
+EwChainModule subclass: #EwChain56.
+EwChainModule subclass: #EwChain57.
+EwChainModule subclass: #EwChain58.
+EwChainModule subclass: #EwChain59.
+EwChainModule subclass: #EwChain60.
+EwChainModule subclass: #EwChain61.
+EwChainModule subclass: #EwChain62.
+EwChainModule subclass: #EwChain63.
+EwChainModule subclass: #EwChain64.
+EwChainModule subclass: #EwChain65.

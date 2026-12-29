@@ -5829,6 +5829,119 @@
      "op": "commit"
     }
    ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "an_end_that_is_its_own_inverse_links_a_person_to_herself",
+   "database": "ew",
+   "module": "ew_self",
+   "source": null,
+   "steps": [
+    {
+     "op": "create",
+     "type": "ew.Person",
+     "label": "p",
+     "with": [
+      [
+       "name",
+       "Ann"
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "link",
+     "source": "p",
+     "role": "friends",
+     "target": "p"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": null
+    },
+    {
+     "op": "engine-with",
+     "target": "p",
+     "with": [
+      [
+       "friends",
+       {
+        "list": [
+         "p"
+        ]
+       }
+      ]
+     ]
+    },
+    {
+     "op": "unlink",
+     "source": "p",
+     "role": "friends",
+     "target": "p"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "a_union_another_process_made_unbuildable_is_refused_at_its_import_round",
+   "database": "ew",
+   "module": "ew_base",
+   "source": null,
+   "file": true,
+   "steps": [
+    {
+     "op": "install",
+     "module": "ew_cyc_y"
+    },
+    {
+     "op": "other-writer-install",
+     "module": "ew_cyc_x"
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task19_fix1",
+   "name": "every_import_round_of_a_commit_meets_another_install",
+   "database": "ew",
+   "module": "ew_base",
+   "source": null,
+   "directory": "chain",
+   "file": true,
+   "steps": [
+    {
+     "op": "install",
+     "module": "ew_self"
+    },
+    {
+     "op": "other-writer-install",
+     "module": "ew_chain_1"
+    },
+    {
+     "op": "arm-chain"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "arm-chain",
+     "off": true
+    }
+   ]
   }
  ]
 }

@@ -516,6 +516,28 @@ case(F, "an_acceptance_policy_that_accepts_the_proposal_again", [
     {"op": "accept", "id": "d_p", "label": "d"},                                # transactions.py:3982
     commit()], policy="reentrant")
 
+SELF = {"module": "ew_self", "database": "ew", "source": None}
+case(F, "an_end_that_is_its_own_inverse_links_a_person_to_herself", [
+    {"op": "create", "type": "ew.Person", "label": "p", "with": [["name", "Ann"]]},
+    commit(), begin(None),
+    {"op": "link", "source": "p", "role": "friends", "target": "p"},             # entities.py:1466
+    commit(), begin(None),
+    {"op": "engine-with", "target": "p", "with": [["friends", {"list": ["p"]}]]},
+    {"op": "unlink", "source": "p", "role": "friends", "target": "p"},           # entities.py:1473
+    commit()], **SELF)
+
+FILE_EW = {"module": "ew_base", "database": "ew", "source": None, "file": True}
+case(F, "a_union_another_process_made_unbuildable_is_refused_at_its_import_round", [
+    {"op": "install", "module": "ew_cyc_y"},
+    {"op": "other-writer-install", "module": "ew_cyc_x"},
+    commit()], **FILE_EW)                                                              # transactions.py:4223
+case(F, "every_import_round_of_a_commit_meets_another_install", [
+    {"op": "install", "module": "ew_self"},
+    {"op": "other-writer-install", "module": "ew_chain_1"},
+    {"op": "arm-chain"},
+    commit(),                                                                          # transactions.py:4348
+    {"op": "arm-chain", "off": True}], directory="chain", **FILE_EW)
+
 if __name__ == "__main__":
     about = ("The refusal audit's cases of phase 5, Task 19 (tests/interop/rc6_refusal_map.tsv): each reaches, "
              "through the public write API, a refusal of proto_db v2.0.0rc6 that no earlier case or ported test "

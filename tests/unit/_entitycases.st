@@ -28,7 +28,7 @@ Import from: 'protobase/modules/acme_delivery'.
 Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
 
-Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls marks path held probes'
+Object subclass: #EntityCases instanceVariableNames: 'space db txs labels versions oids policy calls marks path held probes other named'
   classVariableNames: 'Patched'.
 
 "The name of the rc6 patch the running step applies (a step's 'patched', Task 16), nil outside one: a test that
@@ -63,7 +63,8 @@ EntityCases class >> run: aCasesPath cases: aCases in: aDirectory
     runner := ((case includesKey: 'earlier') or: [(case includesKey: 'seed_steps') or: [(case at: 'erp' ifAbsent: [false]) == true]])
       ifTrue: [self new _seed: aCasesPath case: (case at: 'name') directory: path
         database: (case at: 'database' ifAbsent: ['ew'])]
-      ifFalse: [((self new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
+      ifFalse: [(((self new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
+        _directory: (case at: 'directory' ifAbsent: [nil]))
         _setDirectory: path
         database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base'])].
     [outcomes := { case at: 'name'. (runner run: (case at: 'steps')) collect: [:outcome | self canonical: outcome] }]
@@ -77,7 +78,8 @@ EntityCases class >> prepared: aCasesPath case: aName in: aPath
   case := ((self json parse: aCasesPath asFileReference contents) at: 'cases') detect: [:each | (each at: 'name') = aName].
   runner := ((case includesKey: 'earlier') or: [(case includesKey: 'seed_steps') or: [(case at: 'erp' ifAbsent: [false]) == true]])
     ifTrue: [self new _seed: aCasesPath case: aName directory: aPath database: (case at: 'database' ifAbsent: ['ew'])]
-    ifFalse: [((self new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
+    ifFalse: [(((self new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
+      _directory: (case at: 'directory' ifAbsent: [nil]))
       _setDirectory: aPath
       database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base'])].
   runner run: (case at: 'steps').
@@ -187,9 +189,11 @@ EntityCases class >> _writeString: aString on: aStream
 
 EntityCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
   path := aPath.
-  space := held isNil
-    ifTrue: [PBObjectSpace storage: (PBFileStorage path: aPath)]
-    ifFalse: [PBObjectSpace storage: (PBFileStorage path: aPath) directory: self _withoutHeld].
+  space := named = 'chain'
+    ifTrue: [PBObjectSpace storage: (PBFileStorage path: aPath) directory: EwChainDirectory fresh]
+    ifFalse: [held isNil
+      ifTrue: [PBObjectSpace storage: (PBFileStorage path: aPath)]
+      ifFalse: [PBObjectSpace storage: (PBFileStorage path: aPath) directory: self _withoutHeld]].
   self _applyPolicy.
   db := space newDatabase: aDatabaseName.
   aModuleName isNil ifFalse: [db run: [:t | t installModule: aModuleName]].
@@ -219,6 +223,7 @@ EntityCases >> _setSteps
   ^ self.
 
 EntityCases >> close
+  other isNil ifFalse: [other close. other := nil].
   space close.
 
 "The case's database (Task 15: a schedule test runs its own threads over a space a seed wrote)."
@@ -230,6 +235,10 @@ EntityCases >> db
 "A case whose source is 'lazy:<module>' (Task 14) holds that module's code back until its import-code step: the
  space's module directory is every loaded module class but the held one's (PBModuleDirectory modules:), as rc6's
  MAPPING imports the module only at its install."
+"The case's 'directory' (Task 19 fix round 1): nil, the default; 'chain', an EwChainDirectory."
+EntityCases >> _directory: aNameOrNil
+  named := aNameOrNil.
+
 EntityCases >> _source: aSourceOrNil
   held := ((aSourceOrNil isString) and: [aSourceOrNil beginsWith: 'lazy:'])
     ifTrue: [aSourceOrNil copyFrom: 6 to: aSourceOrNil size] ifFalse: [nil].
@@ -248,6 +257,12 @@ EntityCases >> _codeLoaded
   held := nil.
   space := self _reopen: path.
   db := space openDatabase: name.
+
+"Another writer of the case's file space installs aModuleName and commits (Task 19 fix round 1): a space of its own
+ over the case's path and its space's module directory, opened at the first such install and closed with the case."
+EntityCases >> _otherWriterInstall: aModuleName
+  other isNil ifTrue: [other := PBObjectSpace storage: (PBFileStorage path: path) directory: space moduleDirectory].
+  (other openDatabase: db name) run: [:t | t installModule: aModuleName].
 
 "The space at aPath opened again over the image's directory (import-code); a mode's runner opens its own kind."
 EntityCases >> _reopen: aPath
@@ -1047,6 +1062,16 @@ EntityCases >> step: aStep
     s describe: 'ew.Shop'.
     ^ Dictionary new at: 'rows' put: (rows collect: [:row | self form: row]) asArray; yourself].
   op = 'install' ifTrue: [tr installModule: (aStep at: 'module'). ^ nil].
+  "another writer of the case's file space installs the module and commits: a space of its own over the path, on
+   the module directory of the case's space (rc6: a process of its own, Task 19 fix round 1)"
+  op = 'other-writer-install' ifTrue: [self _otherWriterInstall: (aStep at: 'module'). ^ nil].
+  "each lookup of an ew_chain_<k> module in the case's EwChainDirectory has another writer install ew_chain_<k+1>
+   (rc6: each import of its Python module)"
+  op = 'arm-chain' ifTrue: [
+    EwChainDirectory hook: ((aStep at: 'off' ifAbsent: [false])
+      ifTrue: [nil]
+      ifFalse: [[:k | self _otherWriterInstall: 'ew_chain_' , (k + 1) printString]]).
+    ^ nil].
   op = 'installed' ifTrue: [
     ^ ((tr installedModules collect: [:m | m asString]) asArray asSortedCollection: [:x :y | x <= y]) asArray].
   op = 'element' ifTrue: [| entity element |

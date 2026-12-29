@@ -10,7 +10,9 @@
    1. refuse, with the counterpart class of rc6's (Rc6Refusal counterpartOf:) and rc6's text as protoBaseST gives
       it (Rc6Refusal expectedText:, through tests/interop/rc6_refusal_texts.tsv);
    2. write nothing: the dump of the space (PBNotation dumpSpace:to:, every database at its current version, the
-      root record included) is the same text after the step as before it, and the transaction the step ran in
+      root record included) is the same text after the step as before it; when another writer of the space
+      committed during the step (Task 19 fix round 1, other-writer-install), the root file holds the very bytes its
+      last commit left (the dump is a function of the root), and the transaction the step ran in
       holds the same writes (its root and cell writes, the field versions it bound, the cells its semantic
       operations touched, its installs, statements and reports: each the identical value, or a map of identical
       values) as before it, but for the statements rc6 itself left pending before it refused (the recorded
@@ -22,7 +24,7 @@ Import from: 'protobase'.
 Import from: '_entitycases'.
 Import from: '_keytokenpatch'.
 
-EntityCases subclass: #RefusalProbe instanceVariableNames: 'points results dumpPath'.
+EntityCases subclass: #RefusalProbe instanceVariableNames: 'points results dumpPath otherRoot'.
 
 "The step indexes (0-based, as the recorded set counts them) to probe, and where the dumps are written."
 RefusalProbe >> points: aDictionary dump: aPath
@@ -32,6 +34,15 @@ RefusalProbe >> points: aDictionary dump: aPath
 
 RefusalProbe >> results
   ^ results asArray.
+
+"Another writer's install, then the bytes of the root file it left: what a step during which it committed is
+ compared with (the step's own writes come after it)."
+RefusalProbe >> _otherWriterInstall: aModuleName
+  super _otherWriterInstall: aModuleName.
+  otherRoot := self _rootBytes.
+
+RefusalProbe >> _rootBytes
+  ^ (path , '/' , PBFileStorage rootFileName) asFileReference binaryContents.
 
 RefusalProbe >> _dump
   PBNotation dumpSpace: space to: dumpPath.
@@ -96,6 +107,7 @@ RefusalProbe >> run: aSteps
         old := txs at: name ifAbsent: [nil].
         (old notNil and: [old isActive not]) ifTrue: [old := nil].
         before := { self _dump. old isNil ifTrue: [nil] ifFalse: [self _writesOf: old] }.
+        otherRoot := nil.
         outcome := [self _outcomeOf: aStep] on: Error do: [:e | (e isKindOf: PBDBError) ifTrue: [e pass].
           e return: (Dictionary new at: 'error' put: e class name , ': ' , e messageText printString; yourself)].
         tr := txs at: name ifAbsent: [nil].
@@ -111,7 +123,10 @@ RefusalProbe >> run: aSteps
                 ~= (EntityCases _unordered: (Rc6Refusal expectedText: (expected at: 'text')))]) ifTrue: [
               difference := 'text ' , (refusal at: 'text') printString , ', rc6 '
                 , (Rc6Refusal expectedText: (expected at: 'text')) printString]].
-        (difference isNil and: [after ~= before first]) ifTrue: [difference := 'the space''s dump changed'].
+        (difference isNil and: [otherRoot isNil and: [after ~= before first]]) ifTrue: [
+          difference := 'the space''s dump changed'].
+        (difference isNil and: [otherRoot notNil and: [self _rootBytes ~= otherRoot]]) ifTrue: [
+          difference := 'the root changed after the other writer''s last commit'].
         (difference isNil and: [(aStep at: 'op') ~= 'commit' and: [tr notNil and: [tr isActive]]]) ifTrue: [
           old == tr
             ifTrue: [difference := self _difference: before last from: (self _writesOf: tr)
@@ -157,7 +172,8 @@ byCase do: [:entry | | r path case runner file |
   casesRun := casesRun + 1.
   runner := ((case includesKey: 'earlier') or: [(case includesKey: 'seed_steps') or: [(case at: 'erp' ifAbsent: [false]) == true]])
     ifTrue: [RefusalProbe new _seed: file case: (case at: 'name') directory: path database: (case at: 'database' ifAbsent: ['ew'])]
-    ifFalse: [((RefusalProbe new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
+    ifFalse: [(((RefusalProbe new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
+      _directory: (case at: 'directory' ifAbsent: [nil]))
       _setDirectory: path database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base'])].
   runner points: (entry at: 3) dump: path , '.dump.json'.
   [[runner run: (case at: 'steps')] ensure: [runner close]]
