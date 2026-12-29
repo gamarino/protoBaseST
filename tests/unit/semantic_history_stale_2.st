@@ -1,7 +1,7 @@
 "EXPECT: ok 5"
-"The semantic history experiment over every enabled write, group mode with the stale pre-pass, part 2 of 2 (phase 5, Task 18; decision
- P5-45): the seeded concurrent histories of tests/fixtures/semantic_history_cases.json at the odd (part 1) or even
- (part 2) positions, each run over a space in the group mode with the stale pre-pass (_task18modes.st's StaleHistoryGroupCases: every
+"The semantic history experiment over every enabled write, group mode with the stale pre-pass, part 2 of 3 (phase 5, Task 18; decision
+ P5-45): the seeded concurrent histories of tests/fixtures/semantic_history_cases.json at the positions p (counted from 1) with
+ p modulo 3 = 2, each run over a space in the group mode with the stale pre-pass (_task18modes.st's StaleHistoryGroupCases: every
  pre-pass reads its transaction's snapshot as R0, so a commit another transaction overtook meets that commit in its
  round's delta validation under the space root, the group mode's own conflict check, never in the pre-pass). Three judgments (tests/unit/_task18modes.st): every step answers or refuses as
  proto_db v2.0.0rc6's does; the semantic serial model, the transactions that committed run one after the other in
@@ -23,7 +23,7 @@ scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scra
 scratch asFileReference ensureCreateDirectory.
 tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/semantic-history-stale-2.XXXXXX' }) output trimSeparators.
 runners := OrderedCollection new.
-result := SemanticSerialModel check: StaleHistoryGroupCases cases: (SemanticSerialModel casesPart: 2 of: 2) in: tree
+result := SemanticSerialModel check: StaleHistoryGroupCases cases: (SemanticSerialModel casesPart: 2 of: 3) in: tree
   prepare: [:runner | runners add: runner].
 (SemanticSerialModel summaryOf: result) do: [:line | line displayNl].
 c that: 'every step of the group-mode histories (part 2) answers or refuses as rc6''s does [stale group]'
@@ -32,8 +32,8 @@ c that: 'each group-mode history (part 2) gives the outcomes of its serial histo
   is: (result at: #serial) equals: #().
 c that: 'rc6 answers the serial histories (part 2) as protoBaseST does [stale group]'
   is: (result at: #serialRc6) equals: #().
-c that: 'part 2 runs the 13 cases the fixture places in it, and at least one commits two or more transactions [stale group]'
-  is: { (result at: #cases) size. ((result at: #committed) values anySatisfy: [:x | x size >= 2]) } equals: #(13 true).
-c that: 'in every case of part 2, at least one commit met the stale pre-pass and was validated in its round [stale group]'
-  is: ((runners collect: [:r | r forced]) asArray select: [:n | n = 0]) equals: #().
+c that: 'part 2 runs the 11 cases the fixture places in it, and at least one commits two or more transactions [stale group]'
+  is: { (result at: #cases) size. ((result at: #committed) values anySatisfy: [:x | x size >= 2]) } equals: #(11 true).
+c that: 'in every case of part 2, at least one overtaken commit was validated by its round''s delta check under the space root [stale group]'
+  is: ((runners collect: [:r | r overtakenDeltas]) asArray select: [:n | n = 0]) equals: #().
 c report displayNl.

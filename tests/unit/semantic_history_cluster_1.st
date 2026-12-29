@@ -1,7 +1,7 @@
 "EXPECT: ok 4"
-"The semantic history experiment over every enabled write, cluster mode, part 1 of 2 (phase 5, Task 18; decision
- P5-45): the seeded concurrent histories of tests/fixtures/semantic_history_cases.json at the odd (part 1) or even
- (part 2) positions, each run over node n0 of a three-node in-process cluster (CommitKit heldClockOptions: no outcome depends on the machine's load). Three judgments (tests/unit/_task18modes.st): every step answers or refuses as
+"The semantic history experiment over every enabled write, cluster mode, part 1 of 3 (phase 5, Task 18; decision
+ P5-45): the seeded concurrent histories of tests/fixtures/semantic_history_cases.json at the positions p (counted from 1) with
+ p modulo 3 = 1, each run over node n0 of a three-node in-process cluster (CommitKit heldClockOptions: no outcome depends on the machine's load). Three judgments (tests/unit/_task18modes.st): every step answers or refuses as
  proto_db v2.0.0rc6's does; the semantic serial model, the transactions that committed run one after the other in
  commit order over a new standalone space, gives the same outcome at every step it keeps (a lost update or a stale
  read that commits is a difference); and rc6 runs the same serial histories with the same outcomes. Prints, per case,
@@ -20,7 +20,7 @@ scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
 scratch asFileReference ensureCreateDirectory.
 tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/semantic-history-cluster-1.XXXXXX' }) output trimSeparators.
-result := SemanticSerialModel check: MigrationClusterCases in: tree part: 1 of: 2.
+result := SemanticSerialModel check: MigrationClusterCases in: tree part: 1 of: 3.
 (SemanticSerialModel summaryOf: result) do: [:line | line displayNl].
 c that: 'every step of the cluster-mode histories (part 1) answers or refuses as rc6''s does [cluster]'
   is: ((result at: #cases) isEmpty ifTrue: [#('no case ran')] ifFalse: [result at: #rc6]) equals: #().
@@ -28,6 +28,6 @@ c that: 'each cluster-mode history (part 1) gives the outcomes of its serial his
   is: (result at: #serial) equals: #().
 c that: 'rc6 answers the serial histories (part 1) as protoBaseST does [cluster]'
   is: (result at: #serialRc6) equals: #().
-c that: 'part 1 runs the 13 cases the fixture places in it, and at least one commits two or more transactions [cluster]'
-  is: { (result at: #cases) size. ((result at: #committed) values anySatisfy: [:x | x size >= 2]) } equals: #(13 true).
+c that: 'part 1 runs the 12 cases the fixture places in it, and at least one commits two or more transactions [cluster]'
+  is: { (result at: #cases) size. ((result at: #committed) values anySatisfy: [:x | x size >= 2]) } equals: #(12 true).
 c report displayNl.

@@ -159,14 +159,14 @@ Not tested, or not proven:
   decision P5-45). The 22 rows of rc6's `test_semantic_history_verifier.py` pass
   (`tests/unit/semantic_history_verifier.st`). rc6's own verifier and reconciliation accept the histories protoBaseST
   writes, with identical dumps (`tests/interop/semantic_history_crossed.sh`). The history verifier is tested only
-  against defects planted in the stored data by raw writes, never against an engine defect. Twenty-six seeded
-  concurrent histories, two for each of thirteen families of enabled writes, run in three modes: the group mode, the
+  against defects planted in the stored data by raw writes, never against an engine defect. Thirty-four seeded
+  concurrent histories, two for each of seventeen families of enabled writes, run in three modes: the group mode, the
   group mode with a stale pre-pass (each round's delta validation meets the conflicts) and the cluster mode. Each
   history is judged three ways: step by step against rc6, against its serial history in commit order, and through
-  rc6's run of that serial history (`semantic_history_{group,stale,cluster}_{1,2}.st`). The plants
+  rc6's run of that serial history (`semantic_history_{group,stale,cluster}_{1,2,3}.st`). The plants
   `{#unrecorded. #cell}`, `{#unrecorded. #root}` and `{#deltaBlind. #cell}` turn the first two judgments red
   (`semantic_history_plants.st`). Not tested: longer or free-running schedules over these families (each history has
-  three to five transactions, ordered by its steps); the standalone mode of the families (their single-writer
+  two to five transactions, ordered by its steps); the standalone mode of the families (their single-writer
   outcomes are the earlier tasks' cases); and the plant `{#lostIntentions}`, which no semantic history reaches,
   because no semantic write reapplies a linked-collection intention here (`serializability_plants.st` keeps it).
   The credit experiment's timings support no performance claim.

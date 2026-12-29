@@ -248,8 +248,8 @@ towards 0.7.0. Entries are per task, newest first.
   (`tests/unit/_semantic_serial_model.st`), and the 22 rows of `test_semantic_history_verifier.py` pass. rc6's
   verifier, `verify_history` and `reconcile` accept the histories protoBaseST writes
   (`tests/interop/semantic_history_crossed.sh`). The history verifier is shown to find violations and mismatches
-  that raw writes plant in the stored data; it is not run against an engine defect. Twenty-six seeded concurrent
-  histories cover thirteen families of enabled writes (`tests/fixtures/semantic_history_cases.json`, pinned). They
+  that raw writes plant in the stored data; it is not run against an engine defect. Thirty-four seeded concurrent
+  histories cover seventeen families of enabled writes (`tests/fixtures/semantic_history_cases.json`, pinned). They
   run in the group mode, in the group mode with a stale pre-pass (so each round's own delta validation meets the
   conflicts) and in the cluster mode. Each history is judged three ways: against rc6, against its serial history in
   commit order (the semantic serial model, `tests/unit/_task18modes.st`), and through rc6's run of that serial

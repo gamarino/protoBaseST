@@ -2748,7 +2748,7 @@ group or cluster, and a dump of the space), and answers the exit status (0 verif
 histories of `tests/fixtures/semantic_history_cases.json` and answers three lists of differences: each step
 against rc6, the history against its serial history (the committed transactions in commit order), and rc6's run
 of the serial histories.
-Tests: `tests/unit/semantic_history_verifier.st`, `semantic_history_{group,stale,cluster}_{1,2}.st`,
+Tests: `tests/unit/semantic_history_verifier.st`, `semantic_history_{group,stale,cluster}_{1,2,3}.st`,
 `semantic_history_plants.st` and `tests/interop/semantic_history_crossed.sh`.
 
 | Key | Task | rc6 check |

@@ -29,7 +29,7 @@ cases := SemanticSerialModel cases.
 c that: 'the semantic history cases hold the pinned count and SHA-256'
   is: { ((EntityCases json parse: cases asFileReference contents) at: 'cases') size.
     cases asFileReference binaryContents sha256 hex asLowercase }
-  equals: #(26 '505d647516cf772fb473660f0690ea1226414117ab9b713bf1dafeeaffd5df7b').
+  equals: #(34 '23858f06605e0504e96272c4456034b1df5fd7e69054e02831bce5e5a0ff698d').
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 9 checks not run' displayNl.
   Smalltalk exit: 0].

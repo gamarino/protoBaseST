@@ -200,12 +200,19 @@ PlantedHistoryGroupCases >> plant: aPlantOrNil
  commit in its round's delta validation, never in the pre-pass: the group mode's own conflict check runs on every
  history, with no thread and no timing (semantic_history_stale_*.st; the plant {#deltaBlind. #cell} of
  semantic_history_plants.st blinds exactly that check). forced answers how many pre-passes were made stale."
-StampGroupSpace subclass: #StaleHistoryGroupSpace instanceVariableNames: 'forced'.
+StampGroupSpace subclass: #StaleHistoryGroupSpace instanceVariableNames: 'forced stalePrepasses overtakenDeltas'.
 StaleHistoryGroupSpace >> _newRunner
   forced := Atom on: 0.
+  stalePrepasses := Atom on: #().
+  overtakenDeltas := Atom on: 0.
   ^ super _newRunner.
 StaleHistoryGroupSpace >> forced
   ^ forced isNil ifTrue: [0] ifFalse: [forced value].
+"How many delta validations in a round checked a commit whose pre-pass read its stale snapshot: the in-round
+ conflict checks of overtaken commits, counted from the engine's own trace events (#prepass, then #delta, of one
+ transaction), not from the reads of the published root."
+StaleHistoryGroupSpace >> overtakenDeltas
+  ^ overtakenDeltas isNil ifTrue: [0] ifFalse: [overtakenDeltas value].
 StaleHistoryGroupSpace >> _publishedRecordFor: aTransaction
   | p |
   aTransaction _snapshotPointer isNil ifTrue: [^ super _publishedRecordFor: aTransaction].
@@ -213,6 +220,20 @@ StaleHistoryGroupSpace >> _publishedRecordFor: aTransaction
   p = (super _publishedRecordFor: aTransaction) pointer ifTrue: [^ super _publishedRecordFor: aTransaction].
   forced swap: [:n | n + 1].
   ^ PBRootRecord segment: p segmentBytes offset: p offset epoch: 0.
+"The engine traces a pre-pass with the root it read ({ #prepass. transaction. pointer }) and, under the space root, a
+ delta validation ({ #delta. transaction. ... }). A pre-pass is stale when the root it read is the transaction's own
+ snapshot while a newer root is published; a delta validation of such a transaction is counted. Only atom swaps run
+ here (the #delta event comes with the space root held)."
+StaleHistoryGroupSpace >> _traceCommit: anEvent
+  | tx |
+  super _traceCommit: anEvent.
+  stalePrepasses isNil ifTrue: [^ self].
+  tx := anEvent at: 2.
+  (anEvent first = #prepass and: [(anEvent at: 3) = tx _snapshotPointer
+      and: [(anEvent at: 3) ~= storage readRoot pointer]])
+    ifTrue: [stalePrepasses swap: [:all | all copyWith: tx]. ^ self].
+  (anEvent first = #delta and: [stalePrepasses value includes: tx])
+    ifTrue: [overtakenDeltas swap: [:n | n + 1]].
 
 PlantedHistoryGroupCases subclass: #StaleHistoryGroupCases.
 StaleHistoryGroupCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
@@ -223,7 +244,8 @@ StaleHistoryGroupCases >> _setDirectory: aPath database: aDatabaseName module: a
   db := space newDatabase: aDatabaseName.
   aModuleName isNil ifFalse: [db run: [:t | t installModule: aModuleName]].
   ^ self _setSteps.
-"How many commits of the history met the stale pre-pass (the rounds that validated a commit another transaction
- had overtaken)."
 StaleHistoryGroupCases >> forced
   ^ space forced.
+"How many in-round delta validations checked a commit another transaction had overtaken (StaleHistoryGroupSpace)."
+StaleHistoryGroupCases >> overtakenDeltas
+  ^ space overtakenDeltas.

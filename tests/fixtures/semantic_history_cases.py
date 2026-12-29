@@ -8,12 +8,13 @@ tests/interop/py_rc6_entity_writes.py (rc6) and tests/unit/_entitycases.st (prot
 serial model of tests/unit/_task18modes.st.
 
 Each family of writes has a world (committed setup steps, over the module and source a case names, as the other case
-files) and three or four transactions, each a list of steps. A case is one seeded schedule of them: every transaction
+files), two to five transactions, each a list of steps, and, for some families, the pairs of transactions meant to
+contend (the seeds are chosen so that both transactions of every pair begin before either commits). A case is one seeded schedule of them: every transaction
 is a sequence begin, its steps, commit, under its own label (tx "a", "b", ...), and the schedule is a random merge of
 those sequences drawn from random.Random(seed) (each sequence keeps its own order; one transaction may open, read and
 write while another commits, which is what makes the histories concurrent). The observation steps run after the last
 commit in a transaction of their own. A case records 'seed', 'schedule' [first, end) (the indices of the scheduled
-steps) and 'txs' (the labels), so the serial model can rebuild the serial history of the transactions that committed,
+steps), 'txs' (the labels) and 'pairs' (the intended contending pairs, by label), so the serial model can rebuild the serial history of the transactions that committed,
 in commit order, from the outcomes alone.
 """
 import json
@@ -82,6 +83,9 @@ VISIT = [{"name": "day", "kind": "field", "value_type": "date", "required": True
          {"name": "minutes", "kind": "field", "value_type": "int"}]
 SALES = {"module": "acme_sales", "source": "kit:acme_sales", "database": "db"}
 LC = {"module": "acme_lc", "source": "acme_lifecycle", "database": "lc"}
+UML = {"module": "acme_uml", "source": "acme_uml", "database": "uml"}
+RULES = {**SALES, "source": ["kit:acme_sales", "acme_rules"]}
+RULES_WORLD = [{"op": "install", "module": "acme_rules"}, commit()] + cells_seed()
 
 # family: (what it writes, world, kwargs, transactions, observation)
 FAMILIES = [
@@ -159,50 +163,67 @@ FAMILIES = [
      [{"op": "stored", "target": "i0", "attr": "title"}, {"op": "stored", "target": "i0", "attr": "label"},
       {"op": "stored", "target": "i1", "attr": "title"}, {"op": "migration-state", "id": "m"},
       {"op": "statements", "kind": "migration"}]),
-    ("rule_statements", "rule statements and an audit (Task 12's writes): a rule level accepted and a rule exception "
-     "and a verified query proposed, against a write the level covers, an audit of a rule and a violating write of "
-     "its family",
-     [{"op": "install", "module": "acme_rules"}, commit()] + cells_seed()
-     + [begin(), {"op": "propose", "kind": "rule_level", "subject": "acme.sales.Customer.limit_cap",
-                  "value": "described", "label": "lvl_p"}, commit()],
-     {**SALES, "source": ["kit:acme_sales", "acme_rules"]},
+    ("rule_level_write", "a rule level accepted (Task 12's rule statements) against a write of the customer the level "
+     "covers",
+     RULES_WORLD + [begin(), {"op": "propose", "kind": "rule_level", "subject": "acme.sales.Customer.limit_cap",
+                              "value": "described", "label": "lvl_p"}, commit()],
+     RULES,
      [[{"op": "accept", "id": "lvl_p", "label": "lvl"}],
-      [read("bob", "credit_limit"), update("bob", credit_limit=dec("9000"))],
-      [{"op": "audit", "rule": RULE}],
-      [read("gadget", "list_price"), update("gadget", list_price=dec("0"))],
-      [{"op": "propose", "kind": "rule_exception", "subject": RULE, "value": [{"name_of": "widget"}, "legacy"],
+      [read("bob", "credit_limit"), update("bob", credit_limit=dec("9000"))]],
+     [{"op": "describe", "type": "acme.sales.Customer", "constraint": "limit_cap", "key": "level"},
+      read("bob", "credit_limit"), {"op": "statements", "kind": "rule_level"}],
+     [(0, 1)]),
+    ("audit_write", "an audit of a rule (Task 12) against a violating write of the rule's family",
+     RULES_WORLD, RULES,
+     [[{"op": "audit", "rule": RULE}],
+      [read("gadget", "list_price"), update("gadget", list_price=dec("0"))]],
+     [read("gadget", "list_price"), {"op": "reports"}],
+     [(0, 1)]),
+    ("rule_proposals", "a rule exception for one product and a verified query proposed against a write of that "
+     "product that the exception covers",
+     RULES_WORLD, RULES,
+     [[{"op": "propose", "kind": "rule_exception", "subject": RULE, "value": [{"name_of": "widget"}, "legacy"],
         "cells": True, "label": "x_p"},
        {"op": "propose", "kind": "verified_query", "subject": "acme.sales.Order",
-        "value": {"question": "q", "tree": {"from": ["root", "orders"]}}}]],
-     [{"op": "describe", "type": "acme.sales.Customer", "constraint": "limit_cap", "key": "level"},
-      read("bob", "credit_limit"), read("gadget", "list_price"), {"op": "reports"},
-      {"op": "statements", "kind": "rule_level"}, {"op": "statements", "kind": "rule_exception"}]),
-    ("statement_lifecycle", "a statement's replacement and retraction against each other, and a proposal withdrawn "
-     "while it is accepted",
-     [{"op": "install", "module": "acme_rules"}, commit()] + cells_seed()
-     + [begin(), {"op": "propose", "kind": "rule_level", "subject": "acme.sales.Customer.limit_cap",
-                  "value": "described", "label": "lvl_p"}, commit(),
-        begin(), {"op": "accept", "id": "lvl_p", "label": "lvl"}, commit(),
-        begin(), {"op": "propose", "kind": "rule_exception", "subject": RULE,
-                  "value": [{"name_of": "widget"}, "legacy"], "cells": True, "label": "x_p"}, commit()],
-     {**SALES, "source": ["kit:acme_sales", "acme_rules"]},
+        "value": {"question": "q", "tree": {"from": ["root", "orders"]}}}],
+      [read("widget", "list_price"), update("widget", list_price=dec("0"))]],
+     [read("widget", "list_price"), {"op": "statements", "kind": "rule_exception"},
+      {"op": "statements", "kind": "verified_query"}],
+     [(0, 1)]),
+    ("statement_retract_replace", "the retraction and the replacement of one statement in force, against each other",
+     RULES_WORLD + [begin(), {"op": "propose", "kind": "rule_level", "subject": "acme.sales.Customer.limit_cap",
+                              "value": "described", "label": "lvl_p"}, commit(),
+                    begin(), {"op": "accept", "id": "lvl_p", "label": "lvl"}, commit()],
+     RULES,
      [[{"op": "retract", "id": "lvl", "reason": "unused"}],
-      [{"op": "replace", "id": "lvl", "value": "audited", "reason": "stricter"}],
-      [{"op": "withdraw", "id": "x_p", "reason": "unused"}],
-      [{"op": "accept", "id": "x_p", "label": "x"}]],
+      [{"op": "replace", "id": "lvl", "value": "audited", "reason": "stricter"}]],
      [{"op": "describe", "type": "acme.sales.Customer", "constraint": "limit_cap", "key": "level"},
-      {"op": "statements", "kind": "rule_level"}, {"op": "statements", "kind": "rule_exception"}]),
-    ("d84_types", "a complete tighten against a direct instance, two reclassifications into disjoint types, and "
-     "creates of a complete and an abstract type",
-     [begin(), create("acme.uml.Vehicle", "v", name="v"), commit()],
-     {"module": "acme_uml", "source": "acme_uml", "database": "uml"},
+      {"op": "statements", "kind": "rule_level"}],
+     [(0, 1)]),
+    ("statement_withdraw_accept", "the withdrawal and the acceptance of one proposal, against each other",
+     RULES_WORLD + [begin(), {"op": "propose", "kind": "rule_exception", "subject": RULE,
+                              "value": [{"name_of": "widget"}, "legacy"], "cells": True, "label": "x_p"}, commit()],
+     RULES,
+     [[{"op": "withdraw", "id": "x_p", "reason": "unused"}],
+      [{"op": "accept", "id": "x_p", "label": "x"}]],
+     [{"op": "statements", "kind": "rule_exception"}],
+     [(0, 1)]),
+    ("d84_complete_tighten", "a complete tighten against a direct instance of the type, and creates of a complete and "
+     "an abstract type",
+     [begin(), create("acme.uml.Vehicle", "v", name="v"), commit()], UML,
      [[{"op": "promote", "subject": "acme.uml.Player", "reason": "audited", "to": {"complete": True}}],
       [create("acme.uml.Player", name="late")],
-      [{"op": "reclassify", "target": "v", "type": "acme.uml.Car"}],
-      [{"op": "reclassify", "target": "v", "type": "acme.uml.Truck"}],
       [create("acme.uml.Shape", label="blob"), create("acme.uml.Circle", label="sun"), create("acme.uml.Concept")]],
-     [{"op": "record-type", "target": "v"}, {"op": "entity-key", "type": "acme.uml.Player", "key": "complete"},
-      {"op": "query", "from": ["extent", "acme.uml.Shape"], "select": ["label"]}]),
+     [{"op": "entity-key", "type": "acme.uml.Player", "key": "complete"},
+      {"op": "query", "from": ["extent", "acme.uml.Player"], "select": ["name"]},
+      {"op": "query", "from": ["extent", "acme.uml.Shape"], "select": ["label"]}],
+     [(0, 1)]),
+    ("d84_disjoint", "two reclassifications of one vehicle into the disjoint types Car and Truck, against each other",
+     [begin(), create("acme.uml.Vehicle", "v", name="v"), commit()], UML,
+     [[{"op": "reclassify", "target": "v", "type": "acme.uml.Car"}],
+      [{"op": "reclassify", "target": "v", "type": "acme.uml.Truck"}]],
+     [{"op": "record-type", "target": "v"}],
+     [(0, 1)]),
     ("d84_bounds_enumerations", "two unlinks that together break a 2..5 bound, and an enforced enumeration's value",
      [begin(), create("acme.uml.Team", "t", name="t")]
      + [create("acme.uml.Player", f"p{i}", name=f"p{i}", team=ref("t")) for i in range(3)] + [commit()],
@@ -230,40 +251,65 @@ def schedule(transactions, seed):
     return labels, out
 
 
-def overlapping(scheduled):
-    """Whether some transaction commits while another is open: a begin of X, then the commit of Y, then X's commit."""
+def spans(scheduled):
+    """Each transaction's label -> (index of its begin, index of its commit) in the schedule."""
     opened, closed = {}, {}
     for i, step in enumerate(scheduled):
         (opened if step["op"] == "begin" else closed if step["op"] == "commit" else {})[step["tx"]] = i
-    return any(opened[x] < closed[y] < closed[x] for x in opened for y in opened if x != y)
+    return {tx: (opened[tx], closed[tx]) for tx in opened}
 
 
-def seeds(transactions):
-    """The first SEEDS_PER_FAMILY seeds from FIRST_SEED whose schedule overlaps (a serial schedule shows nothing)."""
+def overlapping(scheduled):
+    """Whether some transaction commits while another is open: a begin of X, then the commit of Y, then X's commit."""
+    at = spans(scheduled)
+    return any(at[x][0] < at[y][1] < at[x][1] for x in at for y in at if x != y)
+
+
+def contending(scheduled, pairs):
+    """Whether every intended pair overlaps: both transactions have begun before either commits."""
+    at = spans(scheduled)
+    return all(max(at[x][0], at[y][0]) < min(at[x][1], at[y][1]) for x, y in pairs)
+
+
+def labels_of(pairs):
+    return [(chr(ord("a") + x), chr(ord("a") + y)) for x, y in pairs]
+
+
+def seeds(transactions, pairs):
+    """The first SEEDS_PER_FAMILY seeds from FIRST_SEED whose schedule overlaps (a serial schedule shows nothing) and,
+    when the family names its intended contending pairs, in which every pair contends."""
     found, seed = [], FIRST_SEED
     while len(found) < SEEDS_PER_FAMILY:
-        if overlapping(schedule(transactions, seed)[1]):
+        scheduled = schedule(transactions, seed)[1]
+        if overlapping(scheduled) and (not pairs or contending(scheduled, labels_of(pairs))):
             found.append(seed)
         seed += 1
+        if seed > FIRST_SEED + 10000:
+            raise SystemExit("no seed makes every intended pair contend")
     return found
 
 
-for family, about, world, kwargs, transactions, observation in FAMILIES:
-    for seed in seeds(transactions):
+for family, about, world, kwargs, transactions, observation, *rest in FAMILIES:
+    pairs = rest[0] if rest else []
+    for seed in seeds(transactions, pairs):
         labels, scheduled = schedule(transactions, seed)
         steps = world + scheduled + [begin(None)] + observation
         CASES.append({"group": GROUP, "name": f"{family}_seed_{seed}", **kwargs, "family": family, "about": about,
-                      "seed": seed, "txs": labels, "schedule": [len(world), len(world) + len(scheduled)],
-                      "steps": steps})
+                      "seed": seed, "txs": labels, "pairs": [list(p) for p in labels_of(pairs)],
+                      "schedule": [len(world), len(world) + len(scheduled)], "steps": steps})
 
 
 if __name__ == "__main__":
     about = ("The seeded concurrent histories of the semantic history experiment of phase 5, Task 18, one family of "
              "enabled writes each (entity create, update, relate under a key, reclassify; intents and lifecycles; "
              "statements and accept, data extensions; notes; rules and promotion; data types; migrations and "
-             "backfill; the D84 bounds and enumerations; rule statements and an audit; a statement's replacement, "
-             "retraction and withdrawal; the D84 abstract, complete and disjoint types), two seeds a family (the first two from 1801 whose schedule overlaps: "
-             "some transaction commits while another is open). Each case's 'schedule' [first, end) "
+             "backfill; the D84 bounds and enumerations; a rule level against a write it covers; an audit against "
+             "a write of its rule's family; rule proposals; a statement's "
+             "retraction against its replacement; a proposal's withdrawal against its acceptance; the D84 complete "
+             "tighten; the D84 disjoint types), two seeds a family: the first two from 1801 whose schedule overlaps "
+             "(some transaction commits while another is open) and, for a family with intended contending 'pairs', "
+             "in which both transactions of every pair have begun before either commits. Each case's 'schedule' "
+             "[first, end) "
              "holds the scheduled steps, a seeded merge of its transactions 'txs' (each begin, steps, commit under its "
              "own tx label); the observation follows. Run by tests/interop/py_rc6_entity_writes.py (rc6) and "
              "tests/unit/_entitycases.st (protoBaseST), compared step by step, and judged by the serial model of "
