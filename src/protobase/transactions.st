@@ -1296,11 +1296,15 @@ PBTransaction >> _root
  kept; a transaction that installs modules resolves through the registry of its pending list instead (built by
  installModule:, rc6 _resolution_registry). Usable after the transaction ended."
 PBTransaction >> registry
-  | names found state |
+  ^ self _registryFor: installs value.
+
+"The registry this transaction resolves through when its pending installs are anInstallState (registry reads the
+ current one; the pending model is composed for the state it is kept for, PBSemanticStore)."
+PBTransaction >> _registryFor: anInstallState
+  | names found |
   "A transaction that installs modules resolves through the registry of its own pending list, validated by its
    last install that added modules (rc6 _resolution_registry, keyed on the number of installs)."
-  state := installs value.
-  state additions isEmpty ifFalse: [^ state registry].
+  anInstallState additions isEmpty ifFalse: [^ anInstallState registry].
   found := resolved.
   found isNil ifFalse: [^ found].
   names := PBRegistryRoots listedModulesIn: objects.

@@ -95,39 +95,45 @@ PBSemanticStore class >> verifiedModelOf: aSnapshot
  commit merges no registry root and changes no statement in force, or one whose installs write no catalog and whose
  statements change nothing in force)."
 PBSemanticStore class >> _pendingVerifiedModelOf: aSnapshot
-  | transaction installState statementItems kept model |
+  | transaction installState statementState kept model |
   transaction := aSnapshot _transactionOrNil.
   transaction isNil ifTrue: [^ nil].
   installState := transaction _installState.
-  statementItems := transaction _statementState items.
-  (installState isPending or: [transaction _statementState changes]) ifFalse: [^ nil].
+  statementState := transaction _statementState.
+  (installState isPending or: [statementState changes]) ifFalse: [^ nil].
   "A function of the version read and the two immutable pending states: composed and verified once per pending
-   state, not at every read of a write (Task 14 fix round 1: a create after an accept read it a dozen times)."
-  kept := transaction _pendingModelFor: installState items: statementItems.
+   state, not at every read of a write (Task 14 fix round 1: a create after an accept read it a dozen times). The
+   model is composed from the very states it is kept for (final review F11), never from a second read of them."
+  kept := transaction _pendingModelFor: installState items: statementState items.
   kept isNil ifFalse: [^ kept].
-  model := self _composePendingModelOf: aSnapshot transaction: transaction.
+  model := self _composePendingModelOf: aSnapshot transaction: transaction installs: installState
+    statements: statementState.
   model isNil ifTrue: [^ nil].
-  ^ transaction _keepPendingModel: model for: installState items: statementItems.
+  ^ transaction _keepPendingModel: model for: installState items: statementState items.
 
-PBSemanticStore class >> _composePendingModelOf: aSnapshot transaction: transaction
-  | listed stored items merged pending changes |
-  pending := transaction _installState isPending.
-  changes := transaction _statementState changes.
-  listed := self listedModulesOf: aSnapshot.
+"The verified model the commit of aTransaction would write, composed from anInstallState and aStatementState, the
+ pending states _pendingVerifiedModelOf: keys it on: the modules listed and the registry they resolve through are
+ those of anInstallState (PBTransaction >> _installedNamesIn:, _registryFor:), the pending statements those of
+ aStatementState."
+PBSemanticStore class >> _composePendingModelOf: aSnapshot transaction: aTransaction installs: anInstallState statements: aStatementState
+  | listed stored items merged registry |
+  aTransaction _activeState.
+  listed := aTransaction _installedNamesIn: anInstallState.
+  registry := aTransaction _registryFor: anInstallState.
   stored := PBCatalogModel fromAtoms: aSnapshot.
   "rc6 session _read: the stored statements and this transaction's pending ones (transaction nil, sequence their
    position), so a session reads its own statement changes (phase 5, Task 13)."
-  items := (PBStatements itemsIn: aSnapshot) , transaction _pendingStatementItems.
-  (pending and: [listed notEmpty]) ifTrue: [
-    merged := self mergedModel: stored registry: aSnapshot registry statements: items.
+  items := (PBStatements itemsIn: aSnapshot) , aStatementState pendingItems.
+  (anInstallState isPending and: [listed notEmpty]) ifTrue: [
+    merged := self mergedModel: stored registry: registry statements: items.
     merged notNil ifTrue: [
       ^ self verified: merged listed: listed
-        code: [:name | PBCatalogItems moduleItem: name in: aSnapshot registry]
+        code: [:name | PBCatalogItems moduleItem: name in: registry]
         statements: items]].
-  (changes and: [stored notNil]) ifFalse: [^ nil].
+  (aStatementState changes and: [stored notNil]) ifFalse: [^ nil].
   merged := PBStatements compose: items into: (self codeModel: stored).
   ^ self verified: merged listed: listed
-    code: [:name | PBCatalogItems moduleItem: name in: (listed isEmpty ifTrue: [nil] ifFalse: [aSnapshot registry])]
+    code: [:name | PBCatalogItems moduleItem: name in: (listed isEmpty ifTrue: [nil] ifFalse: [registry])]
     statements: items.
 
 "verifiedModelOf: without the memo: the version read and verified whole."

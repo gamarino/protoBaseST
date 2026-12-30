@@ -37,6 +37,10 @@ towards 0.7.0. Entries are per task, newest first.
     differed from rc6's. Test: `tests/unit/attribution_order_to_py.st`, whose crossed half has rc6 compare each
     stored Statement record byte for byte with the record it builds for the same caller's attribution
     (`tests/interop/py_rc6_attribution_order.py`).
+  - F11: the pending model a transaction's catalog reads is composed from the install and statement states it is
+    kept for (`PBSemanticStore _composePendingModelOf:transaction:installs:statements:`; the modules listed and the
+    registry from those installs, `PBTransaction >> _installedNamesIn:` and the new `_registryFor:`), never from a
+    second read of them. Test: `tests/unit/pending_model_keyed_state.st`.
   - F9: a bare `commit` whose semantic checks were left by an exit other than an `Error` (an `Exception` that is not
     an `Error`, a process terminated while they ran) kept the transaction active with the commit's `#ending` claim,
     so every later call, `abort` included, was refused; `_checkSemanticCommit` now aborts it on every unfinished
