@@ -52,7 +52,9 @@ towards 0.7.0. Entries are per task, newest first.
     cell name a second time, and `PBTransaction >> mutableNames` (and `rootNames`) answer the dictionary's key order
     without a sort when no write adds or removes a name. The remaining cost and its causes are in `docs/deviations.md`
     (Migrations). Test: `tests/unit/backfill_work_counted.st` (counts, red on ad2828f); `valid_time_read.st` pins the
-    session's third kept value (decision P3-50).
+    session's third kept value (decision P3-50). The memo is swapped from the memo the call read, retried on a lost
+    swap, so a concurrent reader's entry is never dropped (re-review R3; `tests/unit/migration_memo_swap.st`, red on
+    the re-read swap).
   - F13: a kept checklist reason that still said "the installing half is phase 5's" (`registry_checklist.tsv`) now
     says why that half has nothing to invalidate either.
   - F3: seven cluster-kit tests whose assertions are about results run on the held node clock
