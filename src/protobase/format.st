@@ -19,7 +19,8 @@ version the storage wrote:
   PBFormat featuresOfTag: aTag state: aPBFrozenDict hasParents: aBoolean
                                              the features a record uses, a sorted Array of names
                                              (payload_features, :171-205); the read side and the
-                                             writer's (PBAtomEnvelope >> formatVersion)
+                                             writer's (PBAtomEnvelope >> formatVersion). The Array is a shared
+                                             constant: read it, never change it
   PBFormat featuresOf: anAtom                the same, of an atom's record (its tag, state and parents)
   PBFormat versionOfFeatures: anArray        the version a record of those features is written at
                                              (write_version, :166-168)
@@ -35,7 +36,8 @@ Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
 
-Object subclass: #PBFormat classVariableNames: 'FeatureVersions EvolvedFields'.
+Object subclass: #PBFormat classVariableNames: 'FeatureVersions EvolvedFields RegistryAliases CatalogAliases
+  EvolutionAliases ExtensionFields CardinalityFields LegacyCardinalities FeatureTable'.
 
 "=== the versions ============================================================="
 
@@ -86,6 +88,26 @@ PBFormat class >> _initializeTables
     at: 'proto_db.catalog.SemanticCatalog' put: #('enumerations' 'code_enumerations');
     at: 'proto_db.catalog.Module' put: #('enumerations' 'keys_enforced' 'invariants_enforced' 'value_types_enforced');
     at: 'proto_db.catalog.Extension' put: #('value_types_enforced').
+  "The constants of the feature rule (S12): a record's features are computed without a mutable-table entry."
+  RegistryAliases := PBTypeRegistry registryAliases asSet.
+  CatalogAliases := PBTypeRegistry catalogAliases asSet.
+  EvolutionAliases := PBTypeRegistry evolutionAliases asSet.
+  ExtensionFields := #('abstract' 'disjoint_with' 'complete' 'identified' 'validity').
+  CardinalityFields := #('cardinality' 'inverse_cardinality').
+  LegacyCardinalities := #('one' 'many' '0..1' '1..*').
+  "The 16 answers of featuresOfTag:state:hasParents:, at 1 + the sum of the bits of their names: 'catalog' 1,
+   'parents' 2, 'registry' 4, 'semantic_evolution' 8 (_featureBit:)."
+  FeatureTable := (0 to: 15) asArray collect: [:mask |
+    | names |
+    names := #('catalog' 'parents' 'registry' 'semantic_evolution').
+    _PBNames sorted: (((1 to: 4) asArray select: [:i | (mask bitAnd: (1 bitShift: i - 1)) > 0])
+      collect: [:i | names at: i])].
+
+"The bit of the type feature aName in the index of FeatureTable."
+PBFormat class >> _featureBit: aName
+  aName = 'catalog' ifTrue: [^ 1].
+  aName = 'registry' ifTrue: [^ 4].
+  ^ 8.
 
 "The version a record or segment using the features anArray (names of featureVersions) is
  written at: the highest of writeVersion and theirs (format.py write_version)."
@@ -107,9 +129,9 @@ PBFormat class >> evolvedFieldsOf: aTypeName
 
 "The feature of the type of alias anInteger (22 to 39), or nil for another."
 PBFormat class >> featureOfTypeAlias: anInteger
-  (PBTypeRegistry registryAliases includes: anInteger) ifTrue: [^ 'registry'].
-  (PBTypeRegistry catalogAliases includes: anInteger) ifTrue: [^ 'catalog'].
-  (PBTypeRegistry evolutionAliases includes: anInteger) ifTrue: [^ 'semantic_evolution'].
+  (RegistryAliases includes: anInteger) ifTrue: [^ 'registry'].
+  (CatalogAliases includes: anInteger) ifTrue: [^ 'catalog'].
+  (EvolutionAliases includes: anInteger) ifTrue: [^ 'semantic_evolution'].
   ^ nil.
 
 "The format version that introduced the feature of the type of alias anInteger, or nil."
@@ -125,27 +147,36 @@ PBFormat class >> versionOfTypeAlias: anInteger
  same rules, in the same order, as proto_db: the feature of the type; then, for a catalog type, one
  of its evolved fields, else for an Extension a generalization, identified or validity field in its
  entity map, else for a Role a lineage binding or a bound as a cardinality, else any attribute value
- that is @unknown or @novalue (an attribute value of PBUnknown or PBNoValue, phase 1 task 3)."
+ that is @unknown or @novalue (an attribute value of PBUnknown or PBNoValue, phase 1 task 3).
+ The answer is a shared constant, one of the 16 Arrays made at load: read it, never change it."
 PBFormat class >> featuresOfTag: aTag state: aState hasParents: aBoolean
-  | name alias features evolved |
-  name := [PBTypeRegistry nameOfTag: aTag] on: PBCorruptionError do: [:e | nil].
+  | name alias feature mask |
+  name := PBTypeRegistry nameOfTagOrNil: aTag.
   alias := name isNil ifTrue: [nil] ifFalse: [PBTypeRegistry aliasOf: name].
-  features := Set new.
+  mask := 0.
   alias isNil ifFalse: [
-    | feature |
     feature := self featureOfTypeAlias: alias.
-    feature isNil ifFalse: [features add: feature]].
+    feature isNil ifFalse: [mask := self _featureBit: feature]].
   (aState isKindOf: PBFrozenDict) ifTrue: [
-    evolved := name isNil ifTrue: [nil] ifFalse: [EvolvedFields at: name ifAbsent: [nil]].
-    ((evolved notNil and: [evolved anySatisfy: [:field | aState includesKey: field]])
+    ((self _type: name holdsEvolvedField: aState)
       or: [(self _extension: name entityStates: aState) or: [
         (self _role: name bindsLineageOrBound: aState) or: [self _holdsAbsence: aState]]])
-        ifTrue: [features add: 'semantic_evolution']].
-  aBoolean ifTrue: [features add: 'parents'].
-  ^ (_PBNames sorted: features).
+        ifTrue: [mask := mask bitOr: 8]].
+  aBoolean ifTrue: [mask := mask bitOr: 2].
+  ^ FeatureTable at: mask + 1.
+
+"Whether aState holds one of the evolved fields of the catalog type aName (nil for a malformed tag)."
+PBFormat class >> _type: aName holdsEvolvedField: aState
+  | fields |
+  aName isNil ifTrue: [^ false].
+  fields := EvolvedFields at: aName ifAbsent: [nil].
+  fields isNil ifTrue: [^ false].
+  1 to: fields size do: [:i | (aState includesKey: (fields at: i)) ifTrue: [^ true]].
+  ^ false.
 
 "The features of the record of anAtom: featuresOfTag:state:hasParents: over its tag, its state and
- whether its save writes parents (PBAtom >> _savesParents, the writer's own predicate)."
+ whether its save writes parents (PBAtom >> _savesParents, the writer's own predicate). The answer is
+ that method's shared constant: read it, never change it."
 PBFormat class >> featuresOf: anAtom
   ^ self featuresOfTag: (PBAtom _tagOf: anAtom) state: anAtom _state hasParents: anAtom _savesParents.
 
@@ -155,20 +186,31 @@ PBFormat class >> _extension: aName entityStates: aState
   aName = 'proto_db.catalog.Extension' ifFalse: [^ false].
   entity := aState at: 'entity' ifAbsent: [nil].
   (entity isKindOf: PBFrozenDict) ifFalse: [^ false].
-  ^ #('abstract' 'disjoint_with' 'complete' 'identified' 'validity') anySatisfy: [:field | entity includesKey: field].
+  1 to: ExtensionFields size do: [:i | (entity includesKey: (ExtensionFields at: i)) ifTrue: [^ true]].
+  ^ false.
 
 "A Role whose binding is lineage or whose cardinality or inverse_cardinality is not one of the
  legacy four (format.py :153-159)."
 PBFormat class >> _role: aName bindsLineageOrBound: aState
   aName = 'proto_db.catalog.Role' ifFalse: [^ false].
   (aState at: 'binding' ifAbsent: [nil]) = 'lineage' ifTrue: [^ true].
-  ^ #('cardinality' 'inverse_cardinality') anySatisfy: [:field |
-    (aState includesKey: field) and: [(#('one' 'many' '0..1' '1..*') includes: (aState at: field)) not]].
+  1 to: CardinalityFields size do: [:i |
+    | field |
+    field := CardinalityFields at: i.
+    (aState includesKey: field)
+      ifTrue: [(self _isLegacyCardinality: (aState at: field ifAbsent: [nil])) ifFalse: [^ true]]].
+  ^ false.
+
+PBFormat class >> _isLegacyCardinality: aValue
+  1 to: LegacyCardinalities size do: [:i | (LegacyCardinalities at: i) = aValue ifTrue: [^ true]].
+  ^ false.
 
 "Whether an attribute value of aState is the value kind @unknown or @novalue (format.py _ABSENCE_TAGS,
  :163): they are valid only as the direct value of an attribute, so the top-level values are all that is read."
 PBFormat class >> _holdsAbsence: aState
-  aState keysAndValuesDo: [:ignoredName :each |
+  1 to: aState size do: [:i |
+    | each |
+    each := aState _valueAt: i.
     (each == PBUnknown default or: [each == PBNoValue default]) ifTrue: [^ true]].
   ^ false.
 
