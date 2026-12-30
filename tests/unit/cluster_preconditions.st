@@ -213,7 +213,7 @@ n := Atom on: 0.
 newKit := [| i k | n swap: [:old | i := old + 1. i].
   PrecRound reset.
   k := PrecKit ids: #('n0' 'n1' 'n2') dir: base / ('c' , i printString)
-    options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+    options: CommitKit heldClockOptions.
   k openAll.
   k].
 "rc6 _seed: database 'db' on n0, the Dictionary 'd' holding the given pairs."
@@ -514,7 +514,7 @@ kit shutdown.
  the lost add; once the held messages are handled, n0 reads both elements."
 HoldEndpoint setUp.
 kit := HoldKit ids: #('n0' 'n1') dir: base / 'hold'
-  options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+  options: CommitKit heldClockOptions.
 kit openAll.
 (kit space: 'n0') newDatabase: 'db'.
 (kit db: 'db' on: 'n1') run: [:x | x setRootObject: 'ids' value: (x newCountedSet add: 0)] retries: 50.
@@ -542,7 +542,7 @@ kit shutdown.
 outcome := #(1 2 4) collect: [:size | | ids ok row |
   ids := (0 to: size - 1) asArray collect: [:i | 'n' , i printString].
   kit := PrecKit ids: ids dir: base / ('peers' , size printString)
-    options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+    options: CommitKit heldClockOptions.
   kit openAll.
   (kit space: 'n0') newDatabase: 'db'.
   ok := kit ids allSatisfy: [:id | (kit db: 'db' on: id) notNil].

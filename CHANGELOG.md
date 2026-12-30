@@ -51,6 +51,11 @@ towards 0.7.0. Entries are per task, newest first.
     (Migrations). Test: `tests/unit/backfill_work_counted.st` (counts, red on ad2828f).
   - F13: a kept checklist reason that still said "the installing half is phase 5's" (`registry_checklist.tsv`) now
     says why that half has nothing to invalidate either.
+  - F3: seven cluster-kit tests whose assertions are about results run on the held node clock
+    (`CommitKit heldClockOptions`): `cluster_round_abandon.st`, `cluster_coordinator_public.st`,
+    `cluster_preconditions.st`, `linked_collections.st`, `purity_under_root.st`, `registry_install_concurrency.st` and
+    `idx_merge_extractor.st` (c). The others keep the real clock, each for a recorded reason (a lease that must end, a
+    restart, or an assertion about a permission's end); the audit is in the fix-wave report.
   - F9: a bare `commit` whose semantic checks were left by an exit other than an `Error` (an `Exception` that is not
     an `Error`, a process terminated while they ran) kept the transaction active with the commit's `#ending` claim,
     so every later call, `abort` included, was refused; `_checkSemanticCommit` now aborts it on every unfinished

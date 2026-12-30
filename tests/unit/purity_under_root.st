@@ -78,7 +78,7 @@ SeamSpace subclass: #PurityClusterSpace instanceVariableNames: 'kit fillers'.
 PurityClusterSpace class >> in: aDirectory
   | k space |
   k := PurityKit ids: #('n0' 'n1' 'n2') dir: aDirectory
-    options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+    options: CommitKit heldClockOptions.
   k openAll.
   space := k space: 'n0'.
   space _setKit: k.

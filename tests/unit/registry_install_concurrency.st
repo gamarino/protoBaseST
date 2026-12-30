@@ -98,7 +98,7 @@ newMode := [:aName | | d |
       { s. [:n | s openDatabase: n]. [s close] }]
     ifFalse: [| k s |
       k := CommitKit ids: #('n0' 'n1' 'n2') dir: d asFileReference
-        options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+        options: CommitKit heldClockOptions.
       k openAll.
       s := k space: 'n0'.
       s newDatabase: 'db'.

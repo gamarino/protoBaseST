@@ -20,7 +20,7 @@ base deleteAll.
 base ensureCreateDirectory.
 SeamRound setUp.
 kit := CommitKit ids: #('n2' 'n0' 'n1') dir: base / 'space'
-  options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+  options: CommitKit heldClockOptions.
 kit openAll.
 
 "(1)"

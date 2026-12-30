@@ -19,10 +19,10 @@
  the two good ones have saved their atoms: the middle one fails in its caller with the block's
  ZeroDivide and never reaches the queue; the first and the third commit in one publish. (c) The cluster
  round of a one-node cluster (PBClusterRound over an in-process coordinator, not the simulator; its first
- permit is held until the two good commits are queued, so they join one round; the lease is 20 s with
- the least drift margin R78b allows, so a permission is believed for 6.6 s and the send reserve cannot
- split the round (R121); the startup grace is 3 s, since its default, lease plus margin, would outlast
- the 30 s permit wait): only the middle writer fails, with ZeroDivide (class and text); the first and the
+ permit is held until the two good commits are queued, so they join one round; the node runs on the held
+ clock of CommitKit heldClockOptions (phase 5 fix wave F3), so the permission the round is built under
+ never lapses and the send reserve cannot split the round (R121) however loaded the machine, where a lease
+ of 20 s on the real clock left 6.6 s): only the middle writer fails, with ZeroDivide (class and text); the first and the
  third commit; the trace shows one permit and one replicate (one round); and the round runner still
  serves the next round: a fourth commit succeeds. Spaces go to out/idx_merge_extractor (git ignores
  out/), a new directory per run."
@@ -144,7 +144,7 @@ space close.
 "(c) the cluster round of a one-node cluster: only the failing commit fails (maintainer, 2026-11-19)."
 SeamRound setUp.
 kit := CommitKit ids: #('s0') dir: dir / 'cluster'
-  options: (Dictionary new at: #leaseDuration put: 20000; at: #driftMargin put: 13400; at: #startupGrace put: 3000; at: #requestTimeout put: 300; yourself).
+  options: CommitKit heldClockOptions.
 space := kit open: 's0'.
 (kit waitUntil: [((kit node: 's0') stats at: 'rejoining') not])
   ifFalse: [Error signal: 's0 was still rejoining at the kit''s deadline'].

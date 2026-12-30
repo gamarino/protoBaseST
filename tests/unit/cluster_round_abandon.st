@@ -19,7 +19,7 @@ base deleteAll.
 base ensureCreateDirectory.
 SeamRound setUp.
 kit := CommitKit ids: #('n0' 'n1' 'n2') dir: base
-  options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+  options: CommitKit heldClockOptions.
 kit openAll.
 db := (kit space: 'n0') newDatabase: 'db'.
 db run: [:t | t setRootObject: 'counter' value: 0. t setRootObject: 'tokens' value: PBDictionary new].

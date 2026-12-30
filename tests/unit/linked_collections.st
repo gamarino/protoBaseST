@@ -1230,7 +1230,7 @@ c that: 'the vendored writable multimap space matches its pinned SHA-256'
  CommitKit's deadline), so every step runs on the newest root and nothing depends on time."
 ckit := LinkedClusterKit ids: #('n0' 'n1' 'n2') dir: FileSystem temp / ('pbst-linked-collections-cluster-' , Smalltalk pid printString , '-'
     , Time microsecondClockValue printString)
-  options: (Dictionary new at: #leaseDuration put: 3000; at: #driftMargin put: 2000; at: #requestTimeout put: 300; yourself).
+  options: CommitKit heldClockOptions.
 ckit openAll.
 cspace := ckit space: 'n0'.
 cdb := cspace newDatabase: 'db'.
