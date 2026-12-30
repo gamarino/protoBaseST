@@ -14,8 +14,8 @@ commit path, by one persister per space of a node.
                   root lock taken and released by persist: never overlaps a push (pushAtom:, a
                   save's _pushAtom:saving:state:) or a flushSegment of the same storage (Task 21
                   review I1: the storage takes no lock to serialise its writes, and the root lock
-                  is per storage object and not re-entrant). Answers the persister: an object whose state is in Atoms, with a
-                  low band actor (asLowPriorityActor) that runs every pass. The interval and the
+                  is per storage object and not re-entrant). Answers the persister: an object
+                  whose state is in Atoms, with a low band actor (asLowPriorityActor) that runs every pass. The interval and the
                   lag are the coordinator's persistInterval and persistLag.
   aPersister start          posts the first pass (a Future)
   aPersister stop           no pass after it, every waiter rejected; a Future that resolves once

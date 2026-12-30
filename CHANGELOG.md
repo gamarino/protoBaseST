@@ -14,7 +14,7 @@ Fewer entries in protoCore's global mutable table per commit, with the same stor
   Only a SpaceRoot's push is kept for `replaceRoot:` (`lastRootPush`, V-5, V-20). A storage subclass that counts,
   traces or gates writes overrides `_pushAtom:saving:state:` (the test storages and the births probe moved to it).
   S3 needs no change: the save and root-build path already builds one state per saved atom (V-19). From 41.00 to
-  40.00 entries per save of a fresh one-field atom; seeded bench `4commit` total over 10 commits: 24287 to 24071 (22
+  40.00 entries per save of a fresh one-field atom; seeded bench `4commit` total over 10 commits: 24287 to 24071 (21.6
   entries per commit); the other phases and the pushes (226) are unchanged.
 - **The record header is built by ByteArray concatenation** (Task 4, site S13). `PBRecordHeader
   encodeKind:payload:` and `PBRootRecord >> encode` write their u32 fields with the new `_PBFrame u32le:`, over one

@@ -1051,8 +1051,9 @@ PBAtom >> printOn: aStream
  with the PBAtomPointer of the ATOM record it appended (ProtoBase's
  storage.push_atom); a save sends it _pushAtom:saving:state:, which pushes and
  publishes the saved atom's place (Object >> _pushAtom:saving:state:).
- PBFileStorage answers it by appending to the segment it owns (store.st); saves run on the space's round runner (round.st), through
- its publisher (publisher.st), one round at a time."
+ PBFileStorage answers it by appending to the segment it owns (store.st);
+ saves run on the space's round runner (round.st), through its publisher
+ (publisher.st), one round at a time."
 
 "A saved atom's place: its pointer and the storage it was written to (an
  immutable pair, what the saved field of an atom holds)."

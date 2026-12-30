@@ -1,4 +1,4 @@
-"EXPECT: ok 16"
+"EXPECT: ok 22"
 "The facts of a push that the save uses (values phase 1, Task 5, S17; decision V-5): the pointer, the writer tag
  and the payload size stay in the push (PBFileStorage >> _pushAtom:saving:state:), and only the SpaceRoot's payload
  is kept for replaceRoot: (_checkRootRecordAt:). Pinned here, before and after the change:
@@ -8,13 +8,28 @@
    installs another save's place first), and answers the winner's pointer;
  - the SpaceRoot pushed last is checked by its bytes, an earlier SpaceRoot is decoded in full, and a record of
    another type is refused (store_root_check.st pins the rest);
- - a storage closed, or failed, between the push and the cache insertion caches nothing."
+ - a storage closed, or failed, between the push and the cache insertion caches nothing;
+ - the storage sequence of a group round whose later entry fails after pushing some of its dependents
+   (PBPublisher >> _roundOf:at:into:): the earlier entry's SpaceRoot, followed by other pushes, is published and
+   checked by its bytes with no decode (decision V-20; before Task 5 that case was decoded in full); a CRC-valid
+   record of another atom answered at its pointer is refused with the byte check's text, and a broken CRC is
+   refused (PBCorruptionError both)."
 Import from: 'protobase'.
 Import from: '_check'.
 
 "Records every push as { atom or nil. state or nil. pointer }, counts the full decodes, answers what its atom
- cache holds at a pointer, and fails on request as a failed write leaves it."
-PBFileStorage subclass: #FactsStorage instanceVariableNames: 'pushes loads'.
+ cache holds at a pointer, and fails on request as a failed write leaves it. refuseAfter: n refuses the push that
+ follows the next n pushes (PBValidationError, before anything is written); answerAt:recordOf: answers another
+ pointer's record at a pointer (recordAt:)."
+PBFileStorage subclass: #FactsStorage instanceVariableNames: 'pushes loads refuseIn swapAt swapWith'.
+FactsStorage >> refuseAfter: n
+  refuseIn := n.
+FactsStorage >> answerAt: aPointer recordOf: anotherPointer
+  swapAt := aPointer.
+  swapWith := anotherPointer.
+FactsStorage >> recordAt: aPointer
+  (swapAt notNil and: [aPointer = swapAt]) ifTrue: [^ super recordAt: swapWith].
+  ^ super recordAt: aPointer.
 FactsStorage >> pushes
   ^ pushes ifNil: [pushes := OrderedCollection new].
 FactsStorage >> loads
@@ -24,6 +39,11 @@ FactsStorage >> loadAt: aPointer expecting: aTag within: aChain
   ^ super loadAt: aPointer expecting: aTag within: aChain.
 FactsStorage >> _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil
   | ptr |
+  refuseIn isNil ifFalse: [
+    refuseIn = 0 ifTrue: [
+      refuseIn := nil.
+      ^ PBValidationError signal: 'push_facts: an injected refusal of a push'].
+    refuseIn := refuseIn - 1].
   ptr := super _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil.
   self pushes add: { anAtomOrNil. aStateOrNil. ptr }.
   ^ ptr.
@@ -49,7 +69,8 @@ SeamRecord >> _publishSaved: aPBPlace
   what = 'fail' ifTrue: [aPBPlace storage injectFailure].
   ^ super _publishSaved: aPBPlace.
 
-| c scratch tree st plain space db saved cacheable mismatches loads same rival size0 x answer lostAt p roots r2 other |
+| c scratch tree st plain space db saved cacheable mismatches loads same rival size0 x answer lostAt p roots r2 other
+  r child file |
 c := Check new.
 PBTypeRegistry register: SeamRecord.
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
@@ -138,5 +159,29 @@ SeamRecord before: 'fail' place: nil.
 p := st save: (SeamRecord withAll: { 'n' -> 5 }).
 c that: 'a storage failed after the push caches nothing' is: { p = (st pushes last at: 3). (st cachedAt: p class: SeamRecord) isNil }
   equals: { true. true }.
+st close.
+
+"--- a group round's later entry fails after partial pushes; the earlier SpaceRoot is published (V-20) ---"
+st := FactsStorage path: tree , '/group'.
+st tryLockRoot.
+r := st save: (PBSpaceRoot _unsavedWithState: (PBFrozenDict withAssociations: {
+  'databases' -> (PBDictionary new setAt: 'n' value: 1) })).
+st refuseAfter: 1.
+c that: 'the later entry''s save fails after pushing a dependent' signals: PBValidationError during: [
+  st save: (PBObject withAll: { 'child' -> (PBObject withAll: { 'n' -> 2 }) })].
+child := st pushes last at: 3.
+c that: 'so the SpaceRoot is not the last record pushed' isTrue: child ~= r.
+st flushSegment.
+loads := st loads.
+st replaceRoot: (PBRootRecord segment: r segmentBytes offset: r offset epoch: 1).
+c that: 'the earlier SpaceRoot is published' is: st readRoot pointer equals: r.
+c that: 'checked by its bytes, with no decode' is: st loads - loads equals: 0.
+st answerAt: r recordOf: child.
+c that: 'a CRC-valid record of another atom at its pointer is refused' signals: PBCorruptionError
+  containing: 'does not hold the bytes of the SpaceRoot written there' during: [st _checkRootRecordAt: r].
+st answerAt: nil recordOf: nil.
+file := BinaryFile open: (tree , '/group') asFileReference / (r segmentBytes hex asLowercase , '.seg') options: #(#read #write).
+[file writeAt: r offset + PBRecordHeader byteSize + 5 bytes: #[255]] ensure: [file close].
+c that: 'a record whose CRC fails is refused' signals: PBCorruptionError during: [st _checkRootRecordAt: r].
 st close.
 c report displayNl.
