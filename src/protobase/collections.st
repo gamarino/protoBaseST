@@ -1816,7 +1816,6 @@ PBHashDictionary class >> _logsIntentions
 PBHashDictionary >> _bucketHash: aCanonical
   ^ PBKeys hashKey: aCanonical.
 
-"The (key, value) entry of aKey, or nil."
 "The (key, value) entry of aKey, or nil; on a linked version it records the #key unit of aKey (as
  PBDictionary >> _nodeAt:)."
 PBHashDictionary >> _entryAt: aKey

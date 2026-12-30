@@ -756,6 +756,46 @@
       "text": "update('<r>'): a value of the kind 'int' is not a value of the kind 'str' that ew.Region.name declares; its value type is enforced (the structural rule ew.Region.name.value_type)"
     },
     {
+      "case": "concurrent_supersedes_of_one_price",
+      "class": "ProtoConflictError",
+      "file": "entity_write_cases.json",
+      "frames": [
+        "proto_db/transactions.py:4308",
+        "proto_db/transactions.py:4330",
+        "proto_db/transactions.py:4439",
+        "proto_db/transactions.py:4475",
+        "proto_db/transactions.py:4920"
+      ],
+      "group": "concurrency",
+      "op": "commit",
+      "raised": [
+        "proto_db/transactions.py:4920"
+      ],
+      "site": "proto_db/transactions.py:4920",
+      "step": 8,
+      "text": "Mutable '<a>' of database 'vt' was changed by a concurrent commit (unit CELL)"
+    },
+    {
+      "case": "concurrent_rekey_and_link_on_a_keyed_end",
+      "class": "ProtoConflictError",
+      "file": "entity_write_cases.json",
+      "frames": [
+        "proto_db/transactions.py:4308",
+        "proto_db/transactions.py:4330",
+        "proto_db/transactions.py:4439",
+        "proto_db/transactions.py:4475",
+        "proto_db/transactions.py:4920"
+      ],
+      "group": "concurrency",
+      "op": "commit",
+      "raised": [
+        "proto_db/transactions.py:4920"
+      ],
+      "site": "proto_db/transactions.py:4920",
+      "step": 7,
+      "text": "Mutable '<acme>' of database 'k' was changed by a concurrent commit (unit CELL)"
+    },
+    {
       "case": "txreads_query_then_concurrent_update",
       "class": "ProtoConflictError",
       "file": "entity_write_cases.json",
@@ -7648,6 +7688,13 @@
       ],
       "site": "proto_db/semantic/statements.py:1669",
       "statements_kept": 1,
+      "statements_kept_items": [
+        [
+          "migration",
+          "proposed",
+          "acme.catalog.Product.positive_price"
+        ]
+      ],
       "step": 9,
       "text": "the acceptance policy refuses this statement"
     },
@@ -8985,6 +9032,46 @@
       "site": "proto_db/semantic/kinds.py:255",
       "step": 3,
       "text": "The computed attribute acme.sales.Customer.half cannot be evaluated over the kinds the model declares: operator '/' takes int and decimal operands only, and 'surface' is a float.  Instead, the expression language computes over int and decimal values only (a float has no exact arithmetic): declare the fields it computes with as decimal (a Decimal field) or int, or compute the value in Python where a float is wanted"
+    },
+    {
+      "case": "a_data_type_element_cannot_take_a_renamed_alias",
+      "class": "ProtoValidationError",
+      "file": "migration_cases.json",
+      "frames": [
+        "proto_db/semantic/session.py:377",
+        "proto_db/semantic/session.py:1044",
+        "proto_db/semantic/statements.py:1114",
+        "proto_db/semantic/statements.py:1033",
+        "proto_db/semantic/migrations.py:659"
+      ],
+      "group": "task15_names",
+      "op": "declare-type",
+      "raised": [
+        "proto_db/semantic/migrations.py:659"
+      ],
+      "site": "proto_db/semantic/migrations.py:659",
+      "step": 9,
+      "text": "Invalid migration: the module 'data:data' extends 'acme.kind.Twig' with an element 'note': the name is perennial, an alias of acme.kind.Sub.remark (renamed); a name in the model is never reused"
+    },
+    {
+      "case": "an_attribute_to_role_cannot_take_a_renamed_alias",
+      "class": "ProtoValidationError",
+      "file": "migration_cases.json",
+      "frames": [
+        "proto_db/semantic/session.py:337",
+        "proto_db/semantic/migrations.py:1376",
+        "proto_db/semantic/migrations.py:1465",
+        "proto_db/semantic/migrations.py:1585",
+        "proto_db/semantic/migrations.py:618"
+      ],
+      "group": "task15_names",
+      "op": "declare-migration",
+      "raised": [
+        "proto_db/semantic/migrations.py:618"
+      ],
+      "site": "proto_db/semantic/migrations.py:618",
+      "step": 11,
+      "text": "Invalid migration: the name 'label' is perennial: acme.inv.Item.title keeps it as an alias (renamed); a name in the model is never reused"
     },
     {
       "case": "a_relation_cannot_become_an_identified_relationship_by_migration",
@@ -11693,6 +11780,45 @@
       "site": "proto_db/semantic/constraints.py:275",
       "step": 7,
       "text": "The customer Dan has no favourites (cardinality 1..*)"
+    },
+    {
+      "case": "a_complete_tighten_is_read_before_the_commit",
+      "class": "ProtoValidationError",
+      "file": "uml_cases.json",
+      "frames": [
+        "proto_db/semantic/session.py:674",
+        "proto_db/semantic/entities.py:340",
+        "proto_db/semantic/entities.py:1584",
+        "proto_db/semantic/entities.py:2889"
+      ],
+      "group": "task16_tighten_pending",
+      "op": "create",
+      "raised": [
+        "proto_db/semantic/entities.py:2889"
+      ],
+      "site": "proto_db/semantic/entities.py:2889",
+      "step": 11,
+      "text": "create('acme.uml.Vehicle'): 'acme.uml.Vehicle' is complete: every entity is of one of its subtypes; an entity is of one of its subtypes ['acme.uml.Car', 'acme.uml.Concept', 'acme.uml.Truck']"
+    },
+    {
+      "case": "a_complete_tighten_is_read_before_the_commit",
+      "class": "ProtoValidationError",
+      "file": "uml_cases.json",
+      "frames": [
+        "proto_db/transactions.py:4304",
+        "proto_db/transactions.py:3591",
+        "proto_db/semantic/constraints.py:227",
+        "proto_db/semantic/migrations.py:2416",
+        "proto_db/semantic/migrations.py:2035"
+      ],
+      "group": "task16_tighten_pending",
+      "op": "commit",
+      "raised": [
+        "proto_db/semantic/migrations.py:2035"
+      ],
+      "site": "proto_db/semantic/migrations.py:2035",
+      "step": 12,
+      "text": "The type 'acme.uml.Vehicle' cannot be promoted: at version 2, 1 violator(s) and 0 exception(s) in force; a promotion needs none of either, so that every stored entity satisfies what becomes structural"
     },
     {
       "case": "entity_writes_are_read_before_the_commit",
@@ -14417,6 +14543,13 @@
       ],
       "site": "proto_db/transactions.py:3982",
       "statements_kept": 1,
+      "statements_kept_items": [
+        [
+          "definition",
+          "accepted",
+          "acme.sales.Customer"
+        ]
+      ],
       "step": 2,
       "text": "The statement '<d_p>' is already superseded in this transaction"
     },

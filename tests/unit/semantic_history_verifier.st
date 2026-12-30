@@ -1,7 +1,7 @@
 "EXPECT: ok 40"
 "The history verifier and the harness of the semantic concurrency experiment (phase 5, Task 18): the port of
  proto_db v2.0.0rc6 tests/unit/test_semantic_history_verifier.py, its 22 rows, each with rc6's own assertions, over
- the port of benchmarks/semantic/history_verifier.py and credit_experiment.py (tests/unit/_semantic_serial_model.st).
+ the port of benchmarks/semantic/history_verifier.py and credit_experiment.py (tests/unit/_credit_experiment.st).
 
  Catches, as rc6's does: a verifier that misses an over-limit state or a maintained aggregate that differs from the
  lines (both planted with raw writes, which no constraint checks), or that reports a clean history as failing (a
@@ -20,7 +20,7 @@
 Import from: 'protobase'.
 Import from: 'decimal'.
 Import from: '_check'.
-Import from: '_semantic_serial_model'.
+Import from: '_credit_experiment'.
 Import from: 'protobase/modules/acme_sales'.
 
 "rc6 monkeypatch.setattr(experiment, 'reconcile', lambda *a, **k: ['planted problem'])."

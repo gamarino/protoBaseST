@@ -1,4 +1,4 @@
-"_semantic_serial_model.st: the history verifier and the harness of the semantic concurrency experiment (phase 5,
+"_credit_experiment.st: the history verifier and the harness of the semantic concurrency experiment (phase 5,
  Task 18; a helper: the runner never runs files whose name starts with _). The port of proto_db v2.0.0rc6
  benchmarks/semantic/history_verifier.py (the oracle) and benchmarks/semantic/credit_experiment.py (the plan, the
  reconciliation, the commit timings, the run and its command line), over the demo's order-entry model acme_sales
@@ -390,9 +390,8 @@ GroupModeSpace subclass: #CreditTimedGroupSpace instanceVariableNames: 'probe'.
 CreditTimedGroupSpace >> probe ^ probe.
 CreditTimedGroupSpace >> probe: aProbe probe := aProbe.
 
-CreditTimedGroupSpace >> _newRunner
-  fillers := Atom on: 0.
-  ^ PBRoundRunner space: self publisher: (CreditTimedGroupPublisher space: self).
+CreditTimedGroupSpace >> _publisherClass
+  ^ CreditTimedGroupPublisher.
 
 CreditTimedGroupSpace >> _traceCommit: anEvent
   (probe notNil and: [(anEvent first == #delta or: [anEvent first == #full]) and: [PBRootHeld isHeld]])

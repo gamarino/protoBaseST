@@ -2,7 +2,9 @@
 
 The audit of Task 19 (tests/interop/rc6_refusal_map.tsv) lists every raise of proto_db v2.0.0rc6 that a semantic
 write reaches. A refusal no earlier case or ported test reaches is reached here: each case drives rc6 and
-protoBaseST to that refusal through the public write API, in the step language of the phase's case files (the
+protoBaseST to that refusal through the public write API (batch 9 excepted: its probe-migration and validation-report
+steps call rc6's function over a patched copy of the model, and the refusal map counts the rows they reach apart, as
+reached by a probe step; fix wave, ledger line 319), in the step language of the phase's case files (the
 'about' of migration_cases.json). The cases enter the recorded refusal set (tests/interop/py_rc6_refusal_cases.py,
 tests/fixtures/refusal_cases.json), whose crossed run (tests/interop/semantic_refusals_crossed.sh) checks, at each
 refused step, protoBaseST's class and text and that nothing was written. A case names the area it audits; a step's
@@ -143,7 +145,7 @@ case(S, "a_verified_query_tree_is_checked_term_by_term", [
     commit()])
 case(S, "a_statement_is_superseded_once_in_a_transaction", [
     begin(), propose("definition", CUSTOMER, DEFINITION, label="p"), commit(),
-    begin(), {"op": "accept", "id": "p", "label": "d"}, {"op": "accept", "id": "p"},   # transactions.py:3982
+    begin(), {"op": "accept", "id": "p", "label": "d"}, {"op": "accept", "id": "p"},   # session.py:1027
     commit()])
 case(S, "an_attribution_is_checked_when_the_transaction_begins", [
     begin({"agent": 5}),                                                        # transactions.py:606
@@ -622,7 +624,8 @@ case(F, "an_install_gives_a_key_over_a_field_a_change_of_type_moved", [
 if __name__ == "__main__":
     about = ("The refusal audit's cases of phase 5, Task 19 (tests/interop/rc6_refusal_map.tsv): each reaches, "
              "through the public write API, a refusal of proto_db v2.0.0rc6 that no earlier case or ported test "
-             "reaches. The step language is migration_cases.json's. Recorded with the other case files into "
+             "reaches, except the probe-migration and validation-report steps, which call rc6's function over a "
+             "patched copy of the model. The step language is migration_cases.json's. Recorded with the other case files into "
              "tests/fixtures/refusal_cases.json (tests/interop/py_rc6_refusal_cases.py) and crossed by "
              "tests/interop/semantic_refusals_crossed.sh. Generated.")
     json.dump({"about": about, "cases": CASES}, open(sys.argv[1], "w"), indent=1, ensure_ascii=False)

@@ -5,16 +5,21 @@
 # PINNED_SHA256 (decision P5-3; tests/unit/pending_calls.st pins them too). To change the cases, edit the generator,
 # run it over the fixture by hand (python3 tests/fixtures/pending_cases.py tests/fixtures/pending_cases.json) and
 # update both pins. Nothing is removed. Prints 'ok: ...' or 'FAIL: ...'; exit 0 or 1. Needs python3 only (no rc6).
+# When the cases change, refit the cost constants STEP_COST and CATALOG_STEP_COST of
+# tests/interop/rc6_semantic_replay.sh (fitted on DEV12 to the rebuild times _pendingreplay.st prints; ledger line 285).
 # Not a test: the runner prunes tests/fixtures (tests/run_tests.sh), so it never runs this script.
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 PINNED_CASES=10
-PINNED_SHA256=42312be836b6a0277ff3d58d08126a8c7cf531b64869108cb0ee9bb2a22d896f
+PINNED_SHA256=47f05ee7d5a3ac78de3308d2bf6acf784b04096ef38f54bb2e47f5a6e64f0da6
 fail() { echo "FAIL: $*"; exit 1; }
 command -v python3 >/dev/null 2>&1 || fail "python3 not found"
-mkdir -p "$REPO/tests/interop/out" || fail "cannot create tests/interop/out"
-OUT="$(mktemp -d "$REPO/tests/interop/out/pending-cases.XXXXXX")" || fail "cannot create a work directory"
+# The work directory: under $WORK/scratch when WORK is set (the phase workspace, ledger line 271), else under
+# tests/interop/out (ignored by git); it is kept.
+if [[ -n "${WORK:-}" ]]; then BASE="$WORK/scratch"; else BASE="$REPO/tests/interop/out"; fi
+mkdir -p "$BASE" || fail "cannot create $BASE"
+OUT="$(mktemp -d "$BASE/pending-cases.XXXXXX")" || fail "cannot create a work directory"
 python3 -I "$HERE/pending_cases.py" "$OUT/pending_cases.json" > "$OUT/generate.log" 2>&1 \
     || fail "the generator exited $?: $(tail -n 3 "$OUT/generate.log")"
 cmp -s "$OUT/pending_cases.json" "$HERE/pending_cases.json" \

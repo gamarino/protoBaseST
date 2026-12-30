@@ -233,7 +233,10 @@ PBSemanticWriteGate class >> _pass: aKey in: aTable
  the features in table order) gives the text (decision P5-46). Since phase 5, Task 16 every key is enabled, so no
  write is refused here; the features a write reaches are no longer computed: a feature key turned #refused again
  refuses every gated write, a safe over-approximation of what the write reaches (rc6 checks every entity a write
- touches at commit, anti-goal 3). What the table enables is read from enabledKeys, the source of table itself."
+ touches at commit, anti-goal 3). What the table enables is read from enabledKeys, the source of table itself:
+ a write never builds the table (fix wave, ledger line 319). The refusal branch runs only once a key is refused
+ again, and answers what check:table: answers over the same table; that refusal path, _pass:in:, is tested through
+ the seam (semantic_write_gate.st, table:enabling:), not through this method, since the table refuses nothing."
 PBSemanticWriteGate class >> check: anOperation
   (self enabledKeys includes: anOperation) ifFalse: [^ self _pass: anOperation in: self table].
   self _featureRows do: [:row |

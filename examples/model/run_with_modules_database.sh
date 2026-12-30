@@ -44,7 +44,9 @@ for f in "$HERE"/08_*.st; do
         [[ " $excluded " == *" $rel "* ]] && fail "$rel carries a pending guard but is on tests/run_tests.sh's exclusion list"
         continue
     fi
-    if ! grep -q 'PROTOBASEST_MODEL_MODULES' "$f"; then
+    # A reader is a program that reads the variable in code (a getenv: of it), never one that only names it in a
+    # comment (ledger line 151).
+    if ! grep -q "^[^\"]*getenv: 'PROTOBASEST_MODEL_MODULES'" "$f"; then
         [[ " $excluded " == *" $rel "* ]] \
             && fail "$rel reads no database of this script but is on tests/run_tests.sh's exclusion list (nothing would run it)"
         echo "NOTE: $rel writes its own database: tests/run_tests.sh runs it as a plain test"

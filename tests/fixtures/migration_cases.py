@@ -703,6 +703,17 @@ case(NM, "a_data_module_computed_attribute_over_a_float_field_is_refused",
       begin(), {"op": "extend", "type": CUSTOMER, "module": "shop", "elements": [
           {"name": "half", "kind": "computed", "expression": {"ast": ["/", ["attr", "surface"], ["const", 2]]}}]},
       commit()], source=["kit:acme_sales", "acme_ill_kinded"])
+# Fix wave (ledger line 238): E3 for the two declarations that name a new element, a data type's element and an
+# attribute_to_role's role, each named with the alias a rename left (rc6 check_declarable: a perennial name).
+case(NM, "a_data_type_element_cannot_take_a_renamed_alias",
+     [{"op": "install", "module": "acme_qty"}, commit()]
+     + renamed("acme.kind.Sub.note", "remark", "m")
+     + declared_type("acme.kind.Twig", "twig", refused=True, supertypes=["acme.kind.Sub"],
+                     elements=[{"name": "note", "kind": "field", "value_type": "str"}]), source=QTY)
+case(NM, "an_attribute_to_role_cannot_take_a_renamed_alias",
+     mig_seed() + renamed(f"{ITEM}.label", "title", "m")
+     + declared("attribute_to_role", f"{ITEM}.owner_name", "r", refused=True,
+                to={"name": "label", "target": "acme.sales.Customer"}, conversion=["attr", "owner_name"]), source=MIG)
 case(NM, "a_relation_cannot_become_an_identified_relationship_by_migration",
      [begin(), {"op": "declare-migration", "migration": "relation_to_relationship",
                 "subject": "acme.idn.Order.watchers",

@@ -1070,17 +1070,14 @@ PBFileStorage >> _segmentFor: aSize version: anInteger
   w isNil ifTrue: [w := self _startSegment: anInteger].
   ^ w.
 
-"Any other storage (a test's stub that writes no segment): the version of a segment of format-4 records."
-Object >> _pbWrittenVersion
-  ^ PBFormat writeVersion.
-
 "The highest segment version this storage instance wrote (writeVersion before any segment of a later
  one): the root a publish writes is never below it (PBFormat rootVersionOver:, rc6 written_version)."
 PBFileStorage >> writtenVersion
   ^ writtenVersion value.
 
-"The engine's read of writtenVersion (a storage that writes no segment, a test's stub, answers
- PBFormat writeVersion: Object >> _pbWrittenVersion)."
+"The engine's read of writtenVersion (the publisher's and the round's, R63). A storage is a PBFileStorage or a
+ subclass; a test's stub that writes no segment defines its own _pbWrittenVersion answering PBFormat writeVersion
+ (ledger line 58: no extension of Object)."
 PBFileStorage >> _pbWrittenVersion
   ^ writtenVersion value.
 

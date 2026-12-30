@@ -729,12 +729,6 @@ PBCodec class >> decode: aByteArray
       PBCorruptionError signal: 'PBCodec: malformed msgpack: ' , e messageText].
   ^ self fromWire: tree resolver: nil.
 
-"The value of aTree, as MessagePack decodeOrdered:strictKeys: answers it. A
- reference is aResolver refTo: segmentBytes offset: anInteger tag: aTag, or a
- PBUnresolvedRef when aResolver is nil. Data nested deeper than maxValueDepth
- containers is PBCorruptionError. The walk keeps an explicit stack, and meets
- references and map keys in the order of the data: a key is checked, and its
- atoms loaded, before its value is read."
 "As fromWire:resolver:, answering first the wire data that is its own value,
  as _fromWireOpen:depth:resolver:on: answers it (same order of tests): nil, an
  integer, a string, a float, a Boolean. The attribute values of a record."
@@ -770,6 +764,12 @@ PBCodec class >> _allWireScalars: anArray
         or: [(x isString and: [x isSymbol not]) or: [x isKindOf: ByteArray]]]]]]) ifFalse: [^ false]].
   ^ true.
 
+"The value of aTree, as MessagePack decodeOrdered:strictKeys: answers it. A
+ reference is aResolver refTo: segmentBytes offset: anInteger tag: aTag, or a
+ PBUnresolvedRef when aResolver is nil. Data nested deeper than maxValueDepth
+ containers is PBCorruptionError. The walk keeps an explicit stack, and meets
+ references and map keys in the order of the data: a key is checked, and its
+ atoms loaded, before its value is read."
 PBCodec class >> fromWire: aTree resolver: aResolver
   | stack result |
   result := self _fromWireOpen: aTree depth: 0 resolver: aResolver on: nil.

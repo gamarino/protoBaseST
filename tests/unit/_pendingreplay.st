@@ -58,7 +58,7 @@ mine := OrderedCollection new.
   [steps := runner run: (case at: 'steps').
    outcomes := runner probes] ensure: [runner close].
   mine add: { name. steps collect: [:outcome | EntityCases canonical: outcome] }.
-  "The rebuild's duration, for the calibration of the replay parts' weights (rc6_semantic_replay.sh, CASE_*)."
+  "The rebuild's duration, for the calibration of the replay parts' weights (rc6_semantic_replay.sh, STEP_COST and CATALOG_STEP_COST)."
   ('case ' , name , ': ' , (case at: 'steps') size printString , ' steps rebuilt in '
     , (Time millisecondClockValue - started) printString , ' ms') displayNl.
   indices := OrderedCollection new.
@@ -75,9 +75,9 @@ requests do: [:probe |
   out nextPutAll: (String with: Character lf)].
 (args at: 4) asFileReference contents: out contents.
 "Every step of each case, the writes included, crossed with rc6's case interpreter (py_rc6_entity_writes.py) as
- the case tests cross them (EntityCases differences:from:, labelled cells and statement ids mapped)."
+ the case tests cross them (EntityCases unorderedDifferences:from:, labelled cells and statement ids mapped)."
 theirs := EntityCases rc6: (args at: 2) group: 'task17_pending' only: wanted asArray.
-differences := EntityCases differences: mine asArray from: theirs.
+differences := EntityCases unorderedDifferences: mine asArray from: theirs.
 differences do: [:each | ('DIFF ' , each) displayNl].
 differences isEmpty ifFalse: [
   PBUnexpectedError signal: '_pendingreplay.st: ' , differences size printString

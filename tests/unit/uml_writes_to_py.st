@@ -67,10 +67,14 @@ c that: 'protoBaseST reads its writes back: the car''s seats, the team''s three 
 c that: 'a shape of the complete type itself is refused (rc6 _check_instantiable)'
   is: refused first
   equals: { 'PBValidationError'. 'create(''acme.uml.Shape''): ''acme.uml.Shape'' is complete: every entity is of one of its subtypes; an entity is of one of its subtypes [''acme.uml.Circle'', ''acme.uml.Square'']' }.
+"The two texts are rc6's, taken from its run of the same writes (fix wave, ledger line 256; the door's cell name in
+ place of rc6's label)."
 c that: 'a ticket whose priority is not a value of acme.uml.Priority is refused (rc6 _check_enumeration)'
-  is: (refused at: 2) first equals: 'PBConstraintError'.
+  is: (refused at: 2)
+  equals: #('PBConstraintError' 'create(''acme.uml.Ticket''): ''urgent'' is not a value of the enforced enumeration ''acme.uml.Priority'' of acme.uml.Ticket.priority: [''low'', ''high'']').
 c that: 'a door''s state from locked to open is refused (rc6 _check_transition)'
-  is: (refused at: 3) first equals: 'PBConstraintError'.
+  is: (refused at: 3)
+  equals: { 'PBConstraintError'. 'update(''' , door name , '''): locked -> open is not a transition of the lifecycle of acme.lc.Door.state (from locked: closed)' }.
 
 "rc6's code of the two modules, from the tag (../ProtoBase, read only), under the import paths the space lists."
 crossed := OSProcess run: 'bash' arguments: { '-c'. 'set -e; repo="${PROTOBASE_REPO:-../../../ProtoBase}";

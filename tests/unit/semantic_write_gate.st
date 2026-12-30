@@ -1,4 +1,4 @@
-"EXPECT: ok 75"
+"EXPECT: ok 77"
 "The feature-scoped write gate (decision P5-2; plan phase 5, Task 6; pre-flight F1, F2, F6, F21, F22), and the
  writes of records of formats 5 and 8 (phase 5, Task 5; pre-flight F28).
 
@@ -47,7 +47,7 @@ Import from: 'protobase/modules/erp_regions'.
 
 | c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes scratch segmentBytes
   before texts refused table ops opTasks statementOps kindTask features names rowOf kinds s ann task13Kinds
-  cases gated variants enabled ranBefore testReason |
+  cases gated variants enabled ranBefore testReason paragraph documented task15 |
 c := Check new.
 json := (Import from: 'json') JSON.
 "The class and text of what aBlock signals, or 'no error'."
@@ -65,6 +65,24 @@ opTasks := { 'installModule' -> 7. 'setCatalogObject' -> 7. 'create' -> 9. 'upda
   'invoke' -> 11. 'proposeExtension' -> 15. 'proposeType' -> 14. 'proposeMigration' -> 15. 'promote' -> 15.
   'audit' -> 12. 'backfill' -> 15. 'acceptPolicy' -> 13 }.
 statementOps := #('propose' 'accept' 'replace' 'retract' 'withdraw').
+"The same operations as docs/reference.md lists them (its paragraph 'The semantic writes (S5-W)'), parsed, not copied
+ (ledger line 66): every backquoted selector of the paragraph, named by its first keyword (the receiver before '>> '
+ dropped; 'proposeExtensionOf:' is the operation proposeExtension), so a write the reference adds or drops makes the
+ check below fail."
+paragraph := ('../../docs/reference.md' asFileReference contents lines
+  inject: { false. OrderedCollection new } into: [:acc :line |
+    (line beginsWith: '**The semantic writes (S5-W).**') ifTrue: [acc at: 1 put: true].
+    ((acc at: 1) == true and: [line isEmpty]) ifTrue: [acc at: 1 put: nil].
+    (acc at: 1) == true ifTrue: [(acc at: 2) add: line].
+    acc]) at: 2.
+documented := Set new.
+((' ' join: paragraph) subStrings: '`') doWithIndex: [:piece :i | | selector |
+  (i even and: [(piece includes: $:) and: [(piece beginsWith: '...') not]]) ifTrue: [
+    selector := (piece includesSubstring: '>> ')
+      ifTrue: [piece copyFrom: (piece findString: '>> ') + 3 to: piece size] ifFalse: [piece].
+    selector := selector copyFrom: 1 to: (selector indexOf: $:) - 1.
+    (selector endsWith: 'Of') ifTrue: [selector := selector copyFrom: 1 to: selector size - 2].
+    documented add: selector]].
 "F2: Task 12 the rule kinds and verified queries, Task 14 data_type, Task 15 migration, Task 13 every other kind;
  data_extension, #proposeExtension and the feature #dataExtensions moved from Task 13 to Task 15 (decision P5-39:
  an accepted extension needs mark_data_extension and the value-type audit of audit_transaction, Task 15's)."
@@ -110,6 +128,9 @@ c that: 'every row names its rc6 check by path and line, and its key once'
   is: { (table reject: [:row | ((row at: 3) isString and: [(row at: 3) includesSubstring: '.py:'])]) size.
     (table collect: [:row | PBSemanticWriteGate keyName: row first]) asSet size = table size }
   equals: #(0 true).
+c that: 'docs/reference.md lists the same S5-W writes as this list, the statement operations included'
+  is: (documented asArray asSortedCollection: [:x :y | x <= y]) asArray
+  equals: (((opTasks collect: [:a | a key]) asArray , statementOps) asSortedCollection: [:x :y | x <= y]) asArray.
 c that: 'the operation keys are the S5-W writes, each enabled with no reason'
   is: (names value: (table select: [:row | row first isString])) equals: (names value: (opTasks collect: [:a | { a key. #enabled. nil. nil }])).
 c that: 'the feature keys are P5-2''s features, each enabled with no reason'
@@ -161,7 +182,7 @@ c that: 'a statement of no known kind (an unknown id) needs every kind of its op
   "A failing check before the skip fails the file: only what was not run is a skip."
   c report = 'ok 14' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 61 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 62 checks not run' displayNl.
   Smalltalk exit: 0].
 "The statement kinds, from rc6 itself (statements.py STATEMENT_KINDS :111)."
 kinds := json parse: (OSProcess run: 'bash' arguments: { '-c'.
@@ -184,6 +205,13 @@ c that: 'rc6 wrote the gate space' is: made exitCode equals: 0.
 made exitCode = 0 ifFalse: [made errorOutput displayNl. c report displayNl. Smalltalk exit: 1].
 written := json parse: made output trimSeparators.
 cell := written at: 'opportunity'.
+"rc6's outcomes of Task 15's writes over the gate space as it wrote it (ledger line 235: before, literals crossed by
+ hand): nil, or { class. message }, the class named as protoBaseST names it (Proto... -> PB...)."
+task15 := (json parse: (OSProcess run: 'bash' arguments: { '../interop/_rc6_gate_space.sh'. 'task15'. tree , '/space' })
+    output trimSeparators) asArray collect: [:outcome |
+  outcome isNil
+    ifTrue: ['no error']
+    ifFalse: [{ ('PB' , ((outcome at: 1) copyFrom: 6 to: (outcome at: 1) size)) asSymbol. outcome at: 2 }]].
 rootBytes := [(PBRootRecord decode: (FileReference path: tree , '/space/space.root') binaryContents) version].
 "The bytes of every segment of the space, by name (a refused commit must add none)."
 segmentBytes := [((((FileReference path: tree , '/space') files select: [:f | f basename endsWith: '.seg'])
@@ -253,19 +281,18 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
  variants := {
    #proposeExtension -> [s proposeExtensionOf: 'erp.Person' elements: #() entity: nil module: 'm'].
    #promote -> [s promote: 'erp.Opportunity.probability_range' reason: 'audited' to: nil] }.
- "Task 15's writes, enabled: each states rc6's own refusal of what the gate space gives it (crossed by hand with rc6
-  on a gate space it wrote: extend with no element is accepted, a rename without its new name, a tighten of a rule
+ "Task 15's writes, enabled: each states rc6's own refusal of what the gate space gives it, as rc6 ran them on the
+  same space (task15 above: extend with no element is accepted, a rename without its new name, a tighten of a rule
   that is already structural and a backfill of an id that names no migration are refused), and so do their other
   spellings."
  c that: 'Task 15''s writes, enabled: proposeExtension:, proposeMigration:, promote: and backfill:, and the other spellings of the first and third, answer or refuse as rc6 does'
    is: ((#(#proposeExtension #proposeMigration #promote #backfill) collect: [:k | refusal value: (cases detect: [:a | a key == k]) value]) asArray
      , (variants collect: [:case | refusal value: case value]) asArray)
-   equals: { 'no error'.
-     { #PBValidationError. 'Invalid migration: a ''rename'' migration states [''name''] in ''to'', not None' }.
-     { #PBValidationError. 'Invalid migration: a tighten states a tighter element: ''enforced'' true of an operational rule (or of a relationship invariant a catalog stored before relationship invariants were enforced); ''erp.Opportunity.probability_range'' is not one, or True is not true' }.
-     { #PBValidationError. 'Invalid migration: there is no migration statement ''stmt#00000000000000000000000000000000''' }.
-     'no error'.
-     { #PBValidationError. 'Invalid migration: a tighten states a tighter element: ''enforced'' true of an operational rule (or of a relationship invariant a catalog stored before relationship invariants were enforced); ''erp.Opportunity.probability_range'' is not one, or True is not true' } }.
+   equals: task15.
+ "The backfill's refusal is rc6's in_force_migration (migrations.py:1701; the refusal map pins its message here)."
+ c that: 'the backfill of an id that names no migration is refused with rc6''s in_force_migration text'
+   is: (((task15 at: 4) isKindOf: Array) and: [((task15 at: 4) last) includesSubstring: 'there is no migration statement'])
+   equals: true.
  c that: 'Task 14''s writes, enabled: reclassify of an opportunity as a person states rc6''s own refusal (entities.py reclassify, crossed in data_types_write.st), and proposeType:, in both spellings, writes its proposal'
    is: { refusal value: (cases detect: [:a | a key == #reclassify]) value.
      refusal value: (cases detect: [:a | a key == #proposeType]) value.
@@ -347,9 +374,11 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
      | expected difference |
      tr := db newTransaction.
      expected := texts at: case key.
-     difference := Rc6Refusal differenceDuring: [case value value: tr. tr commit]
+     "At the call, as rc6 raises (its set_root_object, new_mutable, append_last and canonical raise; ledger line 57):
+      a refusal that moved to the commit would be a difference, so the commit is never reached here."
+     difference := Rc6Refusal differenceDuring: [case value value: tr]
        from: (Dictionary new at: 'class' put: expected first; at: 'text' put: expected last; yourself).
-     c that: case key , ': refused with rc6''s text' is: difference equals: nil.
+     c that: case key , ': refused with rc6''s text, at the call' is: difference equals: nil.
      refused at: case key put: difference isNil.
      tr abort]].
  "The rc6 test functions these refusals port (tests/unit/semantic_checklist.tsv)."

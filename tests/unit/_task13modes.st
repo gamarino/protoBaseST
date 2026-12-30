@@ -8,8 +8,11 @@ every transaction through n0, on the held node clock of CommitKit heldClockOptio
 machine's load); every step's outcome is compared with rc6's.
 A case that starts from a space rc6 writes ('earlier' or 'seed_steps': a stored qualified concept, a stored clash
 that only rc6's development build wrote) runs in the group mode over that space opened as a group-mode space. The
-cluster mode does not take a standalone space's files as its own storage (a standalone space joins a cluster by the
-cluster's own import, outside these tests), so those cases run in the standalone and group modes only, and the
+cluster mode does not run them (the cluster mode runs a case over a new cluster directory, and a space rc6 wrote
+enters a cluster only through the conversion of a standalone space (the first lease re-commits its root as the first
+cluster root), which cluster_standalone_into_cluster.st and tests/interop/standalone_into_cluster.sh test on their
+own; these cases are not run through that conversion, so a seeded case under cluster commits is untested
+(docs/not-done.md, ledger line 205)), so those cases run in the standalone and group modes only, and the
 cluster files name them (Task 11 did the same, _task11modes.st). Never run as a test on its own (the runner skips
 files starting with '_')."
 Import from: 'protobase'.

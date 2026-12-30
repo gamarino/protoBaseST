@@ -6,7 +6,7 @@ Usage: python py_rc6_history_verifier.py <directory> <rc6 tree>
 <rc6 tree> holds proto_db v2.0.0rc6's benchmarks/ (git archive at the tag): its benchmarks/semantic/history_verifier.py
 is the oracle and benchmarks/semantic/credit_experiment.py the reconciliation, both run unchanged.
 
-For every <name>.st-report.json in <directory> (a history tests/unit/_semantic_serial_model.st wrote, and the report
+For every <name>.st-report.json in <directory> (a history tests/unit/_credit_experiment.st wrote, and the report
 protoBaseST's port of the verifier answers for it), rc6's verify_history walks the space <directory>/<name> (the
 database 'acme', the demo's acme_sales mapped as rc6's experiment maps it) and its report, every value as Python's
 str, must equal protoBaseST's exactly. For every exp-<path>.json (an experiment protoBaseST ran in that commit path),

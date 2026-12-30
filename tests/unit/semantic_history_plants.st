@@ -15,8 +15,9 @@
                            overtaking commit wrote, so the conflict reaches the round's own delta check, which the
                            plant blinds; the same two updates and the same two unlinks commit. Deterministic: the
                            history's own steps order the commits, one thread, no timing.
- The same cases pass unplanted in semantic_history_group_1.st and _2.st and in the stale group mode of
- semantic_history_stale_1.st and _2.st (the controls). The rejections' first lines are
+ The same cases pass unplanted in semantic_history_group_1.st, _2.st and _3.st and in the stale group mode of
+ semantic_history_stale_1.st, _2.st and _3.st (the controls: the parts hold the planted cases at positions p with
+ p \\ 3, and data types and the D84 bounds fall in part 3). The rejections' first lines are
  printed. Notes, whose writes are blind, are serializable even when the plant lets two of them commit; only rc6's
  judgment catches that one (a blind write reads nothing, so the serial order explains the history)."
 Import from: 'protobase'.

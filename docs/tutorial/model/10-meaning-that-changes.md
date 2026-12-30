@@ -1,7 +1,8 @@
 # M10. Meaning that changes
 
-> **Status:** draft. Every example and the exercises run: example 1 since phase 5, Task 13 (statements,
-> attribution, notes and the acceptance policy), examples 2 and 3 since Task 15 (migrations and the backfill).
+> **Status:** draft. Every example and the exercises run: example 1 since phase 5 (planned as 0.7.0), Task 13
+> (statements, attribution, notes and the acceptance policy), examples 2 and 3 since Task 15 (migrations and
+> the backfill).
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · concept
 page: [Meaning that changes](../../concepts/05-meaning-that-changes.md) · previous:
@@ -284,14 +285,15 @@ lesson check: 'exercise 1, no proposal is still open' is: open size equals: 0.
 
 <!-- example: examples/model/10_meaning_that_changes_exercises.st -->
 ```smalltalk
-"Exercise 2: put a note on deal 1 under a name no module declares."
+"Exercise 2: put an entity note on deal 1 under a name no module declares."
 db run: [:tr | tr semanticSession note: (deals at: 1) named: 'region' value: 'EMEA'] attributedTo: (PBAttribution agent: 'ann').
 lesson check: 'exercise 2, the note' is: ((db newTransaction model entityAt: (deals at: 1) cell) notes at: 'region') equals: 'EMEA'.
 ```
 
-1. Nothing changed; both records remain, the second closing the first. Its status is `superseded`: that is the
-status of the record a withdrawal writes, a [**superseded**](glossary.md) statement being one closed before anyone
-accepted it. (A retraction, which ends an accepted statement, writes `retracted`. `supersede:at:with:` of M12 is
+1. Nothing changed; both records remain, the second closing the first. The second record's status is
+`superseded`: that is the status of the record a withdrawal writes. The proposal keeps its status, `proposed`; it is
+closed because the later record names it in `supersedes` (a [**superseded**](glossary.md) proposal is one closed so,
+before anyone accepted it). (A retraction, which ends an accepted statement, writes `retracted`. `supersede:at:with:` of M12 is
 another thing: it ends the period of a fact in the business.) 2. An entity note is read through `notes`;
 it is not a fact of the kind, so no program that reads facts is affected.
 

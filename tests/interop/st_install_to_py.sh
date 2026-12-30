@@ -13,7 +13,10 @@
 #      lock step; the commit lands (phase 5, Task 8): its list is the union and the catalog merged under the root
 #      covers it, which rc6 reads.
 #   4. semantic-<order>: protoBaseST installs erp_crm, acme_sales and acme_delivery (modules with semantic
-#      contributions; moved here from Task 7, decision P5-29) into a new space, in two orders; both sides read the
+#      contributions; moved here from Task 7, decision P5-29) into a new space, in two orders of the two independent
+#      chains (erp_crm's, through erp_labels and erp_model, and the kit's, acme_sales then acme_delivery): crm-kit lists
+#      erp_crm's chain first, kit-crm the kit's; within a chain the dependency order is the same in both, as it must
+#      be (a module follows the modules it depends on), so the orders differ in the chains' interleaving only; both sides read the
 #      catalog, st_semantic_to_py.sh --written checks the space (check 3 recomposes the catalog), and rc6 installs
 #      erp_rules on top. semantic-over-rc6: rc6 writes a space with erp_model, protoBaseST installs the three on
 #      top, and the space is checked alike.

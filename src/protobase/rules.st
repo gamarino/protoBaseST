@@ -269,8 +269,13 @@ PBRules class >> keyAuditOver: aSnapshotSession rule: aRule
 
 "rules.py audit_key: the audit of the key aRule in the transaction of aSession, recorded."
 PBRules class >> auditKey: aRule in: aSession
+  ^ self auditKey: aRule over: (self unrecorded: aSession) in: aSession.
+
+"auditKey:in: over anUnrecorded, the session over aSession's version that records nothing (unrecorded:), made once
+ by the caller (ledger line 203: rc6 makes it twice per audit, here audit:in: makes it once)."
+PBRules class >> auditKey: aRule over: anUnrecorded in: aSession
   | unrecorded model found result tr |
-  unrecorded := self unrecorded: aSession.
+  unrecorded := anUnrecorded.
   model := unrecorded _verified.
   found := self keyRule: model rule: aRule.
   found isNil ifTrue: [
@@ -286,10 +291,11 @@ PBRules class >> auditKey: aRule in: aSession
   ^ result first.
 
 PBRules class >> audit: aRule in: aSession
-  | result tr |
-  (self keyRule: (self unrecorded: aSession) _verified rule: aRule) isNil ifFalse: [^ self auditKey: aRule in: aSession].
+  | unrecorded result tr |
+  unrecorded := self unrecorded: aSession.
+  (self keyRule: unrecorded _verified rule: aRule) isNil ifFalse: [^ self auditKey: aRule over: unrecorded in: aSession].
   tr := aSession _writingTransaction.
-  result := self auditOver: (self unrecorded: aSession) rule: aRule.
+  result := self auditOver: unrecorded rule: aRule.
   PBMigrations readThrough: tr names: result last.
   tr _addAuditReport: aRule report: result first.
   ^ result first.

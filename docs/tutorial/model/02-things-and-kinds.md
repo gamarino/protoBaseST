@@ -442,7 +442,7 @@ lesson check: 'exercise 3, an entity carries the same words' is: northgate name 
 - **It only reads.** No program here changes an entity or an entity type; Ann's review was made by
   `build_erp.py`, in Python. An entity read from the database refuses to be changed in place; changes are
   written through a transaction (chapter M7).
-- **No class per entity type yet.** Every entity reads through one generic object, `PBEntityVersion`, whose
+- **No class per entity type.** Every entity reads through one generic object, `PBEntityVersion`, whose
   accessors are the attribute names. protoBaseST builds no class for a kind,
   including one stated as data alone; chapter M12 writes such a kind.
 - **Example 3's first check assumes the image has no class `Opportunity`.** The Smalltalk code of the module

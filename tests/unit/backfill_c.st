@@ -3,8 +3,8 @@
  Each case of tests/fixtures/migration_cases.json runs on both sides (tests/unit/_entitycases.st and
  tests/interop/py_rc6_entity_writes.py) and every step's outcome (an answer, or a refusal's class and text) is
  compared exactly with rc6's; a check names the rc6 test the cases transcribe (a parametrized test is one case per
- parameter, all in one check). The group and cluster modes of every group are migrations_write_group_*.st and
- migrations_write_cluster_*.st (_task15modes.st).
+ parameter, all in one check). The group and cluster modes of every group are migrations_modes_group_*.st and
+ migrations_modes_cluster_*.st (_task15modes.st).
  The group:
    task15_backfill     its last third"
 Import from: 'protobase'.
@@ -26,7 +26,7 @@ cases := '../fixtures/migration_cases.json'.
 caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
-  EntityCases differences: { a } from: { b }].
+  EntityCases unorderedDifferences: { a } from: { b }].
 "One check per rc6 test: every case that transcribes it (a parametrized test, a test over two databases) equal."
 check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].
@@ -53,6 +53,6 @@ check value: 'rc6 test_a_target_removed_before_the_backfill_blocks_completion_un
   value: #('a_target_removed_before_the_backfill_blocks_completion_until_the_record_is_repaired').
 check value: 'rc6 test_a_removal_racing_a_converting_batch_conflicts_it: every step answers or refuses as rc6''s does'
   value: #('a_removal_racing_a_converting_batch_conflicts_it').
-check value: 'rc6 test_read_time_conversion_equals_backfill: every step answers or refuses as rc6''s does'
+check value: 'rc6 test_read_time_conversion_equals_backfill over one fixed example (12 rows, 4 of them updated; rc6 draws 60 examples with hypothesis, tests/property/test_semantic_migration_property.py): every step answers or refuses as rc6''s does'
   value: #('read_time_conversion_equals_backfill').
 c report displayNl.

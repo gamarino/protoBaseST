@@ -170,7 +170,12 @@ PBSemanticSession >> _checkReadable
 
 "aBlock's value as one session read (decision P5-32): over a transaction, a shared claim of it for the whole call
  (PBTransaction >> _reading:), so no operation, raw write, commit or abort of another thread runs in its middle, as
- rc6's transaction lock holds it for a session call; over a snapshot, aBlock's value."
+ rc6's transaction lock holds it for a session call; over a snapshot, aBlock's value.
+ The pattern (ledger line 113): every public read of the session, and of PBEntityReader, is written
+ '^ self _reading: [ ... ]'. It is kept as one visible line per read rather than hidden in a helper, so that a read
+ that forgets it is seen in review. Many of those blocks end with a '^' (the method's answer, returned from inside the
+ block): the claim is released all the same, in the ensure: of PBTransaction >> _reading:, which runs once on a
+ non-local return (the protoST floor checks it: PBFloor ensureRunsOnce, decision P5-50)."
 PBSemanticSession >> _reading: aBlock
   | tr |
   tr := self transaction.
@@ -791,12 +796,20 @@ PBSemanticSession >> unlink: aSource role: aRole from: aTarget
   ^ (PBEntityWriter on: self) link: aSource role: aRole target: aTarget add: false.
 
 "The name -> value Associations of a write's fields: anArray of Associations as given (its order is the order rc6's
- keyword arguments give), or a Dictionary's (PBItemMap keysOf: its order), or a PBItemMap's."
+ keyword arguments give), or a Dictionary's (PBItemMap keysOf: its order), or a PBItemMap's. A name given twice in
+ an Array is PBValidationError (ledger line 108): rc6's keyword arguments cannot repeat a name, so neither value
+ would be the one rc6 writes."
 PBSemanticSession class >> _pairs: aFields
+  | seen |
   aFields isNil ifTrue: [^ #()].
   ((aFields isKindOf: Array) or: [aFields isKindOf: OrderedCollection]) ifTrue: [
     (aFields allSatisfy: [:each | each isKindOf: Association]) ifFalse: [
       ^ PBValidationError signal: 'A write''s fields are Associations name -> value, not ' , aFields printString].
+    seen := Set new.
+    aFields do: [:each |
+      (seen includes: each key) ifTrue: [
+        ^ PBValidationError signal: 'A write''s fields name ' , (PBStatements repr: each key) , ' more than once'].
+      seen add: each key].
     ^ aFields asArray].
   ((aFields isKindOf: Dictionary) or: [aFields isKindOf: PBItemMap]) ifTrue: [
     ^ ((PBItemMap keysOf: aFields) asArray collect: [:k | k -> (aFields at: k)])].

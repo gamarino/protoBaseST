@@ -171,7 +171,13 @@ def main():
     for f in failures:
         print(f"FAIL: {f}")
     totals = collections.Counter(row[3] for row in rows if len(row) == 6)
-    print("statuses: " + ", ".join(f"{k} {v}" for k, v in sorted(totals.items())) + f"; {len(rows)} sites")
+    # A 'case' row reached by a probe step (probe-migration, validation-report: rc6's function called over a patched
+    # copy of the model, or a report built directly) is no public write: counted apart (fix wave, ledger line 319).
+    probe_ops = ("probe-migration", "validation-report")
+    by_probe = sum(1 for row in rows if len(row) == 6 and row[3] == "case"
+                   and (recorded.get((row[4], row[5])) or {}).get("op") in probe_ops)
+    print("statuses: " + ", ".join(f"{k} {v}" + (f" ({by_probe} by a probe step)" if k == "case" else "")
+                                   for k, v in sorted(totals.items())) + f"; {len(rows)} sites")
     return 1 if failures else 0
 
 

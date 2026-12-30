@@ -9961,6 +9961,90 @@
      "attr": "favourites"
     }
    ]
+  },
+  {
+   "group": "task16_tighten_pending",
+   "name": "a_complete_tighten_is_read_before_the_commit",
+   "database": "uml",
+   "module": "acme_uml",
+   "source": "acme_uml",
+   "steps": [
+    {
+     "op": "create",
+     "type": "acme.uml.Vehicle",
+     "with": [
+      [
+       "name",
+       "v"
+      ]
+     ],
+     "label": "v"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "reclassify",
+     "target": "v",
+     "type": "acme.uml.Car"
+    },
+    {
+     "op": "probe",
+     "call": "describe",
+     "type": "acme.uml.Vehicle"
+    },
+    {
+     "op": "promote",
+     "subject": "acme.uml.Vehicle",
+     "reason": "audited",
+     "to": {
+      "complete": true
+     }
+    },
+    {
+     "op": "probe",
+     "call": "describe",
+     "type": "acme.uml.Vehicle"
+    },
+    {
+     "op": "probe",
+     "call": "describe",
+     "type": "acme.uml.Car"
+    },
+    {
+     "op": "probe",
+     "call": "list_entities",
+     "filter": "vehicle"
+    },
+    {
+     "op": "probe",
+     "call": "catalog"
+    },
+    {
+     "op": "entity-key",
+     "type": "acme.uml.Vehicle",
+     "key": "complete"
+    },
+    {
+     "op": "create",
+     "type": "acme.uml.Vehicle",
+     "with": [
+      [
+       "name",
+       "w"
+      ]
+     ]
+    },
+    {
+     "op": "commit"
+    }
+   ]
   }
  ]
 }

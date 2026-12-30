@@ -603,7 +603,9 @@ PBConstraints class >> isStored: aValue
 
 "key_counts: { counts. samples } of the values of the relationship key aKey among the atoms the end anElement holds in
  aRecord: { token. number of atoms that hold it } and { token. the first atom that holds it } pairs, in first-seen
- order; with a period (D109), a value counts as repeated only among atoms whose periods overlap."
+ order; with a period (D109), a value counts as repeated only among atoms whose periods overlap. First-seen is the
+ order of the end's members, for an unordered end a set's hash order: which atom a sample names follows it, as in
+ rc6 (docs/reference.md, the relationship writes)."
 PBConstraints class >> keyCounts: aModel relationship: aRelationship key: aKey record: aRecord element: anElement reader: aReader
   | entity groups counts samples |
   entity := (aModel at: 'entities') at: aRelationship.
@@ -816,8 +818,13 @@ PBConstraints class >> checkRelationshipInvariants: aTouched model: aModel reade
  only its own attributes (PBComposition unenforcedReason:of: nil)."
 PBConstraints class >> enforcedInvariants: anEntity
   ^ ((anEntity at: 'constraints' ifAbsent: [#()]) ifNil: [#()]) asArray select: [:constraint |
-    (constraint at: 'enforced' ifAbsent: [true]) ~~ false
-      and: [(PBComposition unenforcedReason: anEntity of: constraint) isNil]].
+    self isEnforced: constraint of: anEntity].
+
+"Whether the constraint aConstraint of the composed anEntity is enforced in this revision: not declared
+ enforced=False, and reading only anEntity's own attributes (rc6 _check_invariants :539, enforced_invariants :555)."
+PBConstraints class >> isEnforced: aConstraint of: anEntity
+  ^ (aConstraint at: 'enforced' ifAbsent: [true]) ~~ false
+    and: [(PBComposition unenforcedReason: anEntity of: aConstraint) isNil].
 
 "check_constraints: the entities aTouched ({ cell name. record } pairs) checked against aModel: the cardinality of
  every role of each (isCardinality), and the period and the enforced invariants whose operands changed
@@ -840,7 +847,7 @@ PBConstraints class >> checkConstraints: aTouched model: aModel reader: aReader 
 "check_invariant: the one invariant aConstraint of the composed anEntity (of aTypeName) on aRecord of the cell
  aCellName, every operand counted as changed."
 PBConstraints class >> checkInvariant: aConstraint entity: anEntity type: aTypeName record: aRecord cell: aCellName model: aModel reader: aReader
-  self checkInvariants: ((aConstraint at: 'enforced' ifAbsent: [true]) == false ifTrue: [#()] ifFalse: [{ aConstraint }])
+  self checkInvariants: { aConstraint }
     entity: anEntity type: aTypeName record: aRecord cell: aCellName old: nil allChanged: true model: aModel reader: aReader.
 
 "check_atom: the enforced invariants of aRelationship on its atom anAtom, every operand counted as changed; the
@@ -853,12 +860,13 @@ PBConstraints class >> checkAtom: anAtom relationship: aRelationship cell: aCell
   self checkInvariants: rules entity: entity type: aRelationship record: anAtom cell: aCellName old: nil
     allChanged: true model: aModel reader: aReader.
 
-"_check_invariants over aConstraints of the composed anEntity: each whose operands changed (isAll, or anOld nil, or a
+"_check_invariants over aConstraints of the composed anEntity: each enforced one (isEnforced:of:, re-checked here for
+ every caller as rc6's _check_invariants does; ledger line 164) whose operands changed (isAll, or anOld nil, or a
  stored key it reads holds another value in aRecord than in anOld) is evaluated on aRecord through aReader; true
  holds, false and PBMissing default are its PBConstraintError (violation:...), anything else PBValidationError (the
  tree is not a predicate)."
 PBConstraints class >> checkInvariants: aConstraints entity: anEntity type: aTypeName record: aRecord cell: aCellName old: anOldOrNil allChanged: isAll model: aModel reader: aReader
-  aConstraints do: [:constraint | | tree |
+  (aConstraints select: [:constraint | self isEnforced: constraint of: anEntity]) do: [:constraint | | tree |
     tree := (constraint at: 'expression') at: 'ast'.
     ((isAll not and: [anOldOrNil notNil])
         and: [(self changed: (PBMigrations operandsOf: anEntity tree: tree) old: anOldOrNil new: aRecord) not])

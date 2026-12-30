@@ -1,7 +1,7 @@
 # M12. Time and identity
 
-> **Status:** draft. Every example and the exercises run: example 3, a kind declared as data, since phase 5,
-> Task 14; examples 1 and 2 and the exercises, which write prices whose enumerations protoBaseST checks, since
+> **Status:** draft. Every example and the exercises run: example 3, a kind declared as data (a [data
+> type](glossary.md)), since phase 5 (planned as 0.7.0), Task 14; examples 1 and 2 and the exercises, which write prices whose enumerations protoBaseST checks, since
 > Task 16.
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · previous:
@@ -41,7 +41,9 @@ object. Here the kind is not a class, and the old value stays readable with its 
 ## Examples
 
 The programs start as M7 shows (the `Import from:` lines, the space and `newDatabase:`). The first two install
-`erp_pricing`, which declares two relationships, price agreements and price quotes:
+`erp_pricing`, which declares two relationships, price agreements and price quotes. It depends on `erp_model` and
+`erp_sales`, and the kinds the examples create besides, `erp.Currency`, `erp.PriceList` and `erp.Product`, are
+`erp_sales`'s:
 
 <!-- module: src/protobase/modules/erp_pricing.st -->
 ```smalltalk
@@ -182,7 +184,7 @@ deal := db run: [:tr | | s ann pat |
 proposal := db run: [:tr | tr semanticSession proposeType: 'erp.SiteVisit' supertypes: #() elements: {
         PBFieldDescriptor named: 'day' type: 'date' with: { 'required' -> true }.
         PBFieldDescriptor named: 'minutes' type: 'int'.
-        PBRelationDescriptor named: 'opportunity' target: 'erp.Opportunity' with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'visits' }.
+        PBRelationDescriptor named: 'opportunity' target: 'erp.Opportunity' with: { 'cardinality' -> 'many-to-0..1'. 'inverse' -> 'visits' }.
         PBInvariant expression: 'minutes > 0' with: { 'name' -> 'positive_minutes'. 'meaning' -> 'A visit takes some time' } }
     entity: { 'meaning' -> 'A visit to a client''s site' } module: 'field_ops']
     attributedTo: (PBAttribution fields: { 'agent' -> 'claude'. 'on_behalf_of' -> 'carla' }).
@@ -218,8 +220,8 @@ lesson check: 'no supertypes' is: type supertypes asArray equals: #().
 visit := db run: [:tr | tr semanticSession create: type name with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 14). 'minutes' -> 90. 'opportunity' -> deal }].
 session := db newTransaction semanticSession.
 lesson check: 'its kind, asked of the session' is: (session typeOf: visit) name equals: 'erp.SiteVisit'.
-lesson check: 'which is not its class' isTrue: visit class name ~= 'erp.SiteVisit'.
-lesson check: 'no class SiteVisit exists' is: (Smalltalk includesKey: #SiteVisit) equals: false.
+lesson check: 'its class is the one class of every entity' is: visit class equals: PBEntityVersion.
+lesson check: 'and no class of the image declares the kind' is: (PBExtension allSubclasses anySatisfy: [:k | k typeName = 'erp.SiteVisit']) equals: false.
 lesson check: 'its rule holds' signals: PBValidationError containing: 'The invariant positive_minutes of erp.SiteVisit does not hold' during: [
     db run: [:tr | tr semanticSession create: type name with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 15). 'minutes' -> 0 }]].
 ```
@@ -234,7 +236,9 @@ one image; a type is data, readable by every program.
 
 The question: **"What did this cost on that day, what succeeded it, and what kinds of thing does this
 database know?"** `validAt:` answers the first, `lineageOf:` the second, `typeNamed:` and the description of
-a kind the third, for a kind a module declared and for one declared as data alike.
+a kind the third, for a kind a module declared and for one declared as data (a data type) alike. Each answer is run in this
+chapter's examples: `lineageOf:` in `12_time_and_identity_1_simple.st`, `validAt:` in `_1_simple`, `_2_realistic` and
+the exercises, and `typeNamed:` in `_3_edge`, each with a check that fails when the answer changes.
 
 ## The copy that drifts
 
@@ -264,6 +268,10 @@ def propose_visits(tr):
                                      elements=[
         {"name": "day", "kind": "field", "value_type": "date", "required": True},
         {"name": "minutes", "kind": "field", "value_type": "int"},
+        {"name": "opportunity", "target": "erp.Opportunity", "cardinality": "0..1", "inverse": "visits",
+         "inverse_cardinality": "many"},
+        {"name": "positive_minutes", "scope": "entity",
+         "expression": {"ast": [">", ["attr", "minutes"], ["const", 0]]}}])
 ```
 
 `declare_type` is `proposeType:supertypes:elements:entity:module:` in Smalltalk, because it proposes.

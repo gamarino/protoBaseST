@@ -21,46 +21,11 @@ Import from: '_entitycases'.
 
 | c scratch tree cases mine theirs caseOf space db bob before catalog refused check |
 c := Check new.
-"The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
- as a skip (semantic_write_gate.st)."
-(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 15 checks not run' displayNl.
-  Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
 scratch asFileReference ensureCreateDirectory.
 tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/notes-write.XXXXXX' }) output trimSeparators.
 cases := '../fixtures/statement_write_cases.json'.
-caseOf := [:name | | a b |
-  a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
-  b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
-  EntityCases differences: { a } from: { b }].
-"Each case crossed with rc6's outcomes, under a label naming the rc6 tests it ports."
-check := [:aLabel :aName | c that: aLabel is: (caseOf value: aName) equals: #()].
-mine := EntityCases run: cases group: 'task13_notes' in: tree.
-theirs := EntityCases rc6: cases group: 'task13_notes'.
-c that: 'rc6 ran the cases of the group task13_notes' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-check value: 'rc6 test_a_note_set_to_none_is_removed, test_a_transaction_reads_its_own_notes_and_a_snapshot_reads_its_version, test_notes_live_in_their_own_root: every step answers or refuses as rc6''s does'
-  value: 'notes_are_written_read_and_removed'.
-check value: 'rc6 test_removing_a_note_that_does_not_exist_creates_no_root: every step answers or refuses as rc6''s does'
-  value: 'removing_a_note_that_does_not_exist_creates_no_root'.
-check value: 'rc6 test_a_declared_name_is_written_as_the_field, test_a_note_name_is_an_identifier, test_a_note_holds_a_value_not_a_link: every step answers or refuses as rc6''s does'
-  value: 'note_names_and_values_are_checked'.
-check value: 'rc6 test_notes_on_two_entities_do_not_conflict, test_notes_of_one_entity_written_concurrently_conflict: every step answers or refuses as rc6''s does'
-  value: 'notes_on_two_entities_do_not_conflict_and_on_one_do'.
-check value: 'rc6 test_two_first_notes_conflict_while_the_root_does_not_exist: every step answers or refuses as rc6''s does'
-  value: 'two_first_notes_conflict_while_the_root_does_not_exist'.
-check value: 'rc6 test_a_note_conflicts_with_the_declaration_of_its_name: every step answers or refuses as rc6''s does'
-  value: 'a_note_conflicts_with_the_declaration_of_its_name'.
-check value: 'rc6 a proposal records __semanticStatements alone (spec 4.5 as amended): every step answers or refuses as rc6''s does'
-  value: 'a_proposal_records_only_the_statements_root'.
-check value: 'rc6 test_a_note_through_a_snapshot_is_refused: every step answers or refuses as rc6''s does'
-  value: 'a_note_through_a_snapshot_is_refused'.
-check value: 'rc6 test_notes_never_touch_the_record_or_ext, test_notes_never_touch_the_catalog: every step answers or refuses as rc6''s does'
-  value: 'notes_never_touch_the_record_or_the_catalog'.
-check value: 'rc6 test_version_note_is_a_method_and_an_attribute_named_note_reads_by_item, its method half: every step answers or refuses as rc6''s does'
-  value: 'a_version_writes_and_reads_its_notes'.
-
 refused := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e return: e messageText]].
 space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
 [db := space newDatabase: 'db'.
@@ -92,4 +57,42 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
      ((PBEntityReader on: t semanticSession) notes: bob) at: 'inner'])
    equals: 2]
   ensure: [space close].
+
+"Without the rc6 venv the crossed cases are skipped, honestly (ledger line 193): the checks above, protoBaseST's own,
+ have run; the runner counts a last line 'SKIP: ...' as a skip."
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  c report = 'ok 4' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 11 checks not run' displayNl.
+  Smalltalk exit: 0].
+caseOf := [:name | | a b |
+  a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
+  b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
+  EntityCases differences: { a } from: { b }].
+"Each case crossed with rc6's outcomes, under a label naming the rc6 tests it ports."
+check := [:aLabel :aName | c that: aLabel is: (caseOf value: aName) equals: #()].
+mine := EntityCases run: cases group: 'task13_notes' in: tree.
+theirs := EntityCases rc6: cases group: 'task13_notes'.
+c that: 'rc6 ran the cases of the group task13_notes' is: (theirs notNil and: [theirs size = mine size]) equals: true.
+check value: 'rc6 test_a_note_set_to_none_is_removed, test_a_transaction_reads_its_own_notes_and_a_snapshot_reads_its_version, test_notes_live_in_their_own_root: every step answers or refuses as rc6''s does'
+  value: 'notes_are_written_read_and_removed'.
+check value: 'rc6 test_removing_a_note_that_does_not_exist_creates_no_root: every step answers or refuses as rc6''s does'
+  value: 'removing_a_note_that_does_not_exist_creates_no_root'.
+check value: 'rc6 test_a_declared_name_is_written_as_the_field, test_a_note_name_is_an_identifier, test_a_note_holds_a_value_not_a_link: every step answers or refuses as rc6''s does'
+  value: 'note_names_and_values_are_checked'.
+check value: 'rc6 test_notes_on_two_entities_do_not_conflict, test_notes_of_one_entity_written_concurrently_conflict: every step answers or refuses as rc6''s does'
+  value: 'notes_on_two_entities_do_not_conflict_and_on_one_do'.
+check value: 'rc6 test_two_first_notes_conflict_while_the_root_does_not_exist: every step answers or refuses as rc6''s does'
+  value: 'two_first_notes_conflict_while_the_root_does_not_exist'.
+check value: 'rc6 test_a_note_conflicts_with_the_declaration_of_its_name: every step answers or refuses as rc6''s does'
+  value: 'a_note_conflicts_with_the_declaration_of_its_name'.
+check value: 'rc6 a proposal records __semanticStatements alone (spec 4.5 as amended): every step answers or refuses as rc6''s does'
+  value: 'a_proposal_records_only_the_statements_root'.
+check value: 'rc6 test_a_note_through_a_snapshot_is_refused: every step answers or refuses as rc6''s does'
+  value: 'a_note_through_a_snapshot_is_refused'.
+check value: 'rc6 test_notes_never_touch_the_record_or_ext, test_notes_never_touch_the_catalog: every step answers or refuses as rc6''s does'
+  value: 'notes_never_touch_the_record_or_the_catalog'.
+check value: 'rc6 test_version_note_is_a_method_and_an_attribute_named_note_reads_by_item, its method half: every step answers or refuses as rc6''s does'
+  value: 'a_version_writes_and_reads_its_notes'.
+
 c report displayNl.

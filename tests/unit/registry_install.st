@@ -1,4 +1,4 @@
-"EXPECT: ok 44"
+"EXPECT: ok 46"
 "Installing registry modules, the catalog objects, the allowed set and the reads of the installing transaction
  (phase 5, Task 7; decision P5-28). Ported from proto_db v2.0.0rc6 tests/unit/test_registry_roots.py,
  test_base_module.py, test_registry_modules.py, test_registry_database.py, test_dbobject_parents.py,
@@ -48,6 +48,14 @@ RacingInstall >> _stage: aNext over: aState
     race swap: [:old | #done].
     bookkeeping swap: [:current | (current withClaim: #ending) withState: #preparing].
     self _freezeInstalls].
+  ^ super _stage: aNext over: aState.
+"The commit's first step alone in the install's last window (ledger line 117): its #ending claim taken, the state
+ still #active and nothing frozen, as a commit that has claimed the transaction but not yet moved to #preparing."
+RacingInstall subclass: #EndingInstall.
+EndingInstall >> _stage: aNext over: aState
+  (race notNil and: [race value == #armed]) ifTrue: [
+    race swap: [:old | #done].
+    bookkeeping swap: [:current | current withClaim: #ending]].
   ^ super _stage: aNext over: aState.
 
 | c scratch fresh open textOf look installed versions space db tr tr2 first second pending catalog lead kept current
@@ -130,6 +138,13 @@ tr arm.
 c that: 'an install whose state was read before the commit froze it fails its swap and is refused; the frozen value is the one staged'
   is: { textOf value: [tr installModule: 'reg7_crm']. tr _installState isFrozen. tr _installState names. tr _installState additions = before additions }
   equals: { 'PBUserError: The transaction is preparing; start a new one'. true. #('reg7_contacts'). true }.
+tr := EndingInstall _on: db.
+tr installModule: 'reg7_contacts'.
+before := tr _installState.
+tr arm.
+c that: 'an install whose staging step meets only the commit''s #ending claim is refused, and nothing of it is staged'
+  is: { (textOf value: [tr installModule: 'reg7_crm']) beginsWith: 'PBUserError: '. tr _installState == before }
+  equals: #(true true).
 space close.
 
 "=== refusals ==="
@@ -557,6 +572,15 @@ c that: 'its commit writes a catalog covering the whole list, in a version 8 seg
   is: { space storage writtenVersion.
     look value: db value: [:t | ((t getRootObject: '__semanticCatalog') at: 'module_set') asArray] }
   equals: { 8. #('base' 'erp_crm' 'erp_labels' 'erp_model' 'reg7_base' 'reg7_contacts' 'reg7_crm') }.
+"F11's other branch (ledger line 84): a stored catalog that already lists every module of the list. rc6's merged_model
+ answers None, so a reinstall writes no catalog; with nothing else written the commit publishes no version."
+before := versions value: db.
+catalog := look value: db value: [:t | PBCatalogModel canonicalBytes: (PBCatalogModel fromAtoms: t)].
+db run: [:t | t installModule: 'erp_crm'].
+c that: 'a reinstall over a stored catalog that lists every module writes no catalog and publishes no version'
+  is: { (versions value: db) - before.
+    (look value: db value: [:t | PBCatalogModel canonicalBytes: (PBCatalogModel fromAtoms: t)]) = catalog }
+  equals: #(0 true).
 
 "P5-27: a session over a transaction that stages installs reads with its installed modules (rc6 _stamp, session.py),
  never with a memo of its base: over a database without a catalog, a staged plain install makes the list one whose

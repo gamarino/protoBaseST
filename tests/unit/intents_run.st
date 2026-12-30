@@ -1,4 +1,4 @@
-"EXPECT: ok 31"
+"EXPECT: ok 32"
 "Intents run, and the enforced invariants of the operations they make (phase 5, Task 11; proto_db v2.0.0rc6
  semantic/entities.py Operations.invoke :2113, _check_requires :2136, SessionContext :769, _check_operation :2170;
  semantic/classes.py _invoke :454, IntentContext :368; semantic/session.py invoke :745, _writing :175;
@@ -47,6 +47,12 @@ IntentsRunOrder class >> descriptors
           v := this version.
           this create: 'acme.sales.Order' with: { 'number' -> number. 'date' -> v date. 'company' -> v company.
             'customer' -> v customer }].
+      PBIntent named: 'install_inside'
+        with: { 'meaning' -> 'Installs a module from inside the intent, which obligation (b) refuses' }
+        do: [:this | this session transaction installModule: 'acme_sales'. nil].
+      PBIntent named: 'catalog_inside'
+        with: { 'meaning' -> 'Sets a catalog object from inside the intent, which obligation (b) refuses' }
+        do: [:this | this session transaction setCatalogObject: 'x' to: nil. nil].
       PBIntent named: 'warn'
         with: { 'meaning' -> 'Signals a warning, then writes' }
         do: [:this | Warning signal: 'a warning'. this update: this with: { 'number' -> 99 }. nil].
@@ -184,6 +190,12 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/rules').
    is: { (refusal value: [tr _semanticOperation: [tr installModule: 'acme_sales']]) first.
      (refusal value: [tr _semanticOperation: [tr setCatalogObject: 'x' to: nil]]) first }
    equals: #(#PBUserError #PBUserError).
+ c that: 'obligation (b) through an intent (ledger line 167): an intent''s installModule: and setCatalogObject:to: are refused, with the operation''s text, and the transaction is as it was'
+   is: ([:n | { (refusal value: [s invoke: 'install_inside' on: order with: (PBCall selector: #value arguments: #())]).
+       (refusal value: [s invoke: 'catalog_inside' on: order with: (PBCall selector: #value arguments: #())]).
+       tr mutableNames size = n }] value: tr mutableNames size)
+   equals: { (refusal value: [tr _semanticOperation: [tr installModule: 'acme_sales']]).
+     (refusal value: [tr _semanticOperation: [tr setCatalogObject: 'x' to: nil]]). true }.
  c that: 'the version a confirm answers is the target''s current one, its state confirmed'
    is: (s invoke: 'confirm' on: order with: (PBCall selector: #value arguments: #())) state equals: 'confirmed'.
  tr abort.

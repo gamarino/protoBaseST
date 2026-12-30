@@ -5,9 +5,10 @@ the transaction, accepted statements (a definition, a data type, a data extensio
 a retirement), a promotion (with a query whose caveats it changes), and writes that reach the ER/UML additions of D84 (bounds,
 enforced tags, reclassification and an abstract tighten).
 
-Each case commits what it starts from, then stages writes in a transaction that it never commits, and asks the five
-calls through a ``probe`` step before and after the staging (so that each call is answered both at the version the
-transaction read and over its own writes). Run through tests/fixtures/record_pending_cases.sh, which writes the cases
+Each case commits what it starts from, then stages writes in a transaction that it never commits, and asks the calls
+its writes can change, among the five, through ``probe`` steps before and after the staging (so that each call it
+asks is answered both at the version the transaction read and over its own writes; no case asks all five twice:
+ledger line 270). Run through tests/fixtures/record_pending_cases.sh, which writes the cases
 into a new directory, compares them with the committed fixture byte for byte and checks the pinned count and SHA-256
 (decision P5-3). Usage: python3 pending_cases.py <out.json>. Pure Python, no proto_db: the cases are data; the rc6
 half runs them (tests/interop/py_rc6_entity_writes.py, and tests/interop/rc6_entity_modules/task17_scenario.py
@@ -290,8 +291,8 @@ case("keys_and_lifecycles_are_read_before_the_commit", [
 
 if __name__ == "__main__":
     about = ("The calls over uncommitted writes of phase 5, Task 17 (decisions P3-31 and P5-10): every case commits "
-             "what it starts from, stages writes in a transaction it never commits, and asks the five calls of a "
-             "semantic session over that transaction before and after the staging. They extend the step language of "
+             "what it starts from, stages writes in a transaction it never commits, and asks, among the five calls of a "
+             "semantic session over that transaction, those its writes can change, before and after the staging. They extend the step language of "
              "tests/fixtures/uml_cases.json with one step: probe {call, ...} asks the session of the step's "
              "transaction the call 'describe' {type}, 'list_entities' {filter?}, 'catalog', 'notes' {target} or "
              "'query' {query: a tree as a query step gives it, members?}, and answers the call's whole answer in the "

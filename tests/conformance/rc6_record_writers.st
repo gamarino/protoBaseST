@@ -366,11 +366,11 @@ writeSpace := [:aDir :aBlocks |
   aDir].
 segmentVersions := [:aDir | ((aDir asFileReference files select: [:f | f basename endsWith: '.seg'])
   collect: [:f | (PBSegmentHeader decode: f binaryContents) version]) asArray sorted: [:a :b | a <= b]].
-rc6Read := [:aDir |
+rc6Read := [:aDir :aLabel |
   | out |
   out := rc6 value: { 'read'. aDir. 'db' }.
   out exitCode = 0 ifTrue: [json parse: out output trimSeparators] ifFalse: [
-    fail value: 'rc6 read of ' , aDir , ' exited ' , out exitCode printString , ': ' , out errorOutput. nil]].
+    fail value: aLabel , ': rc6 read of ' , aDir , ' exited ' , out exitCode printString , ': ' , out errorOutput. nil]].
 verifyDumps := [:aDir :aLabel |
   | out |
   out := OSProcess run: 'bash' arguments: { '../interop/_rc6_verify_dumps.sh'. aDir. aDir , '-verify'. aLabel }.
@@ -398,7 +398,7 @@ rc6Refuse := [:aDir :aVersion :aLabel |
   check value: each key , ': the segments are 4 then 8' value: (segmentVersions value: dir) value: #(4 8).
   check value: each key , ': the root is version 8' value: (PBRootRecord decode: (FileReference path: dir , '/space.root') binaryContents) version value: 8.
   rc6Refuse value: dir value: 7 value: each key.
-  read := rc6Read value: dir.
+  read := rc6Read value: dir value: each key.
   read notNil ifTrue: [
     check value: each key , ': rc6 reads the value back as itself' value: ((read at: 'absent') at: 'held') value: (Dictionary new at: 'v' put: (each value == PBUnknown default ifTrue: ['UNKNOWN'] ifFalse: ['NO_VALUE']); yourself).
     check value: each key , ': rc6''s root version' value: (read at: 'root_version') value: 8.
@@ -407,7 +407,7 @@ rc6Refuse := [:aDir :aVersion :aLabel |
   storage := PBObjectSpace storage: (PBFileStorage path: dir).
   [check value: each key , ': protoBaseST reads it back' value: (((storage openDatabase: 'db') newTransaction getRootObject: 'held') at: 'v') == each value value: true]
     ensure: [storage close]]
-    on: Error do: [:e | fail value: each key , ' space: ' , e class name , ': ' , e messageText. e return: nil]].
+    on: Error do: [:e | fail value: each key , ': ' , e class name , ': ' , e messageText. e return: nil]].
 
 "test_semantic_unknown.py::test_a_space_without_them_stays_below_version_8"
 [[| dir |
@@ -415,7 +415,7 @@ rc6Refuse := [:aDir :aVersion :aLabel |
  check value: 'a space without them: one segment of version 4' value: (segmentVersions value: dir) value: #(4).
  check value: 'a space without them: root 7' value: (PBRootRecord decode: (FileReference path: dir , '/space.root') binaryContents) version value: 7.
  verifyDumps value: dir value: 'plain']
-  on: Error do: [:e | fail value: 'plain space: ' , e class name , ': ' , e messageText. e return: nil]] value.
+  on: Error do: [:e | fail value: 'plain: ' , e class name , ': ' , e messageText. e return: nil]] value.
 
 "test_catalog_atoms.py::test_a_v5_reader_refuses_a_v6_segment (the catalog record under a plain root: writing
  __semanticCatalog is the semantic layer's, Task 8)"
@@ -432,12 +432,12 @@ rc6Refuse := [:aDir :aVersion :aLabel |
  check value: 'a catalog record: segments 4 then 6' value: (segmentVersions value: dir) value: #(4 6).
  check value: 'a catalog record: root 7' value: (PBRootRecord decode: (FileReference path: dir , '/space.root') binaryContents) version value: 7.
  rc6Refuse value: dir value: 5 value: 'catalog'.
- read := rc6Read value: dir.
+ read := rc6Read value: dir value: 'catalog'.
  read notNil ifTrue: [
    check value: 'catalog: rc6 reads a SemanticCatalog' value: (((read at: 'roots') at: 'catalog') at: 'catalog') value: 'proto_db.catalog.SemanticCatalog'.
    check value: 'catalog: rc6''s verifier' value: (read at: 'verify') value: 0].
  verifyDumps value: dir value: 'catalog']
-  on: Error do: [:e | fail value: 'catalog space: ' , e class name , ': ' , e messageText. e return: nil]] value.
+  on: Error do: [:e | fail value: 'catalog: ' , e class name , ': ' , e messageText. e return: nil]] value.
 
 "A record with parents: a registry name and a stored record."
 [[| dir read |
@@ -445,7 +445,7 @@ rc6Refuse := [:aDir :aVersion :aLabel |
    [:tr | tr setRootObject: 'base' value: (PBObject withAll: { 'kind' -> 'base' })].
    [:tr | tr setRootObject: 'child' value: (PBObject withAll: { 'n' -> 1 } parents: { 'acme.sales.Order'. tr getRootObject: 'base' })] }.
  check value: 'parents: segments 4 then 5' value: (segmentVersions value: dir) value: #(4 5).
- read := rc6Read value: dir.
+ read := rc6Read value: dir value: 'parents'.
  read notNil ifTrue: [
    | parents |
    parents := ((read at: 'roots') at: 'child') at: 'parents' ifAbsent: [#()].
@@ -453,7 +453,7 @@ rc6Refuse := [:aDir :aVersion :aLabel |
    check value: 'parents: the second is the stored record' value: (((parents at: 2) at: 'object' ifAbsent: [nil])) value: PBObject typeName.
    check value: 'parents: rc6''s verifier' value: (read at: 'verify') value: 0].
  verifyDumps value: dir value: 'parents']
-  on: Error do: [:e | fail value: 'parents space: ' , e class name , ': ' , e messageText. e return: nil]] value.
+  on: Error do: [:e | fail value: 'parents: ' , e class name , ': ' , e messageText. e return: nil]] value.
 
 "A module list, a registry catalog and an attribution, under plain roots (installs and the commit's attribution are
  Tasks 6 and 7)."
@@ -467,7 +467,7 @@ rc6Refuse := [:aDir :aVersion :aLabel |
    [:tr | tr setRootObject: 'who' value: (PBAttribution fields: { 'source' -> 'crm:lead/4411'. 'agent' -> 'ann'. 'activity' -> 'load' })] }.
  check value: 'registry and attribution: segments 4, 5 and 8' value: (segmentVersions value: dir) value: #(4 5 8).
  check value: 'registry and attribution: root 8' value: (PBRootRecord decode: (FileReference path: dir , '/space.root') binaryContents) version value: 8.
- read := rc6Read value: dir.
+ read := rc6Read value: dir value: 'registry and attribution'.
  read notNil ifTrue: [
    check value: 'rc6 reads the attribution' value: ((read at: 'attribution') at: 'who')
      value: (Dictionary new at: 'agent' put: 'ann'; at: 'activity' put: 'load'; at: 'source' put: 'crm:lead/4411'; yourself).
@@ -475,7 +475,7 @@ rc6Refuse := [:aDir :aVersion :aLabel |
    check value: 'rc6 reads a Catalog' value: (((read at: 'roots') at: 'entries') at: 'registry') value: 'proto_db.registry.Catalog'.
    check value: 'registry and attribution: rc6''s verifier' value: (read at: 'verify') value: 0].
  verifyDumps value: dir value: 'registry']
-  on: Error do: [:e | fail value: 'registry space: ' , e class name , ': ' , e messageText. e return: nil]] value.
+  on: Error do: [:e | fail value: 'registry and attribution: ' , e class name , ': ' , e messageText. e return: nil]] value.
 
 "=== the rc6 test functions this file ports (tests/unit/semantic_checklist.tsv, migrations_checklist.tsv): each passes
  when every check it is made of passed ==="

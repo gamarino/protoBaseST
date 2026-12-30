@@ -683,7 +683,6 @@ PBAvl class >> _keyedClass: aClass for: aSelector
     ^ PBValidationError signal: 'PBAvl ' , aSelector , ' nodeClass must be a keyed node class, not ' , aClass printString].
   ^ aClass.
 
-"A child of aNode (a node of its own kind, or nil), checked as a walk checks it."
 "A child of aNode: nil or a node of aNode's own class (a tree has one node
  class), checked as a walk checks it."
 PBAvl class >> _left: aNode

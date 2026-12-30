@@ -116,7 +116,7 @@ space := PBObjectSpace storage: (PBFileStorage path: (args at: 1)).
    value: '{"tree": {"from": ["extent", "erp.Opportunity"], "where": ["and", ["==", ["attr", "owner", "login"], ["const", "ann"]], ["!=", ["attr", "stage"], ["const", "lost"]]], "order_by": [[["attr", "number"], "asc"]], "select": ["number", "title", "stage", "amount"]}, "members": false}'.
  '   Ann''s pipeline, every deal of hers that is not lost:' displayNl.
  (pipeline at: 'rows') do: [:r | (row value: r value: #('number' 'stage' 'amount' 'title')) displayNl].
- check value: 'Ann''s pipeline is deals 1, 2 and 4' value: ((pipeline at: 'rows') asArray collect: [:row | row at: 'number'])
+ check value: 'Ann''s pipeline is deals 1, 2 and 4' value: ((pipeline at: 'rows') asArray collect: [:r | r at: 'number'])
    value: #(1 2 4).
  total := ask value: 'Ann''s pipeline total' value: before value: refBefore value: 'query'
    value: '{"tree": {"from": ["extent", "erp.Opportunity"], "where": ["and", ["==", ["attr", "owner", "login"], ["const", "ann"]], ["!=", ["attr", "stage"], ["const", "lost"]]], "aggregate": ["sum", ["attr", "amount"]]}, "members": false}'.
@@ -191,7 +191,7 @@ space := PBObjectSpace storage: (PBFileStorage path: (args at: 1)).
    value: '{"tree": ' , ticketTree , ', "members": true}'.
  '   the tickets:' displayNl.
  (tickets at: 'rows') do: [:r | (row value: r value: #('number' 'subject')) displayNl].
- check value: 'three tickets, numbered 1 to 3' value: ((tickets at: 'rows') asArray collect: [:row | row at: 'number'])
+ check value: 'three tickets, numbered 1 to 3' value: ((tickets at: 'rows') asArray collect: [:r | r at: 'number'])
    value: #(1 2 3).
  check value: 'their subjects, at this version' value: ((tickets at: 'rows') asArray collect: [:r | r at: 'subject'])
    value: #('An invoice shows the old address' 'A delivery is late' 'A second contact for the account').
@@ -207,7 +207,7 @@ space := PBObjectSpace storage: (PBFileStorage path: (args at: 1)).
    value: '{"tree": {"from": ["extent", "erp.Person"], "where": ["!=", ["attr", "phone"], ["const", null]], "select": ["name", "phone"]}, "members": false}'.
  '   the contacts with a phone:' displayNl.
  (phones at: 'rows') do: [:r | (row value: r value: #('name' 'phone')) displayNl].
- check value: 'only Lena has one' value: ((phones at: 'rows') asArray collect: [:row | row at: 'name']) value: #('Lena Ruiz').
+ check value: 'only Lena has one' value: ((phones at: 'rows') asArray collect: [:r | r at: 'name']) value: #('Lena Ruiz').
 
  '5. The reviewer evolves the model: a ticket''s subject is renamed to title' displayNl.
  db run: [:t | | s |
@@ -223,9 +223,9 @@ space := PBObjectSpace storage: (PBFileStorage path: (args at: 1)).
    value: 1.
  check value: 'every stored ticket still holds subject, and no title: the read converts it'
    value: ((((evolved query: (PBItemMap new at: 'from' put: #('extent' 'erp.SupportTicket'); yourself) members: true)
-       at: 'members') asArray collect: [:v | | names |
-         names := ((db snapshotAt: db history first) getMutable: v entity name) attributeNames.
-         { names includes: 'subject'. names includes: 'title' }]) asSet asArray)
+       at: 'members') asArray collect: [:v | | stored |
+         stored := ((db snapshotAt: db history first) getMutable: v entity name) attributeNames.
+         { stored includes: 'subject'. stored includes: 'title' }]) asSet asArray)
    value: { { true. false } }.
  renamed := ask value: 'describe erp.SupportTicket, renamed' value: evolved value: refEvolved value: 'describe'
    value: '{"type_name": "erp.SupportTicket"}'.

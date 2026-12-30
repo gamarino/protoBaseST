@@ -7,8 +7,12 @@ _group_mode.st) or over node n0 of a three-node in-process cluster (CommitKit of
 transaction through n0, on the held node clock of CommitKit heldClockOptions), with Task 15's runners
 (_task15modes.st MigrationGroupCases and MigrationClusterCases); every step's outcome is compared with rc6's.
 A case that starts from a space rc6 writes ('earlier', 'seed_steps', or 'erp': rc6's erp_db) runs in the group mode
-over that space opened as a group-mode space; the cluster mode does not take a standalone space's files as its own
-storage, so those cases, and a case over a file space it closes and opens again ('file': the cluster's node keeps
+over that space opened as a group-mode space; the cluster mode does not run them (the cluster mode runs a case over
+a new cluster directory, and a space rc6 wrote enters a cluster only through the conversion of a standalone space
+(the first lease re-commits its root as the first cluster root), which cluster_standalone_into_cluster.st and
+tests/interop/standalone_into_cluster.sh test on their own; these cases are not run through that conversion, so a
+seeded case under cluster commits is untested (docs/not-done.md, ledger line 205)), so those cases, and a case over
+a file space it closes and opens again ('file': the cluster's node keeps
 its space, L17), run in the standalone and group modes only, as Task 15's seeded cases do. The cases that name the
 key_token patch need _keytokenpatch.st, imported here: the method stays patched for the process, which runs only
 these cases. Never run as a test on its own (the runner skips files starting with '_')."

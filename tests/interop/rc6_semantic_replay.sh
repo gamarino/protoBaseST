@@ -226,6 +226,9 @@ import collections, fnmatch, json, os, sys
 RECORD_COST = 24
 STEP_COST = 10
 CATALOG_STEP_COST = 360
+#: An approximation (ledger line 284): propose, declare-type, extend, declare-migration, replace and retract also
+#: touch the catalog's statements, but recompose nothing until an accept; the fit counts them at STEP_COST, and the
+#: weights only balance the parts, so a part's run time may stray from its weight by that much.
 CATALOG_STEPS = ("accept", "install", "promote")
 
 corpus, replay, kinds_arg, glob, glob_given, supported, calls, not_done, part, pinned_counts, full, pending_cases = sys.argv[1:]

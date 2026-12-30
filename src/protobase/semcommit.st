@@ -243,7 +243,9 @@ _PBPreparedInstall >> _setNames: anArray items: aMap catalogToken: aToken statem
   ^ self.
 
 "A copy that also holds aMap, the Module item of every module of the committed list aNames, computed outside the
- root by the commit (PBTransaction >> _prepareItemsOfCurrentList) when the merge under the root asked for them."
+ root by the commit (PBTransaction >> _prepareItemsOfCurrentList) when the merge under the root asked for them. It
+ replaces the items of an earlier committed list (ledger line 99): only the last list the merge asked for is kept,
+ as an item depends on the registry of its list (itemsFor: answers nil for any other list, which asks again)."
 _PBPreparedInstall >> withMerged: aNames items: aMap
   ^ self class basicNew _setNames: names items: items catalogToken: catalogToken statementsToken: statementsToken
     model: model atoms: atoms covered: covered merged: { aNames asArray. aMap }.

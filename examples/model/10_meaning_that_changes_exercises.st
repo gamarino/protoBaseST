@@ -39,7 +39,7 @@ records := view statementsAbout: 'erp.Opportunity'.
 open := records select: [:r | (r at: 'status') = 'proposed' and: [(records anySatisfy: [:o | (o at: 'supersedes') = (r at: 'id')]) not]].
 lesson check: 'exercise 1, no proposal is still open' is: open size equals: 0.
 
-"Exercise 2: put a note on deal 1 under a name no module declares."
+"Exercise 2: put an entity note on deal 1 under a name no module declares."
 db run: [:tr | tr semanticSession note: (deals at: 1) named: 'region' value: 'EMEA'] attributedTo: (PBAttribution agent: 'ann').
 lesson check: 'exercise 2, the note' is: ((db newTransaction model entityAt: (deals at: 1) cell) notes at: 'region') equals: 'EMEA'.
 

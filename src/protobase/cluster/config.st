@@ -53,8 +53,6 @@ PBClusterConfig class >> _micros: aValue named: aName positive: mustBePositive
     ^ PBValidationError signal: aName , ' is at most ' , self _maxMillis printString , ' milliseconds, not ' , aValue printString].
   ^ aValue * 1000.
 
-"The configuration of the member aNodeId of the cluster anArrayOfPBPeer with the options of
- aDictionary (keys as the list above, durations in milliseconds)."
 "someMicros (an Integer >= 0) as milliseconds for a message: an Integer when whole, else a
  decimal without trailing zeros (3333334 -> '3333.334'), never a Fraction (review M1)."
 PBClusterConfig class >> msText: someMicros
@@ -67,6 +65,8 @@ PBClusterConfig class >> msText: someMicros
   [digits last = $0] whileTrue: [digits := digits copyFrom: 1 to: digits size - 1].
   ^ whole printString , '.' , digits.
 
+"The configuration of the member aNodeId of the cluster anArrayOfPBPeer with the options of
+ aDictionary (keys as the list above, durations in milliseconds)."
 PBClusterConfig class >> nodeId: aNodeId peers: anArrayOfPBPeer options: aDictionary
   | membership opt micros duration margin minMargin belief request reserve grace backoff low high key |
   (aDictionary isKindOf: Dictionary) ifFalse: [

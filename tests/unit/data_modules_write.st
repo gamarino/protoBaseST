@@ -6,8 +6,8 @@
  Each case of tests/fixtures/migration_cases.json runs on both sides (tests/unit/_entitycases.st and
  tests/interop/py_rc6_entity_writes.py) and every step's outcome (an answer, or a refusal's class and text) is
  compared exactly with rc6's; a check names the rc6 test the cases transcribe (a parametrized test is one case per
- parameter, all in one check). The group and cluster modes of every group are migrations_write_group_*.st and
- migrations_write_cluster_*.st (_task15modes.st).
+ parameter, all in one check). The group and cluster modes of every group are migrations_modes_group_*.st and
+ migrations_modes_cluster_*.st (_task15modes.st).
  The group task15_data_modules is test_semantic_data_modules.py's rows: what a data module may declare, perennial
  names, a type of the model, entity fields, written with extend, an install that disagrees, an operational rule."
 Import from: 'protobase'.
@@ -29,7 +29,7 @@ cases := '../fixtures/migration_cases.json'.
 caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
-  EntityCases differences: { a } from: { b }].
+  EntityCases unorderedDifferences: { a } from: { b }].
 "One check per rc6 test: every case that transcribes it (a parametrized test, a test over two databases) equal."
 check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].

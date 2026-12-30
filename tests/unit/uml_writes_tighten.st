@@ -1,4 +1,4 @@
-"EXPECT: ok 18"
+"EXPECT: ok 20"
 "Tightens of the ER/UML additions (phase 5, Task 16; D84): proto_db v2.0.0rc6 semantic/migrations.py
  check_promotable (the audit of a type made abstract or complete, rules.py audit_direct; of a narrower bound,
  _bound_tree; of an enumeration enforced, member_tree over every field that declares it) and check_tightened (the
@@ -18,7 +18,7 @@ c := Check new.
 "The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
  as a skip (semantic_write_gate.st)."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 18 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 20 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -28,7 +28,7 @@ cases := '../fixtures/uml_cases.json'.
 caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
-  EntityCases differences: { a } from: { b }].
+  EntityCases unorderedDifferences: { a } from: { b }].
 "One check per rc6 test: every case that transcribes it (a parametrized test is one case per parameter) equal."
 check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].
@@ -71,4 +71,12 @@ check value: 'rc6 test_semantic_uml.py::test_a_violating_value_written_in_the_pr
   value: #('a_violating_value_written_in_the_promoting_transaction_is_refused_at_commit').
 check value: 'rc6 test_semantic_uml.py::test_a_write_that_read_the_catalog_before_the_enumeration_promotion_conflicts: every step answers or refuses as rc6''s does'
   value: #('a_write_that_read_the_catalog_before_the_enumeration_promotion_conflicts').
+"=== task16_tighten_pending (crossed; fix wave, ledger line 278) ===
+ A complete tighten staged and read before its commit (describe, list_entities, catalog probes), as Task 17's
+ pending cases read the abstract one."
+mine := EntityCases run: cases group: 'task16_tighten_pending' in: tree , '/pending'.
+theirs := EntityCases rc6: cases group: 'task16_tighten_pending'.
+c that: 'rc6 ran the case of the group task16_tighten_pending' is: (theirs notNil and: [theirs size = 1]) equals: true.
+check value: 'a complete tighten is read before the commit: every step and probe answers or refuses as rc6''s does'
+  value: #('a_complete_tighten_is_read_before_the_commit').
 c report displayNl.

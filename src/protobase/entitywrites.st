@@ -163,13 +163,13 @@ PBEntityWriter >> _is: aTypeName a: aSupertype
 PBEntityWriter >> _writtenName: aName type: aTypeName where: aWhere
   ^ self schema writtenName: aTypeName name: aName where: aWhere.
 
-"The maintained aggregates of aTypeName over its end anEnd: { name. tree } pairs (rc6 aggregates_over)."
 "aFields (Associations, current name -> value) keyed by storage key, as a record of aTypeName stores them (rc6
  Schema.keys): a migration may have moved an element off its name (an indexed rename keeps the old key, a change of
  value type moves it to a new one; D78)."
 PBEntityWriter >> _keys: aTypeName fields: aFields
   ^ aFields collect: [:pair | (PBEndIndex storageKey: self schema type: aTypeName name: pair key) -> pair value].
 
+"The maintained aggregates of aTypeName over its end anEnd: { name. tree } pairs (rc6 aggregates_over)."
 PBEntityWriter >> _aggregatesOf: aTypeName over: anEnd
   ^ ((self _elementsOf: aTypeName) select: [:element |
       (element at: 'kind' ifAbsent: [nil]) = 'computed_stored'

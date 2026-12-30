@@ -17266,6 +17266,163 @@
   },
   {
    "group": "task15_names",
+   "name": "a_data_type_element_cannot_take_a_renamed_alias",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.kind.Sub.note",
+     "label": "m_p",
+     "to": {
+      "name": "remark"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-type",
+     "type": "acme.kind.Twig",
+     "label": "twig_p",
+     "supertypes": [
+      "acme.kind.Sub"
+     ],
+     "elements": [
+      {
+       "name": "note",
+       "kind": "field",
+       "value_type": "str"
+      }
+     ]
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task15_names",
+   "name": "an_attribute_to_role_cannot_take_a_renamed_alias",
+   "database": "db",
+   "module": "acme_sales",
+   "source": [
+    "kit:acme_sales",
+    "acme_qty",
+    "acme_migrate"
+   ],
+   "steps": [
+    {
+     "op": "install",
+     "module": "acme_qty"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "install",
+     "module": "acme_migrate"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "rename",
+     "subject": "acme.inv.Item.label",
+     "label": "m_p",
+     "to": {
+      "name": "title"
+     }
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "accept",
+     "id": "m_p",
+     "label": "m"
+    },
+    {
+     "op": "commit"
+    },
+    {
+     "op": "begin",
+     "attribution": {
+      "agent": "ann"
+     }
+    },
+    {
+     "op": "declare-migration",
+     "migration": "attribute_to_role",
+     "subject": "acme.inv.Item.owner_name",
+     "label": "r_p",
+     "to": {
+      "name": "label",
+      "target": "acme.sales.Customer"
+     },
+     "conversion": [
+      "attr",
+      "owner_name"
+     ]
+    },
+    {
+     "op": "commit"
+    }
+   ]
+  },
+  {
+   "group": "task15_names",
    "name": "a_relation_cannot_become_an_identified_relationship_by_migration",
    "database": "db",
    "module": "acme_idn",

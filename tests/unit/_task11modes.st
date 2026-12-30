@@ -8,9 +8,12 @@ group mode (a filler commit first in every round, _group_mode.st) or over node n
 heldClockOptions since Task 12 fix round 1, so no outcome depends on the machine's load), and every step's outcome is
 compared with rc6's.
 A case that starts from a database an earlier writer left ('earlier': rc6 writes it in a standalone file space)
-runs in the group mode over that space opened as a group-mode space; the cluster mode does not take a standalone
-space's files as its own storage (a standalone space joins a cluster by the cluster's own import, outside this
-test), so those cases run in the group mode only, and the cluster file names them. Never run as a test on its own
+runs in the group mode over that space opened as a group-mode space; the cluster mode does not run them: the cluster
+mode runs a case over a new cluster directory, and a space rc6 wrote enters a cluster only through the conversion of
+a standalone space (the first lease re-commits its root as the first cluster root), which
+cluster_standalone_into_cluster.st and tests/interop/standalone_into_cluster.sh test on their own; these cases are
+not run through that conversion, so a seeded case under cluster commits is untested (docs/not-done.md, ledger line
+205); so those cases run in the group mode only, and the cluster file names them. Never run as a test on its own
 (the runner skips files starting with '_')."
 Import from: 'protobase'.
 Import from: '_entitycases'.
@@ -93,6 +96,11 @@ Task11Modes class >> compare: aRunnerClass groups: aGroups in: aDirectory where:
     theirs := EntityCases rc6: cases group: group.
     theirs isNil
       ifTrue: [{ group. #('<rc6 did not run>'). mine size }]
-      ifFalse: [
+      ifFalse: [| differences |
         theirs := theirs select: [:x | mine anySatisfy: [:y | y first = x first]].
-        { group. EntityCases differences: mine from: theirs. mine size }]].
+        differences := EntityCases differences: mine from: theirs.
+        "every case run here has rc6's outcome beside it (ledger line 172): a case rc6 did not run is a difference"
+        theirs size = mine size ifFalse: [
+          differences := differences asArray , { 'rc6 ran ' , theirs size printString , ' of the ' , mine size printString
+            , ' cases run here' }].
+        { group. differences. mine size }]].

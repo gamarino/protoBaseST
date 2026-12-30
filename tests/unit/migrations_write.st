@@ -1,4 +1,4 @@
-"EXPECT: ok 41"
+"EXPECT: ok 42"
 "Migrations, perennial names and the catalog changes a migration makes (phase 5, Task 15): proto_db v2.0.0rc6
  semantic/migrations.py declared :1004 with check_declarable :1086 and the op checks (relax, tighten,
  attribute_to_role, relation_to_relationship, promote_note), check_free_name :2141 (E3, perennial names), the closed
@@ -7,8 +7,8 @@
  Each case of tests/fixtures/migration_cases.json runs on both sides (tests/unit/_entitycases.st and
  tests/interop/py_rc6_entity_writes.py) and every step's outcome (an answer, or a refusal's class and text) is
  compared exactly with rc6's; a check names the rc6 test the cases transcribe (a parametrized test is one case per
- parameter, all in one check). The group and cluster modes of every group are migrations_write_group_*.st and
- migrations_write_cluster_*.st (_task15modes.st).
+ parameter, all in one check). The group and cluster modes of every group are migrations_modes_group_*.st and
+ migrations_modes_cluster_*.st (_task15modes.st).
  The groups:
    task15_migrations   test_semantic_migrations.py: an alias written until its rename is complete, a renamed or retired
                        name never reused (by a statement, a later module, a new subtype or a supertype extension), what
@@ -30,20 +30,28 @@ Import from: '_entitycases'.
 
 | c scratch tree cases mine theirs caseOf check ann dir space db item sid tr reader refused features pointer envelope answer |
 c := Check new.
-"The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
- as a skip (semantic_write_gate.st)."
-(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 41 checks not run' displayNl.
-  Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
 scratch asFileReference ensureCreateDirectory.
 tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/migrations-write.XXXXXX' }) output trimSeparators.
 cases := '../fixtures/migration_cases.json'.
+"The cases are pinned (decision P5-3): tests/fixtures/record_migration_cases.sh regenerates them from
+ tests/fixtures/migration_cases.py and checks the same count and digest."
+c that: 'the migration cases hold the pinned count and SHA-256'
+  is: { ((EntityCases json parse: cases asFileReference contents) at: 'cases') size.
+    cases asFileReference binaryContents sha256 hex asLowercase }
+  equals: #(172 '32d73585202d4f2e6853551fe64727441a90b033a0b6865c316a53a4802ecf36').
+"Without the rc6 venv the rest is skipped, honestly (ledger line 246: the pin above runs first): the runner counts a
+ last line 'SKIP: ...' as a skip."
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  c report = 'ok 1' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 41 checks not run' displayNl.
+  Smalltalk exit: 0].
 caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
-  EntityCases differences: { a } from: { b }].
+  EntityCases unorderedDifferences: { a } from: { b }].
 "One check per rc6 test: every case that transcribes it (a parametrized test, a test over two databases) equal."
 check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].
@@ -97,6 +105,8 @@ check value: 'a_space_view_gives_a_retired_data_type_its_supertypes, a case of p
   value: #('a_space_view_gives_a_retired_data_type_its_supertypes').
 check value: 'rc6 test_a_data_module_computed_attribute_over_a_float_field_is_refused: every step answers or refuses as rc6''s does'
   value: #('a_data_module_computed_attribute_over_a_float_field_is_refused').
+check value: 'E3 for a data type''s element and an attribute_to_role''s role named with the alias a rename left (rc6 check_declarable, a perennial name; fix wave, ledger line 238): every step answers or refuses as rc6''s does'
+  value: #('a_data_type_element_cannot_take_a_renamed_alias' 'an_attribute_to_role_cannot_take_a_renamed_alias').
 check value: 'rc6 test_a_relation_cannot_become_an_identified_relationship_by_migration: every step answers or refuses as rc6''s does'
   value: #('a_relation_cannot_become_an_identified_relationship_by_migration').
 
@@ -129,12 +139,6 @@ check value: 'rc6 test_a_warned_relationship_rule_reads_as_described_and_a_promo
   value: #('a_warned_relationship_rule_reads_as_described_and_a_promotion_audits_it').
 
 "=== what protoBaseST checks alone ==="
-"The cases are pinned (decision P5-3): tests/fixtures/record_migration_cases.sh regenerates them from
- tests/fixtures/migration_cases.py and checks the same count and digest."
-c that: 'the migration cases hold the pinned count and SHA-256'
-  is: { ((EntityCases json parse: cases asFileReference contents) at: 'cases') size.
-    cases asFileReference binaryContents sha256 hex asLowercase }
-  equals: #(170 'a0c82314a99e130c668d7be84b299c09a5d336577cf63c9de805ab4b463817e9').
 "rc6 test_a_conversion_never_runs_with_the_space_root_held, test_a_version_7_reader_refuses_a_space_with_a_migration
  and test_the_writing_version_is_not_reachable_from_an_entity_version, over a file space protoBaseST writes: a rename
  of acme.inv.Item.label accepted over one stored item."

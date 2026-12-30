@@ -1,9 +1,9 @@
 # M9. Rules and how strongly
 
-> **Status:** draft. protoBaseST writes the model, checks its enforced rules (phase 5, Tasks 9 to 11) and checks,
-> reports and audits its warned and audited rules (Task 12), and promotes a rule to structural (Task 15): every
-> example and the exercises run and their figures are checked. The figures repeat those of `proto_db`'s tutorial on
-> the same data.
+> **Status:** draft. protoBaseST writes the model, checks its enforced rules (phase 5, planned as 0.7.0, Tasks 9 to
+> 11) and checks, reports and audits its warned and audited rules (Task 12), and promotes a rule to structural
+> (Task 15): every example and the exercises run and their figures are checked. The figures repeat those of
+> `proto_db`'s tutorial on the same data.
 
 [Model track](README.md) · [Glossary](glossary.md) · [Reading the Smalltalk](reading-smalltalk.md) · concept
 page: [Rules and how strongly they hold](../../concepts/04-rules-and-how-strongly.md) · previous:

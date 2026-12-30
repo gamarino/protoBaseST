@@ -17,7 +17,11 @@ Import from: 'protobase'.
 PBObjectSpace subclass: #GroupModeSpace instanceVariableNames: 'fillers'.
 GroupModeSpace >> _newRunner
   fillers := Atom on: 0.
-  ^ PBRoundRunner space: self publisher: (GroupModePublisher space: self).
+  ^ PBRoundRunner space: self publisher: (self _publisherClass space: self).
+"The publisher class of the space's rounds: GroupModePublisher, or a subclass of it a subclass of the space names
+ (_credit_experiment.st's timed group space; fix wave, ledger line 299: the fillers stay private to this file)."
+GroupModeSpace >> _publisherClass
+  ^ GroupModePublisher.
 GroupModeSpace >> fillers
   ^ fillers value.
 GroupModeSpace >> _nextFiller

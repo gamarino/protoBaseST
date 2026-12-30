@@ -119,7 +119,7 @@ _PBNameCheck class >> check: aName what: aWhat
 
 "=== PBObjectSpace ============================================================"
 
-Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister moduleDirectory registries inRound verifyDelta commitTrace plant acceptPolicy'.
+Object subclass: #PBObjectSpace instanceVariableNames: 'storage lockTimeout closed runner coordinator tier permitTimeout persister moduleDirectory registries inRound verifyDelta commitTrace plant acceptPolicy fallbackMemo'.
 
 PBObjectSpace class >> registerAtomClass: aClass
   ^ PBTypeRegistry register: aClass.
@@ -214,6 +214,9 @@ PBObjectSpace >> _setStorage: aStorage lockTimeout: milliseconds coordinator: aC
    space has begun (_transactionBegins) }: one value, so the policy is set before the first transaction or not at
    all, whatever the interleaving. Phase 5, Task 13."
   acceptPolicy := Atom on: { nil. false }.
+  "{ the pointer of the space root. the fallback's database names. their snapshots } of the last _fallbackSnapshots,
+   so a lookup over an unchanged space reuses them (ledger line 222); a value, swapped whole."
+  fallbackMemo := Atom on: nil.
   runner := self _newRunner.
   persister := aCoordinator isNil ifTrue: [nil] ifFalse: [self _newPersister].
   ^ self.
@@ -261,10 +264,6 @@ PBObjectSpace >> _dropKept: aCaller
   closed value ifTrue: [^ self].
   runner dropKept: aCaller.
 
-"The PBModuleDirectory the space's readers build their registries from: PBModuleDirectory image, or the
- module classes storage:modules: was given; made once, when the space is made, and compiling nothing then:
- a module class is compiled, and refused, only when a build needs its module name (decision P2-2), and the
- image's directory finds a class loaded later (rc6 parity phase 2, Task 9)."
 "Set the acceptance policy of the space's statements (rc6 ObjectSpace(accept_policy=), transactions.py:2497, run by
  semantic/statements.py:1663 run_accept_policy when a statement's status changes: an acceptance, a replacement, a
  retraction; spec section 4.8, D74; phase 5, Task 13): aBlock is user code, a block of two arguments (the statement
@@ -305,6 +304,10 @@ PBObjectSpace >> _transactionBegins
   acceptPolicy value last ifTrue: [^ self].
   acceptPolicy swap: [:current | current last ifTrue: [current] ifFalse: [{ current first. true }]].
 
+"The PBModuleDirectory the space's readers build their registries from: PBModuleDirectory image, or the
+ module classes storage:modules: was given; made once, when the space is made, and compiling nothing then:
+ a module class is compiled, and refused, only when a build needs its module name (decision P2-2), and the
+ image's directory finds a class loaded later (rc6 parity phase 2, Task 9)."
 PBObjectSpace >> moduleDirectory
   ^ moduleDirectory.
 
@@ -349,11 +352,25 @@ PBObjectSpace >> _readerRegistry
 "The snapshots of the current versions of the databases bound to the fallback's module set, the fallback
  registry's own first (PBSpaceRegistries >> fallbackDatabaseNames): the versions whose catalogs a view the space
  makes reads for an entity record's implicit parents (decision P5-16, G4; PBObjectView >> _verifiedModels), as
- rc6's record classes are built for the data types of every version the process reads."
+ rc6's record classes are built for the data types of every version the process reads. The space root is read once
+ per call, and the snapshots are kept while it and the names are unchanged (ledger line 222: before, every lookup
+ opened every bound database). Two catalogs that declare one data type: the first in this order decides, the
+ fallback registry's own database first (PBObjectView >> _verifiedModels: the first that describes the type)."
 PBObjectSpace >> _fallbackSnapshots
-  ^ registries fallbackDatabaseNames collect: [:name | | db |
-    db := self openDatabase: name.
-    PBSnapshot basicNew _setRoot: db _currentRoot database: db].
+  | record names memo spaceRoot snapshots |
+  record := self _snapshotRecord.
+  names := registries fallbackDatabaseNames.
+  memo := fallbackMemo value.
+  (memo notNil and: [(memo at: 1) = (record isNil ifTrue: [nil] ifFalse: [record pointer]) and: [(memo at: 2) = names]])
+    ifTrue: [^ memo at: 3].
+  spaceRoot := self _spaceRootAt: record.
+  snapshots := names collect: [:name | | root |
+    _PBNameCheck check: name what: 'database'.
+    root := self _databaseRootNamed: name in: spaceRoot.
+    root isNil ifTrue: [^ PBValidationError signal: 'Database ' , (PBCodec repr: name) , ' does not exist'].
+    PBSnapshot basicNew _setRoot: root database: (PBDatabase basicNew _setSpace: self name: name)].
+  fallbackMemo swap: [:old | { record isNil ifTrue: [nil] ifFalse: [record pointer]. names. snapshots }].
+  ^ snapshots.
 
 "What decides the registry of a view made by the space, compared by PBObjectView >> = without building it:
  the space itself, since its fallback changes with the bindings (two views of one space are equal when their
@@ -422,12 +439,18 @@ PBObjectSpace >> _commitEntry: anEntry
  transaction's snapshot may run: the pre-pass reads it outside the write permission, and a read that fails
  there with PBUnexpectedError makes the commit validate fully under the permission (PBTransaction >>
  _prepassUnavailable:). A seam: a test subclass answers another record (the transaction's snapshot: rc6
- tests/support/stale_prepass.py)."
+ tests/support/stale_prepass.py; the pre-pass's read alone has its own seam, _prepassRecordFor:)."
 PBObjectSpace >> _publishedRecordFor: aTransaction
   coordinator isNil ifFalse: [
     self _checkOpen.
     ^ self _committedRecord].
   ^ storage readRoot.
+
+"The record a pre-pass reads as R0 (PBTransaction >> _prepass:): the published one, _publishedRecordFor:. A seam of
+ its own (fix wave, ledger line 303): rc6 tests/support/stale_prepass.py stales this first read of a pre-pass only,
+ never the catch-up rounds' re-reads nor the reads of the declarations and items compiled outside the root."
+PBObjectSpace >> _prepassRecordFor: aTransaction
+  ^ self _publishedRecordFor: aTransaction.
 
 "--- the test seams of the commit protocol (pre-flight F14, P4-14; each an Atom of this space) ---"
 

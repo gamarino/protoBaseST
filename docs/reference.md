@@ -2600,7 +2600,7 @@ without the inverses it re-keys through, an index of member attributes over enti
 checks the period of every record it wrote (rc6 `_check_operation`, check_period: a start with a value, an end
 later than it or absent; `PBConstraintError` `<type>.validity`). At commit, after the cardinality, every end a commit
 changed that holds an atom it added is checked for the relationship's enforced key (rc6 check_relationship_keys:
-with a period, unique at every instant, `PBConstraintError` `<relationship>.key`). An install that makes a stored relationship identified while an end holds one of its atoms, or gives a stored
+with a period, unique at every instant, `PBConstraintError` `<relationship>.key`). When one commit adds several atoms that overlap on one key value, which atom the refusal names first and so its text follow the order the end's set holds its atoms in, a hash order of their cell names, as rc6's does: the order is not part of the contract. An install that makes a stored relationship identified while an end holds one of its atoms, or gives a stored
 relationship a key two stored atoms of one owner share, is refused with rc6's texts (`_audit_identity`,
 `_audit_keys`).
 
@@ -2742,7 +2742,7 @@ and cluster modes `uml_modes_{group,cluster}_*.st`, and `uml_writes_to_py.st` (r
 recomposition over a space protoBaseST wrote with these features).
 
 **The semantic history verifier and experiment** (phase 5, Task 18; decision P5-45; test harness, not engine API).
-`tests/unit/_semantic_serial_model.st` ports rc6's `benchmarks/semantic`. Its class CreditHistoryVerifier walks every
+`tests/unit/_credit_experiment.st` ports rc6's `benchmarks/semantic`. Its class CreditHistoryVerifier walks every
 committed version of a database and recomputes each customer's committed amount from the raw order and line
 records, answering a report of the versions walked, the violations and the aggregate mismatches. Its class
 CreditExperiment is the command line of rc6's credit_experiment.py, with two arguments of its own (the commit path, standalone,

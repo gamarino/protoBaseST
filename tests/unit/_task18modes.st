@@ -26,7 +26,8 @@ A plant (PBObjectSpace >> _plant:, on the run's own space) must turn the first t
       #rc6, #serial and #serialRc6 (the differences), #cases (the names), #committed (per case, the labels that
       committed, in commit order) and #refused (per case, the labels whose commit was refused).
   SemanticSerialModel run: aRunnerClass cases: aCases in: aDirectory prepare: aBlockOrNil
-      runs aCases as EntityCases run:cases:in: does, aBlockOrNil given each runner after its space is open (a plant).
+      runs aCases through EntityCases run:cases:in:prepare: (aRunnerClass's), aBlockOrNil given each runner after its
+      space is open (a plant).
 Never run as a test on its own (the runner skips files starting with '_')."
 Import from: 'protobase'.
 Import from: '_entitycases'.
@@ -53,14 +54,7 @@ SemanticSerialModel class >> committed
 "{ name. canonical outcomes } of each case of aCases, run by aRunnerClass under aDirectory; aBlockOrNil is given each
  runner after its space is open and before the case's steps run."
 SemanticSerialModel class >> run: aRunnerClass cases: aCases in: aDirectory prepare: aBlockOrNil
-  ^ (aCases collect: [:case | | runner outcomes |
-    runner := ((aRunnerClass new _policy: (case at: 'policy' ifAbsent: [nil])) _source: (case at: 'source' ifAbsent: [nil]))
-      _setDirectory: aDirectory , '/' , (case at: 'name')
-      database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base']).
-    aBlockOrNil isNil ifFalse: [aBlockOrNil value: runner].
-    [outcomes := { case at: 'name'. (runner run: (case at: 'steps')) collect: [:outcome | EntityCases canonical: outcome] }]
-      ensure: [runner close].
-    outcomes]) asArray.
+  ^ aRunnerClass run: self cases cases: aCases in: aDirectory prepare: aBlockOrNil.
 
 "The labels of aCase's transactions whose commit answered, in commit order (anOutcomes: its canonical outcomes)."
 SemanticSerialModel class >> commitOrderOf: aCase outcomes: anOutcomes
@@ -171,9 +165,9 @@ SemanticSerialModel class >> check: aRunnerClass cases: aCases in: aDirectory pr
       ifFalse: [violations addAll: (self violationsOf: pair first history: pair last last serial: found last
         pairs: (serial at: 'pairs'))]].
   result := Dictionary new.
-  result at: #rc6 put: (EntityCases differences: mine from: theirs);
+  result at: #rc6 put: (EntityCases unorderedDifferences: mine from: theirs);
     at: #serial put: violations asArray;
-    at: #serialRc6 put: (EntityCases differences: serialMine from: serialTheirs);
+    at: #serialRc6 put: (EntityCases unorderedDifferences: serialMine from: serialTheirs);
     at: #cases put: names;
     at: #committed put: committed;
     at: #refused put: refused.
@@ -213,11 +207,14 @@ StaleHistoryGroupSpace >> forced
  transaction), not from the reads of the published root."
 StaleHistoryGroupSpace >> overtakenDeltas
   ^ overtakenDeltas isNil ifTrue: [0] ifFalse: [overtakenDeltas value].
-StaleHistoryGroupSpace >> _publishedRecordFor: aTransaction
+"Only the pre-pass's own read of R0 is stale, as rc6's patch makes it (its first read; fix wave, ledger line 303): the
+ catch-up rounds and the reads outside the root of _compileDeclarationsOfCurrentList and _prepareItemsOfCurrentList
+ read the published root (_publishedRecordFor:), so a concurrent install is caught up, never retried to 64 rounds."
+StaleHistoryGroupSpace >> _prepassRecordFor: aTransaction
   | p |
-  aTransaction _snapshotPointer isNil ifTrue: [^ super _publishedRecordFor: aTransaction].
+  aTransaction _snapshotPointer isNil ifTrue: [^ super _prepassRecordFor: aTransaction].
   p := aTransaction _snapshotPointer.
-  p = (super _publishedRecordFor: aTransaction) pointer ifTrue: [^ super _publishedRecordFor: aTransaction].
+  p = (super _prepassRecordFor: aTransaction) pointer ifTrue: [^ super _prepassRecordFor: aTransaction].
   forced swap: [:n | n + 1].
   ^ PBRootRecord segment: p segmentBytes offset: p offset epoch: 0.
 "The engine traces a pre-pass with the root it read ({ #prepass. transaction. pointer }) and, under the space root, a

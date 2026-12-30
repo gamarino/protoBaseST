@@ -58,6 +58,11 @@ EntityCases class >> run: aCasesPath group: aGroup in: aDirectory
   ^ self run: aCasesPath cases: (self casesOf: aCasesPath group: aGroup) in: aDirectory.
 
 EntityCases class >> run: aCasesPath cases: aCases in: aDirectory
+  ^ self run: aCasesPath cases: aCases in: aDirectory prepare: nil.
+
+"As run:cases:in:, aBlockOrNil given each runner after its space is open and before the case's steps run (a plant:
+ semantic_history_plants.st; fix wave, ledger line 299: _task18modes.st runs its cases through here)."
+EntityCases class >> run: aCasesPath cases: aCases in: aDirectory prepare: aBlockOrNil
   ^ (aCases collect: [:case | | runner outcomes path |
     path := aDirectory , '/' , (case at: 'name').
     runner := ((case includesKey: 'earlier') or: [(case includesKey: 'seed_steps') or: [(case at: 'erp' ifAbsent: [false]) == true]])
@@ -67,6 +72,7 @@ EntityCases class >> run: aCasesPath cases: aCases in: aDirectory
         _directory: (case at: 'directory' ifAbsent: [nil]))
         _setDirectory: path
         database: (case at: 'database' ifAbsent: ['ew']) module: (case at: 'module' ifAbsent: ['ew_base'])].
+    aBlockOrNil isNil ifFalse: [aBlockOrNil value: runner].
     [outcomes := { case at: 'name'. (runner run: (case at: 'steps')) collect: [:outcome | self canonical: outcome] }]
       ensure: [runner close].
     outcomes]) asArray.
@@ -101,8 +107,21 @@ EntityCases class >> _mapped: anOutcome
   refusal at: 'text' put: (Rc6Refusal expectedText: (refusal at: 'text')).
   ^ anOutcome.
 
+"The differences of the cases mine from rc6's theirs, every step's outcome compared exactly (Tasks 9 to 14)."
 EntityCases class >> differences: mine from: theirs
-  | out |
+  ^ self differences: mine from: theirs unordered: false.
+
+"As differences:from:, a parenthesised list of labelled cells compared as a set (_unordered:): the refusals of
+ Task 15 on name entities they found in the order of their cell names, random on each side (ledger line 234: scoped
+ to the files of Tasks 15 to 18, which call this; before, every group compared such lists as sets)."
+EntityCases class >> unorderedDifferences: mine from: theirs
+  ^ self differences: mine from: theirs unordered: true.
+
+EntityCases class >> differences: mine from: theirs unordered: isUnordered
+  | out same |
+  same := isUnordered
+    ifTrue: [[:x :y | (self _unordered: x) = (self _unordered: y)]]
+    ifFalse: [[:x :y | x = y]].
   out := OrderedCollection new.
   theirs isNil ifTrue: [^ #('rc6 did not run the cases')].
   mine size = theirs size ifFalse: [^ { 'protoBaseST ran ' , mine size printString , ' cases, rc6 ' , theirs size printString }].
@@ -111,7 +130,7 @@ EntityCases class >> differences: mine from: theirs
     (a last size = b last size) ifFalse: [
       out add: a first , ': protoBaseST answered ' , a last size printString , ' steps, rc6 ' , b last size printString].
     1 to: (a last size min: b last size) do: [:i |
-      (self _unordered: (a last at: i)) = (self _unordered: (b last at: i)) ifFalse: [
+      (same value: (a last at: i) value: (b last at: i)) ifFalse: [
         out add: a first , ' step ' , (i - 1) printString , ': protoBaseST ' , (a last at: i) , String lf
           , '    rc6 ' , (b last at: i)]]].
   ^ out asArray.
@@ -768,15 +787,23 @@ EntityCases >> text: aText
   ^ self class unlabelled: out.
 
 "aText with the uuid of every cell name no step labelled ('<type>#<32 hex digits>', a refused write's new cell or an
- unlabelled one) written '#<new>': a new cell's name is random on each side."
+ unlabelled one) written '#<new>': a new cell's name is random on each side. Two different uuids in one text are told
+ apart (ledger line 137): the first written '#<new>', the next '#<new2>', '#<new3>', ..., in order of first appearance,
+ so a text naming two unlabelled cells never reads as one naming a single cell twice."
 EntityCases class >> unlabelled: aText
-  | out i |
+  | out i seen |
   out := WriteStream on: String new.
+  seen := OrderedCollection new.
   i := 1.
   [i <= aText size] whileTrue: [
     ((aText at: i) = $# and: [i + 32 <= aText size and: [
         (aText copyFrom: i + 1 to: i + 32) allSatisfy: [:ch | '0123456789abcdef' includes: ch]]])
-      ifTrue: [out nextPutAll: '#<new>'. i := i + 33]
+      ifTrue: [| uuid number |
+        uuid := aText copyFrom: i + 1 to: i + 32.
+        (seen includes: uuid) ifFalse: [seen addLast: uuid].
+        number := seen indexOf: uuid.
+        out nextPutAll: (number = 1 ifTrue: ['#<new>'] ifFalse: ['#<new' , number printString , '>']).
+        i := i + 33]
       ifFalse: [out nextPut: (aText at: i). i := i + 1]].
   ^ out contents.
 
@@ -1205,21 +1232,23 @@ EntityCases >> probes
  planner output, compared by presence only as compare_semantic.py compares it) and the ref of its version '<ref>'
  (it names the database's random origin). The raw outcome is kept (probes)."
 EntityCases >> probe: aStep session: aSession
-  | answer members json |
+  | answer members json full |
   answer := [self _probeCall: aStep session: aSession] on: PBDBError do: [:e |
     probes add: (Dictionary new
       at: 'refusal' put: (Dictionary new at: 'class' put: e class name asString; at: 'text' put: e messageText; yourself);
       at: 'members' put: nil;
       yourself).
     e pass].
-  json := self _present: (PBSemanticJson toJson: answer) call: (aStep at: 'call').
+  "The answer is made JSON once (ledger line 273); a query's members are kept apart from the rest of its answer."
+  full := PBSemanticJson toJson: answer.
+  json := self _present: full call: (aStep at: 'call').
   members := nil.
-  ((aStep at: 'call') = 'query' and: [(answer isKindOf: Dictionary) and: [answer includesKey: 'members']]) ifTrue: [| rest |
-    members := PBSemanticJson toJson: (answer at: 'members').
-    rest := answer copy.
+  ((aStep at: 'call') = 'query' and: [(full isKindOf: Dictionary) and: [full includesKey: 'members']]) ifTrue: [| rest |
+    members := full at: 'members'.
+    rest := full copy.
     rest removeKey: 'members'.
-    answer := rest].
-  probes add: (Dictionary new at: 'answer' put: (PBSemanticJson toJson: answer); at: 'members' put: members; yourself).
+    full := rest].
+  probes add: (Dictionary new at: 'answer' put: full; at: 'members' put: members; yourself).
   ^ self deep: json.
 
 "aJson with a query answer's 'explain' and 'terms' written '<present>' and its version's ref '<ref>' (when aCall is

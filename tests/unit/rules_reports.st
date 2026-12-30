@@ -147,8 +147,11 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/guard').
    co := s create: 'acme.core.Company' with: { 'name' -> 'ACME' }.
    bob := s create: 'acme.sales.Customer' with: { 'name' -> 'Bob'. 'credit_limit' -> (Decimal fromString: '9000'). 'company' -> co }.
    bob entity name].
+ "refused by the rule guard itself (PBConstraints evaluateRule:..., PBPurity checkNotHoldingRoot:), its whole text,
+  never any other refusal that mentions the root (ledger line 204)"
  refusedUnder := [:aBlock | [PBRootHeld during: aBlock. 'not refused'] on: PBUnexpectedError do: [:e |
-   e return: ((e messageText includesSubstring: 'space root') ifTrue: ['refused'] ifFalse: [e messageText])]].
+   e return: (e messageText = ('An operational rule was reached with the space root held: no user code runs there '
+     , '(P-C); this is a defect of proto_db, please report it') ifTrue: ['refused'] ifFalse: [e messageText])]].
  session := db newTransaction semanticSession.
  model := session _verified.
  reader := (PBEntityReader on: session) conceptReader: (PBEntityReader on: session) schema.

@@ -30,7 +30,7 @@ cases := '../fixtures/uml_cases.json'.
 caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
-  EntityCases differences: { a } from: { b }].
+  EntityCases unorderedDifferences: { a } from: { b }].
 "One check per rc6 test: every case that transcribes it (a parametrized test is one case per parameter) equal."
 check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].

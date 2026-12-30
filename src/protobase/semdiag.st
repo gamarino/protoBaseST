@@ -1108,7 +1108,7 @@ PBSemanticSession >> checkDeclared: aTree
 PBSemanticSession >> diagnose: aTree
   ^ self _reading: [
   PBSemanticQueryEngine check: aTree.
-  ^ PBSemanticDiagnosis diagnose: aTree session: self.]
+  PBSemanticDiagnosis diagnose: aTree session: self]
 
 "The rule caveats of aTree over members of aTypes (rules.py query_caveats), for the engine."
 PBSemanticSession >> _ruleCaveats: aTree types: aTypes model: aModel

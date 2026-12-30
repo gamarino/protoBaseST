@@ -73,15 +73,21 @@ RefusalProbe >> _entries: aMap
 
 "What differs between two write states (nil: nothing): a component whose value is not the identical one, or a map
  whose keys or values are not."
-RefusalProbe >> _difference: aBefore from: anAfter keeping: aCount
+RefusalProbe >> _difference: aBefore from: anAfter keeping: aCount items: anItems
   aBefore with: anAfter do: [:b :a | | x y |
     x := b last. y := a last.
     "rc6 itself left aCount statements pending before it refused (statements_kept): the statements grow by as
-     many, the rest is identical."
+     many, each of rc6's kind, status and subject (statements_kept_items; fix wave, ledger line 319), the rest is
+     identical."
     (b first = 'statements' and: [aCount > 0]) ifTrue: [
       (x items size + aCount = y items size and: [x notes == y notes and: [(1 to: x items size) allSatisfy: [:i |
           (x items at: i) == (y items at: i)]]])
-        ifFalse: [^ 'the transaction''s statements grew by other than rc6''s ' , aCount printString]]
+        ifFalse: [^ 'the transaction''s statements grew by other than rc6''s ' , aCount printString].
+      (anItems isNil or: [((x items size + 1 to: y items size) collect: [:i | | item |
+          item := y items at: i.
+          { item at: 'kind'. item at: 'status'. item at: 'subject' }]) asArray
+            = (anItems collect: [:each | each asArray]) asArray])
+        ifFalse: [^ 'the statements kept are not rc6''s ' , anItems printString]]
     ifFalse: [
     (x isKindOf: Array)
       ifTrue: [
@@ -130,7 +136,8 @@ RefusalProbe >> run: aSteps
         (difference isNil and: [(aStep at: 'op') ~= 'commit' and: [tr notNil and: [tr isActive]]]) ifTrue: [
           old == tr
             ifTrue: [difference := self _difference: before last from: (self _writesOf: tr)
-              keeping: (expected at: 'statements_kept' ifAbsent: [0])]
+              keeping: (expected at: 'statements_kept' ifAbsent: [0])
+              items: (expected at: 'statements_kept_items' ifAbsent: [nil])]
             ifFalse: [((tr instVarAt: (PBTransaction allInstVarNames indexOf: 'bookkeeping')) value hasNoWrites
                 and: [tr semanticTouched isEmpty])
               ifFalse: [difference := 'the transaction the step began holds writes']]].

@@ -10,8 +10,8 @@
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-PINNED_REFUSALS=765
-PINNED_SHA256=d1925a88497068569338910ff60b0bdfb5b74a6efde20c04e99879c17859eaad
+PINNED_REFUSALS=771
+PINNED_SHA256=80565d26828f095f1744bf6eb10f967eb4c1d441b4fda92e0800dbc2c7a00a95
 fail() { echo "FAIL: $*"; exit 1; }
 # shellcheck source=../interop/env_rc6.sh
 source "$REPO/tests/interop/env_rc6.sh"
@@ -22,6 +22,18 @@ export RC6_REPO RC6_TAG_COMMIT
 BASE="${WORK:+$WORK/scratch}"; BASE="${BASE:-$REPO/tests/interop/out}"
 mkdir -p "$BASE" || fail "cannot create $BASE"
 OUT="$(mktemp -d "$BASE/refusal-cases.XXXXXX")" || fail "cannot create a work directory"
+# The refusal audit's own cases (refusal_audit_cases.json) are regenerated and pinned here first, as every other
+# case file is by its record_*.sh (fix wave, ledger line 319).
+PINNED_AUDIT_CASES=67
+PINNED_AUDIT_SHA256=5f5aa80f91b361dd3e207c32d49726d69c6c0584698a62dfa4cdc3b2d54d692b
+python3 -I "$HERE/refusal_audit_cases.py" "$OUT/refusal_audit_cases.json" > "$OUT/generate.log" 2>&1 \
+    || fail "refusal_audit_cases.py exited $?: $(tail -n 3 "$OUT/generate.log")"
+cmp -s "$OUT/refusal_audit_cases.json" "$HERE/refusal_audit_cases.json" \
+    || fail "the regenerated audit cases differ from tests/fixtures/refusal_audit_cases.json (files in $OUT)"
+audit_count="$(python3 -I -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["cases"]))' "$OUT/refusal_audit_cases.json")"
+audit_sha="$(sha256sum "$OUT/refusal_audit_cases.json" | cut -d' ' -f1)"
+[[ "$audit_count" == "$PINNED_AUDIT_CASES" && "$audit_sha" == "$PINNED_AUDIT_SHA256" ]] \
+    || fail "the audit cases hold $audit_count cases, SHA-256 $audit_sha, not the pinned $PINNED_AUDIT_CASES, $PINNED_AUDIT_SHA256"
 PYTHONPATH="$PYTHONPATH_RC6:$REPO/tests/interop/rc6_entity_modules" "$PY_RC6" "$REPO/tests/interop/py_rc6_refusal_cases.py" \
     "$HERE" "$OUT/refusal_cases.json" > "$OUT/record.log" 2>&1 || fail "the recorder exited $?: $(tail -n 3 "$OUT/record.log")"
 if [[ "${1:-}" == "--write" ]]; then

@@ -81,6 +81,25 @@ towards 0.7.0. Entries are per task, newest first.
   - Ledger (Task 5 review): `PBFormat featuresOf:` and the writer answered "has parents" by two predicates, so a
     record whose parents are an empty tuple was counted at format 5 while its save wrote no parents; both read
     `PBAtom >> _savesParents` now. Test: `tests/unit/format_parents_feature.st`.
+  - Ledger (the deferred items the final review's triage marks P, P* or Partly; one row per item in the fix-wave
+    report): a write's fields that name an attribute twice are refused with rc6's text, and a snapshot session's
+    `proposeMigration:` as read-only (`tests/unit/write_fields_pairs.st`); a commit reads the semantic notes root
+    through `PBEntityReader notesValue:`, refusing a root that is not a map with rc6's text
+    (`tests/unit/notes_value_check.st`); `checkInvariants:` filters the enforced constraints itself
+    (`PBConstraints isEnforced:of:`); a space memoizes its fallback snapshots per published pointer; an install
+    meeting only the commit's `#ending` claim is refused (`registry_install.st`); `PBFamilyNames` refuses a second
+    initialization; `_valuesEqual:` catches only the two refusals it means; `PBObjectSpace >> _prepassRecordFor:` is
+    the pre-pass's own seam, so the stale-pre-pass mode stales only that read, as rc6's patch does.
+    `EntityCases differences:from:` compares in order, and `unorderedDifferences:from:` serves the cases whose rc6
+    order is a hash order. New crossed cases: two concurrency cases (`entity_write_cases.json`), two renamed-alias
+    refusals (`migration_cases.json`, 172 cases), a complete tighten read before its commit (`uml_cases.json`, 89
+    cases); the refusal set holds 771 refusals in 411 cases and records the kind, status and subject of the
+    statements a refusal leaves pending. The pending cases' text, the refusal map's count of rows reached by a probe
+    step, the gate test's rc6-derived Task 15 texts, `fetch_semantic_counts.sh`'s pin of `pending_writes_held_out`,
+    and the pins of `refusal_audit_cases.json` are new. `_semantic_serial_model.st` is `_credit_experiment.st`, the
+    file's content; `pending_calls_{group,cluster}.st` are retired (the replays are the one run per mode). Docs:
+    decisions P5-26, P5-41, P5-42, P5-43, P5-44, P5-45 and P5-46, not-done.md, reference.md, the glossary, G6.md and
+    the M2, M7, M9, M10 and M12 tutorial chapters corrected where they had drifted.
 
 - **Two cluster tests hung under machine load** (phase 5, Task 23; decision P5-49). Test code only, no change under
   `src/`. (a) `CommitKit heldClockOptions` (`tests/unit/_cluster_commit.st`), the held node clock of the cluster-mode

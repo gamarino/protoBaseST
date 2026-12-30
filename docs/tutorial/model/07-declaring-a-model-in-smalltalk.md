@@ -15,9 +15,9 @@ opportunity is, and you read the result. This chapter writes the same sort of th
 
 ## The problem
 
-A small shop keeps its customers in a database. What a customer is lives in three places: a class in one
-program, a data dictionary on a wiki page, and the head of the person who wrote both. A second program adds
-a birthday to the class; the wiki does not hear of it. Which list of facts is right? Nobody can say,
+A small shop runs its sales on an ERP and keeps its customers in the ERP's database. What a customer is lives
+in three places: a class in the sales program, a data dictionary on a wiki page, and the head of the person who
+wrote both. The invoicing program adds a birthday to the class; the wiki does not hear of it. Which list of facts is right? Nobody can say,
 because none of the three is tied to the data.
 
 **The idea, in plain words.** Write down what each kind of thing is, what facts it carries and what each
@@ -251,7 +251,7 @@ class Person(DBObject):
     company = Field(str, label="Company")
 ```
 
-and installed and asked so (from chapter 1 of `proto_db`'s semantic tutorial,
+It is installed and asked like this (from chapter 1 of `proto_db`'s semantic tutorial,
 `docs/tutorial/semantic-model/01-declaring-a-model.md` at the tag):
 
 <!-- python: docs/tutorial/semantic-model/01-declaring-a-model.md -->

@@ -79,7 +79,8 @@ verifier dump each database's ``mutables``; every other list keeps its order, wh
 ``proto_db.collections.List`` of ``[id, value]`` pairs, or rows, in another order differ). The ids are ranked by
 first appearance in that walk. Ids that no colour tells apart (a symmetric structure) are told apart by
 individualisation and refinement, the mapping being the least of the walks that every such choice gives
-(``IdCanon``; bounded by ``MAX_LEAVES``, past which a NOTE says a DIFF may come from the mapping). Nothing else is
+(``IdCanon``; bounded by ``MAX_LEAVES`` leaves and ``MAX_REFINES`` refinements, past which a NOTE says a DIFF may
+come from the mapping). Nothing else is
 mapped: a commit time, which P5-3 names, appears neither in the recorder's answers nor in the verifier's dump of the
 write scenarios (measured in Task 2), so a datetime is data and is compared as it is. ``--map-ids`` is for two runs
 of one scenario; the replay of one space never takes it (its ids are the same on both sides).
@@ -416,6 +417,11 @@ ROUNDS = 4
 #: The most leaves the search over tied ids visits in one file; past it the mapping keeps the least form found and
 #: says so (a NOTE): still a bijection, so an EQUAL stays sound, but a DIFF may then come from the mapping.
 MAX_LEAVES = 256
+#: The most refinements the search makes in one file (each costs a pass over every place of every id), past which it
+#: stops as at MAX_LEAVES: the leaves bound the answers compared, this bounds the work between them, so a large and
+#: very symmetric file ends in bounded time with the same NOTE (a count, never a clock: the answer does not depend on
+#: the machine).
+MAX_REFINES = 20000
 
 
 def _kind(token: str) -> str:
@@ -446,7 +452,8 @@ class IdCanon:
     walk; the mapping is the leaf whose rewritten file serializes least. Every choice depends only on colours, so the
     set of leaves, and the least of them, is the same for two files equal but for their ids. Ids whose exchange
     leaves the file as it is (interchangeable ids, found once by trying the exchange) give equal leaves, so one of
-    them is tried for all; past MAX_LEAVES the search stops with the least leaf so far (``exhausted``)."""
+    them is tried for all; past MAX_LEAVES leaves or MAX_REFINES refinements the search stops with the least leaf so
+    far (``exhausted``)."""
 
     def __init__(self, entries: list):
         self.entries = entries
@@ -456,6 +463,7 @@ class IdCanon:
         for entry in entries:
             self._collect(entry, None, stack)
         self.leaves = 0
+        self.refines = 0
         self.exhausted = False
         self.ranks: dict = {}
         colour = self._refine({token: _kind(token) for token in self.places})
@@ -583,29 +591,54 @@ class IdCanon:
 
     # -- the search over tied ids ------------------------------------------------------------------------------------
 
-    def _search(self, colour: dict):
+    def _enter(self, colour: dict, stack: list):
+        """Starts the search of colour: at a leaf, the leaf's (form, result); else None, with a frame pushed on stack
+        for the ids of the least tied colour (a colour: the same choice in two files equal but for their ids)."""
         cells = self._cells(colour)
         if not cells:
             self.leaves += 1
             self.colour, self._memo, self.ranks = colour, {}, {}
             result = [self.mapped(entry) for entry in self.entries]
             return json.dumps(result, sort_keys=True), result
-        target = min(cells)                     # a colour: the same choice in two files equal but for their ids
-        best = None
-        tried: set = set()
-        for token in cells[target]:
-            if self.same.get(token, token) in tried:
-                continue                        # interchangeable with one tried: the same leaves
-            tried.add(self.same.get(token, token))
-            if best is not None and self.leaves >= MAX_LEAVES:
-                self.exhausted = True
+        # [colour, the tied ids, the next of them to try, the classes of interchangeable ids tried, the least leaf]
+        stack.append([colour, cells[min(cells)], 0, set(), None])
+        return None
+
+    def _search(self, colour: dict):
+        """The least leaf under colour, depth first, each tied id of a level individualised in turn. An explicit stack
+        (ledger line 37): a recursion per individualised id would end in RecursionError past about a thousand tied ids,
+        which exits 1 as a real DIFF does. Bounded by MAX_LEAVES leaves and MAX_REFINES refinements (ledger line 38:
+        a count of the work done, never a clock, so that the same files give the same answer on any machine)."""
+        stack: list = []
+        found = self._enter(colour, stack)
+        while stack:
+            frame = stack[-1]
+            if found is not None:               # the answer of the child just searched
+                if frame[4] is None or found[0] < frame[4][0]:
+                    frame[4] = found
+                found = None
+            child = None
+            while frame[2] < len(frame[1]):
+                token = frame[1][frame[2]]
+                frame[2] += 1
+                if self.same.get(token, token) in frame[3]:
+                    continue                    # interchangeable with one tried: the same leaves
+                frame[3].add(self.same.get(token, token))
+                if frame[4] is not None and (self.leaves >= MAX_LEAVES or self.refines >= MAX_REFINES):
+                    self.exhausted = True
+                    frame[2] = len(frame[1])
+                    break
+                alone = dict(frame[0])
+                alone[token] = _digest(frame[0][token], "individualised")
+                self.refines += 1
+                child = self._refine(alone)
                 break
-            alone = dict(colour)
-            alone[token] = _digest(colour[token], "individualised")
-            found = self._search(self._refine(alone))
-            if best is None or found[0] < best[0]:
-                best = found
-        return best
+            if child is None:
+                stack.pop()
+                found = frame[4]
+            else:
+                found = self._enter(child, stack)
+        return found
 
     # -- the canonical walk ------------------------------------------------------------------------------------------
 
@@ -641,7 +674,7 @@ class IdCanon:
 
 
 def map_ids(entries: list) -> tuple:
-    """The entries with their ids mapped, and whether the search over tied ids stopped at MAX_LEAVES."""
+    """The entries with their ids mapped, and whether the search over tied ids stopped at MAX_LEAVES or MAX_REFINES."""
     canon = IdCanon(entries)
     return canon.result, canon.exhausted
 
@@ -690,7 +723,7 @@ def main(argv: list) -> int:
                 for side, cut in (("EXPECTED", cut_e), ("ACTUAL", cut_a)):
                     if cut:
                         print(f"NOTE: --map-ids: the search over the tied ids of {side} stopped at {MAX_LEAVES} "
-                              "leaves: a DIFF may come from the mapping")
+                              f"leaves or {MAX_REFINES} refinements: a DIFF may come from the mapping")
         except Difference as d:
             print(f"DIFF {d}")
             print("compare_semantic: a file holds a duplicate key")

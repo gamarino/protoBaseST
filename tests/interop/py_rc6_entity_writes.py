@@ -120,8 +120,18 @@ class _LazySource:
 
 def _unlabelled(text: str) -> str:
     """``text`` with the uuid of every cell name no step labelled ('<type>#<32 hex digits>', a refused write's new
-    cell or an unlabelled one) written '#<new>': a new cell's name is random on each side."""
-    return re.sub(r"#[0-9a-f]{32}", "#<new>", text)
+    cell or an unlabelled one) written '#<new>': a new cell's name is random on each side.  Two different uuids in one
+    text are told apart (ledger line 137): the first written '#<new>', the next '#<new2>', '#<new3>', ..., in order
+    of first appearance, so a text naming two unlabelled cells never reads as one naming a single cell twice."""
+    seen = []
+
+    def number(match):
+        uuid = match.group(0)
+        if uuid not in seen:
+            seen.append(uuid)
+        n = seen.index(uuid) + 1
+        return "#<new>" if n == 1 else f"#<new{n}>"
+    return re.sub(r"#[0-9a-f]{32}", number, text)
 
 
 def _built(storage, module, database, source, earlier, accept_policy=None):

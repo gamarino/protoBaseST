@@ -1,4 +1,4 @@
-"EXPECT: ok 44"
+"EXPECT: ok 47"
 "The entity writes of phase 5, Task 9 under concurrency: two transactions that write one cell conflict at commit as
  rc6's do (the conflict text and unit compared exactly), and a semantic operation records what rc6's records (the
  cells it reads and the three catalog roots whole, transactions.py semantic_operation :3469). The cases run on both
@@ -421,19 +421,34 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/undo').
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   c report = 'ok 31' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 8 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 11 checks not run' displayNl.
   Smalltalk exit: 0].
 
 "=== the cases, each step's outcome compared with rc6's ==="
 mine := EntityCases run: cases group: 'concurrency' in: tree.
 theirs := EntityCases rc6: cases group: 'concurrency'.
 c that: 'rc6 ran the cases of the group concurrency' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-#('concurrent_link_conflicts_on_the_shop' 'concurrent_creates_of_one_maker_end' 'semantic_operation_records') do: [:name |
+#('concurrent_link_conflicts_on_the_shop' 'concurrent_creates_of_one_maker_end' 'semantic_operation_records'
+  'concurrent_supersedes_of_one_price' 'concurrent_rekey_and_link_on_a_keyed_end') do: [:name |
   | a b |
   a := mine detect: [:x | x first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:x | x first = name] ifNone: [{ name. #('<missing>') }].
   c that: 'every step of the case ' , name , ' answers or refuses as rc6''s does'
     is: (EntityCases differences: { a } from: { b }) equals: #()].
+"The spaces the concurrent writes left, crossed at the dump level (ledger line 108): st_semantic_to_py.sh --written
+ over each (rc6's verifier and identical dumps, rc6's sweeps answered alike by protoBaseST, the catalog recomposed),
+ ew_base on rc6's side from tests/interop/rc6_entity_modules."
+c that: 'st_semantic_to_py.sh --written over the space of each concurrency case: 3 checks passed for each'
+  is: (#('concurrent_link_conflicts_on_the_shop' 'concurrent_creates_of_one_maker_end' 'semantic_operation_records') collect: [:case |
+    | crossed |
+    crossed := OSProcess run: 'bash' arguments: { '-c'. 'PYTHONPATH="$1" bash ../interop/st_semantic_to_py.sh --written "$2" "$3"'.
+      'crossed'. (FileReference path: '../interop/rc6_entity_modules') fullName , ':'
+        , (FileReference path: '../interop/.venv-rc6/protobase/examples/tutorial') fullName.
+      tree , '/' , case. case }.
+    crossed exitCode = 0 ifFalse: [crossed output displayNl].
+    { case. crossed exitCode. (crossed output lines select: [:l | l beginsWith: 'ok: check']) size }]) asArray
+  equals: (#('concurrent_link_conflicts_on_the_shop' 'concurrent_creates_of_one_maker_end' 'semantic_operation_records')
+    collect: [:case | { case. 0. 3 }]).
 "=== the concurrency, write, relations and lineage cases in the group and cluster modes ==="
 writes := EntityCases rc6: cases group: 'writes'.
 relations := EntityCases rc6: cases group: 'relations'.

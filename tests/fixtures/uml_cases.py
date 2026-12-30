@@ -578,6 +578,23 @@ case(ROWS, "cardinality_at_least_one_is_enforced",
      None, ["kit:acme_sales", "acme_constraints"], "db")
 
 
+# Fix wave, ledger line 278: a complete tighten read before its commit, as Task 17's pending cases read the abstract
+# one (tests/fixtures/pending_cases.py). rc6 has no disjoint tighten (migrations.py :1211, tighten keys), so the
+# complete one is the type tighten left to probe. The calls are the probe steps of pending_cases.json.
+TIGHTEN_PENDING = "task16_tighten_pending"
+uml("a_complete_tighten_is_read_before_the_commit",
+    [create("acme.uml.Vehicle", "v", name="v"), commit(),
+     begin(ANN), {"op": "reclassify", "target": "v", "type": "acme.uml.Car"},
+     {"op": "probe", "call": "describe", "type": "acme.uml.Vehicle"},
+     {"op": "promote", "subject": "acme.uml.Vehicle", "reason": "audited", "to": {"complete": True}},
+     {"op": "probe", "call": "describe", "type": "acme.uml.Vehicle"},
+     {"op": "probe", "call": "describe", "type": "acme.uml.Car"},
+     {"op": "probe", "call": "list_entities", "filter": "vehicle"},
+     {"op": "probe", "call": "catalog"},
+     {"op": "entity-key", "type": "acme.uml.Vehicle", "key": "complete"},
+     create("acme.uml.Vehicle", name="w"), commit()], group=TIGHTEN_PENDING)
+
+
 if __name__ == "__main__":
     about = ("The ER/UML cases of phase 5, Task 16 (D84: abstract, complete and disjoint types, bounds, enforced "
              "enumerations, lifecycles and relationship keys), over rc6's fixture modules (acme_uml, acme_lifecycle, "

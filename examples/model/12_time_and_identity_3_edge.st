@@ -30,7 +30,7 @@ deal := db run: [:tr | | s ann pat |
 proposal := db run: [:tr | tr semanticSession proposeType: 'erp.SiteVisit' supertypes: #() elements: {
         PBFieldDescriptor named: 'day' type: 'date' with: { 'required' -> true }.
         PBFieldDescriptor named: 'minutes' type: 'int'.
-        PBRelationDescriptor named: 'opportunity' target: 'erp.Opportunity' with: { 'cardinality' -> 'many-to-one'. 'inverse' -> 'visits' }.
+        PBRelationDescriptor named: 'opportunity' target: 'erp.Opportunity' with: { 'cardinality' -> 'many-to-0..1'. 'inverse' -> 'visits' }.
         PBInvariant expression: 'minutes > 0' with: { 'name' -> 'positive_minutes'. 'meaning' -> 'A visit takes some time' } }
     entity: { 'meaning' -> 'A visit to a client''s site' } module: 'field_ops']
     attributedTo: (PBAttribution fields: { 'agent' -> 'claude'. 'on_behalf_of' -> 'carla' }).
@@ -48,8 +48,8 @@ lesson check: 'and shows in the provenance' is: (db newTransaction semanticSessi
 visit := db run: [:tr | tr semanticSession create: type name with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 14). 'minutes' -> 90. 'opportunity' -> deal }].
 session := db newTransaction semanticSession.
 lesson check: 'its kind, asked of the session' is: (session typeOf: visit) name equals: 'erp.SiteVisit'.
-lesson check: 'which is not its class' isTrue: visit class name ~= 'erp.SiteVisit'.
-lesson check: 'no class SiteVisit exists' is: (Smalltalk includesKey: #SiteVisit) equals: false.
+lesson check: 'its class is the one class of every entity' is: visit class equals: PBEntityVersion.
+lesson check: 'and no class of the image declares the kind' is: (PBExtension allSubclasses anySatisfy: [:k | k typeName = 'erp.SiteVisit']) equals: false.
 lesson check: 'its rule holds' signals: PBValidationError containing: 'The invariant positive_minutes of erp.SiteVisit does not hold' during: [
     db run: [:tr | tr semanticSession create: type name with: { 'day' -> (CalendarDate year: 2026 month: 9 day: 15). 'minutes' -> 0 }]].
 

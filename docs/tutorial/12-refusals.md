@@ -90,7 +90,8 @@ lesson check: 'a semantic write over a model this image cannot load (a migration
 a cluster directory, a write to a collection holding an index of an unknown kind (equality,
 range and vector indexes are maintained, [chapter 17](17-indexes.md)), a wall clock in an IANA time
 zone (protoST has no time-zone database), a record of a type with no class here beyond reading its
-attributes. Data that is damaged is `PBCorruptionError`. The complete list, with the cost of each
+attributes, a semantic write over a database that lists a module this process cannot load (the example
+above). Data that is damaged is `PBCorruptionError`. The complete list, with the cost of each
 refusal, is [deviations.md](../deviations.md); what is missing altogether is
 [not-done.md](../not-done.md).
 

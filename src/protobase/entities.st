@@ -970,11 +970,15 @@ PBEntityReader >> _handle: aValue where: aWhere
 
 "The root __semanticNotes of the version: a PBDictionary, or nil when it is absent (notes_value)."
 PBEntityReader >> _notesTable
-  | table |
-  table := session snapshot getRootObject: self class notesRoot.
-  (table isNil or: [table isClassObject not and: [table isKindOf: PBDictionary]]) ifTrue: [^ table].
-  ^ PBSemanticSession _corrupt: self class notesRoot
-    detail: 'its value is a ' , (PBRegistryRoots _pyTypeName: table) , ', not a Dictionary'.
+  ^ self class notesValue: (session snapshot getRootObject: self class notesRoot).
+
+"rc6 notes_value (catalog/atoms.py :929): aValue, the value of __semanticNotes read from a version (nil: absent),
+ checked: a value that is not a PBDictionary is PBCorruptionError. Every reader of the root goes through it, the
+ commit's merge of the pending notes included (PBTransaction, ledger line 187)."
+PBEntityReader class >> notesValue: aValue
+  (aValue isNil or: [aValue isClassObject not and: [aValue isKindOf: PBDictionary]]) ifTrue: [^ aValue].
+  ^ PBSemanticSession _corrupt: self notesRoot
+    detail: 'its value is a ' , (PBRegistryRoots _pyTypeName: aValue) , ', not a Dictionary'.
 
 PBEntityReader class >> notesRoot
   ^ '__semanticNotes'.

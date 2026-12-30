@@ -57,6 +57,9 @@ for line in open(table, encoding="utf-8"):
     if line.strip() and not line.startswith("#"):
         key, status, a, _ = line.rstrip("\n").split("\t")
         rows[key] = (status, a)
+def deferred_ok(target):
+    # A task of the phase-5 plan (2 to 24, the header's rule) or a later phase; any other digit string is no task.
+    return target in ("phase-6", "phase-7") or (target.isdigit() and 2 <= int(target) <= 24 and target == str(int(target)))
 errors, sources = [], set()
 for case in json.load(open(cases, encoding="utf-8")):
     source = case["source"]
@@ -67,8 +70,8 @@ for case in json.load(open(cases, encoding="utf-8")):
     status = rows.get(key)
     if status is None:
         errors.append("case %s: %s has no row" % (case["id"], key))
-    elif not (status[0] == "ported" or (status[0] == "deferred" and status[1].isdigit())):
-        errors.append("case %s: %s is %s %s, not ported or deferred to a task of the phase-5 plan" % ((case["id"], key) + status))
+    elif not (status[0] == "ported" or (status[0] == "deferred" and deferred_ok(status[1]))):
+        errors.append("case %s: %s is %s %s, not ported or deferred to a task (2 to 24) of the phase-5 plan or to phase-6 or phase-7" % ((case["id"], key) + status))
 for e in errors:
     print("FAIL: " + e)
 print("resolution vectors: %d test functions recorded" % len(sources))

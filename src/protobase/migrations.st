@@ -692,7 +692,9 @@ PBMigrations class >> addedRequirements: aStored model: aModel
                     out add: { typeName. element. 'the end ' , (PBStatements repr: (element at: 'name')) , ' of cardinality '
                       , (PBStatements repr: (element at: 'cardinality')) }]]
                 ifFalse: [
-                  ((element at: 'kind' ifAbsent: ['field']) = 'field' and: [(element at: 'required' ifAbsent: [false]) == true
+                  "element.get('required') in rc6: its truth value, not an identity with true (ledger line 95)."
+                  ((element at: 'kind' ifAbsent: ['field']) = 'field'
+                      and: [(PBDeclarationChecks truthy: (element at: 'required' ifAbsent: [nil]))
                       and: [(element includesKey: 'default') not]]) ifTrue: [
                     out add: { typeName. element. 'the required field ' , (PBStatements repr: (element at: 'name')) }]]]]]]].
   ^ out asArray.
@@ -1075,6 +1077,8 @@ PBMigrations class >> ruleName: aTypeName constraint: aConstraint
  identified relationship's atoms are cells; the atoms of another live in the ends of its owners (rc6 _audit_atoms)."
 PBMigrations class >> auditInvariants: aFound transaction: aTransaction stored: aStored model: aModel families: aFamilies
   | entities composed reader |
+  "rc6 _unrecorded(SemanticSession(transaction)) (migrations.py :1079, rules.py :491) is a session over
+   database.snapshot_at(transaction.snapshot_ref): the same snapshot as this one (ledger line 165)."
   entities := PBEntityReader on: (aTransaction database snapshotAt: aTransaction snapshotRef) semanticSession.
   composed := PBSchema on: aModel registry: entities schema registry retiredBy: entities schema retiredBy.
   reader := PBCompositionReader on: entities schema: composed.
@@ -2134,9 +2138,13 @@ PBMigrations class >> _shown: aValue
     ^ aValue asArray collect: [:member | self _shown: member]].
   ^ aValue.
 
-"values_equal, kinds that do not compare being different (_equal)."
+"values_equal, kinds that do not compare being different (_equal, migrations.py :1909, which catches TypeError,
+ ValueError and ProtoValidationError only). Here PBKeys refuses kinds that do not compare with PBValidationError, and
+ a format-3 zone datetime, whose order it cannot decide, with PBNotSupportedError: both count as different. Any other
+ error, a defect, passes (ledger line 231: every Error was caught before)."
 PBMigrations class >> _valuesEqual: aValue to: anotherValue
-  ^ [(PBKeys compare: aValue with: anotherValue) = 0] on: Error do: [:e | e return: false].
+  ^ [(PBKeys compare: aValue with: anotherValue) = 0]
+    on: PBValidationError, PBNotSupportedError do: [:e | e return: false].
 
 "_difference: {before, after}: the stored keys whose values the conversion changed, before and after it."
 PBMigrations class >> _difference: aBefore after: anAfter
@@ -2329,6 +2337,8 @@ PBMigrations class >> checkPromotable: aSession subject: aSubject to: aTo model:
       and: [element includesKey: 'enumeration']]]) ifTrue: [| name values |
     name := element at: 'enumeration'.
     values := ((aModel at: 'enumerations') at: name) at: 'values'.
+    "enumerationFields: holds at least the subject's own field, which names the enumeration, so report is set by the
+     loop; rc6 (migrations.py :2020-2028) relies on the same (ledger line 258)."
     (self enumerationFields: aModel name: name) do: [:pair | | part |
       part := self auditExpression: aSession label: pair first , '.' , (pair last at: 'name') , '.enumeration'
         type: pair first tree: (self memberTree: (pair last at: 'name') values: values) model: aModel.
@@ -2556,7 +2566,7 @@ PBMigrations class >> checkTightened: aSession touched: aTouched
   schema := entities schema.
   model := schema model.
   reader := entities conceptReader: schema.
-  tightened do: [:item | | change typeName name kinds |
+  tightened do: [:item | | change typeName name kinds enumeration |
     change := (item at: 'value') at: 'to'.
     ((model at: 'entities') includesKey: (item at: 'subject'))
       ifTrue: [typeName := item at: 'subject'. name := nil]
@@ -2564,10 +2574,12 @@ PBMigrations class >> checkTightened: aSession touched: aTouched
         dot := self _last: $. in: (item at: 'subject').
         typeName := (item at: 'subject') copyFrom: 1 to: dot - 1.
         name := (item at: 'subject') copyFrom: dot + 1 to: (item at: 'subject') size].
-    kinds := (self _enforcedEnumeration: model item: item) isNil
+    "An enforced enumeration is checked over every field that names it (checkMembers:...), so no record is then
+     checked by type below: kinds is empty (ledger line 257: the enumeration computed once, the skip stated)."
+    enumeration := self _enforcedEnumeration: model item: item.
+    kinds := enumeration isNil
       ifTrue: [(PBComposition subtypesOf: typeName in: model) asSet add: typeName; yourself]
-      ifFalse: [self checkMembers: model name: (self _enforcedEnumeration: model item: item) touched: aTouched
-        reader: reader.
+      ifFalse: [self checkMembers: model name: enumeration touched: aTouched reader: reader.
         Set new].
     aTouched do: [:pair | | recordType record |
       record := pair last.
@@ -2672,6 +2684,9 @@ PBFamilyNames class >> mutables: aDictionary prefixes: aPrefixes after: anAfterO
   ^ self new _setMutables: aDictionary prefixes: aPrefixes after: anAfterOrNil.
 
 PBFamilyNames >> _setMutables: aDictionary prefixes: aPrefixes after: anAfterOrNil
+  "Runs once, on a fresh instance (ledger line 247): prefixes is nil only before it, so a second call is refused and
+   the walk a reader holds never changes."
+  prefixes isNil ifFalse: [^ PBUserError signal: 'PBFamilyNames is immutable'].
   mutables := aDictionary.
   prefixes := PBRegistry _sortByCodePoint: (aPrefixes asArray collect: [:p | p , '#']).
   after := anAfterOrNil.

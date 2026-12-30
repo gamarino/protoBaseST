@@ -8,9 +8,12 @@ commit changed) or over node n0 of a three-node in-process cluster (CommitKit of
 transaction through n0, on the held node clock of CommitKit heldClockOptions, so no outcome depends on the machine's
 load); every step's outcome is compared with rc6's.
 A case that starts from a space rc6 writes ('earlier' or 'seed_steps': a catalog an earlier writer installed, a
-record only rc6 can write) runs in the group mode over that space opened as a group-mode space. The cluster mode does
-not take a standalone space's files as its own storage (a standalone space joins a cluster by the cluster's own
-import, outside these tests), so those cases run in the standalone and group modes only, as Task 13's do
+record only rc6 can write) runs in the group mode over that space opened as a group-mode space. The cluster mode
+does not run them (the cluster mode runs a case over a new cluster directory, and a space rc6 wrote enters a cluster
+only through the conversion of a standalone space (the first lease re-commits its root as the first cluster root),
+which cluster_standalone_into_cluster.st and tests/interop/standalone_into_cluster.sh test on their own; these cases
+are not run through that conversion, so a seeded case under cluster commits is untested (docs/not-done.md, ledger
+line 205)), so those cases run in the standalone and group modes only, as Task 13's do
 (_task13modes.st). A group too long for one file runs in parts (compare:group:in:part:of:, the cases whose position in
 the group is the part modulo the number of parts). Never run as a test on its own (the runner skips files starting
 with '_')."
@@ -75,7 +78,7 @@ Task15Modes class >> compare: aRunnerClass group: aGroup in: aDirectory where: a
   theirs := EntityCases rc6: self cases group: aGroup.
   theirs isNil ifTrue: [^ { #('<rc6 did not run>'). mine size }].
   theirs := theirs select: [:x | mine anySatisfy: [:y | y first = x first]].
-  ^ { EntityCases differences: mine from: theirs. mine size }.
+  ^ { EntityCases unorderedDifferences: mine from: theirs. mine size }.
 
 "As compare:group:in:where:, over the part aPart (1 to aCount) of the group: the cases at the positions p with
  p \\ aCount = aPart \\ aCount; in the cluster mode (aSeeded false) the seeded cases left out."

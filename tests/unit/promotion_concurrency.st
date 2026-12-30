@@ -8,8 +8,8 @@
  Each case of tests/fixtures/migration_cases.json runs on both sides (tests/unit/_entitycases.st and
  tests/interop/py_rc6_entity_writes.py) and every step's outcome (an answer, or a refusal's class and text) is
  compared exactly with rc6's; a check names the rc6 test the cases transcribe (a parametrized test is one case per
- parameter, all in one check). The group and cluster modes of every group are migrations_write_group_*.st and
- migrations_write_cluster_*.st (_task15modes.st).
+ parameter, all in one check). The group and cluster modes of every group are migrations_modes_group_*.st and
+ migrations_modes_cluster_*.st (_task15modes.st).
  The group task15_concurrency holds every deterministic interleaving of the four files (two transactions opened and
  committed in a stated order). Then the threaded tests protoBaseST runs alone (an end state that holds under any
  schedule)."
@@ -37,7 +37,7 @@ cases := '../fixtures/migration_cases.json'.
 caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
-  EntityCases differences: { a } from: { b }].
+  EntityCases unorderedDifferences: { a } from: { b }].
 "One check per rc6 test: every case that transcribes it (a parametrized test, a test over two databases) equal."
 check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].
@@ -181,7 +181,7 @@ results := #(2 8) collect: [:n | | runner d start futures outcomes errors promot
   stored := numbers value: d.
   ok := promoted
     ifTrue: [(enforced value: d) = true and: [stored allSatisfy: [:x | x isInteger]]]
-    ifFalse: [(enforced value: d) ~= true and: [stored anySatisfy: [:x | x isInteger not]]].
+    ifFalse: [(enforced value: d) == false and: [stored anySatisfy: [:x | x isInteger not]]].
   runner close.
   { errors asArray. ok }].
 c that: 'rc6 test_no_value_of_another_kind_survives_a_promotion_under_any_schedule: with 2 and 8 writers, no error, and when the promotion commits every stored number is an int (else a value of another kind was stored)'

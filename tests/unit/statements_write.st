@@ -32,16 +32,69 @@ Import from: '_entitycases'.
 
 | c scratch tree cases mine theirs caseOf space db tr s refused gate kinds ann check |
 c := Check new.
-"The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
- as a skip (semantic_write_gate.st)."
-(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 41 checks not run' displayNl.
-  Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
 scratch asFileReference ensureCreateDirectory.
 tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/statements-write.XXXXXX' }) output trimSeparators.
 cases := '../fixtures/statement_write_cases.json'.
+"=== what protoBaseST checks alone ==="
+refused := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e return: e messageText]].
+gate := [:aKey | PBSemanticWriteGate textOf: aKey].
+ann := { 'agent' -> 'ann' }.
+space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
+[db := space newDatabase: 'db'.
+ db run: [:t | t installModule: 'acme_sales'].
+ tr := db newTransactionAttributedTo: ann.
+ s := tr semanticSession.
+ "migration and data_extension pass the gate since Task 15 (decision P5-42); their checks and texts are crossed with
+  rc6 in migrations_write.st, backfill.st, promotion_write.st and data_modules_write.st (Task 12 enabled rule_level,
+  rule_exception and verified_query: tests/unit/rules_reports.st; Task 14 data_type: tests/unit/data_types_write.st)."
+ kinds := #('migration' 'data_extension').
+ c that: 'a proposal of a migration or a data extension passes the gate'
+   is: (kinds collect: [:k | refused value: [PBSemanticWriteGate check: #propose kind: k]])
+   equals: #('no error' 'no error').
+ "Since the fix wave (F2) a row carries the reason of a refused key, not the task that enabled it."
+ c that: 'the gate rows of the two kinds are enabled, with no reason of refusal'
+   is: (kinds collect: [:k | | row | row := PBSemanticWriteGate rowOf: { #propose. k } in: PBSemanticWriteGate table.
+     { row at: 2. row at: 4 }])
+   equals: #(#(#enabled nil) #(#enabled nil)).
+ c that: 'every operation of every one of rc6''s statement kinds is enabled'
+   is: (PBSemanticWriteGate statementOperations allSatisfy: [:op | PBSemanticWriteGate statementKinds allSatisfy: [:k |
+       ((PBSemanticWriteGate rowOf: { op asSymbol. k } in: PBSemanticWriteGate table) at: 2) == #enabled]])
+   equals: true.
+ c that: 'an extension proposal passes the gate (Task 15 ports mark_data_extension with the audit of its acceptance)'
+   is: (refused value: [PBSemanticWriteGate check: #proposeExtension])
+   equals: 'no error'.
+ "An accept of an id the transaction does not hold is refused by rc6's own text (_target): every kind it could be is
+  known to be enabled or not only once the statement is found."
+ c that: 'an accept of an id that names no statement is refused with rc6''s text'
+   is: (refused value: [s accept: 'stmt#' , (String new: 32 withAll: $9)])
+   equals: 'There is no statement ''stmt#99999999999999999999999999999999'''.
+ tr abort.
+ "G11: the acceptance policy is set once, before the space's first transaction."
+ c that: 'the acceptance policy of a space that began a transaction is refused'
+   is: (refused value: [space acceptPolicy: [:st :at | true]])
+   equals: 'The acceptance policy is set before the space''s first transaction (rc6 takes it with the space: ObjectSpace(accept_policy=))']
+  ensure: [space close].
+space := PBObjectSpace storage: (PBFileStorage path: tree , '/policy-once').
+[space acceptPolicy: [:st :at | true].
+ c that: 'the acceptance policy is set once'
+   is: (refused value: [space acceptPolicy: [:st :at | false]])
+   equals: 'The acceptance policy of the space is set once'.
+ c that: 'a policy that is not a block of two arguments is refused with rc6''s text'
+   is: { refused value: [space acceptPolicy: [:st | true]]. refused value: [space acceptPolicy: 3] }
+   equals: #('accept_policy must be a callable (statement, attribution) -> bool, not a block of 1 argument'
+     'accept_policy must be a callable (statement, attribution) -> bool, not int')]
+  ensure: [space close].
+
+"Without the rc6 venv the crossed cases are skipped, honestly (ledger line 193): the checks above, protoBaseST's own,
+ have run; the runner counts a last line 'SKIP: ...' as a skip."
+(OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
+  c report = 'ok 8' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 33 checks not run' displayNl.
+  Smalltalk exit: 0].
+
 caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
@@ -123,51 +176,4 @@ check value: 'rc6 an install that adds a structural rule and an acceptance in on
 check value: 'rc6 test_a_concept_change_is_audited_over_the_atoms_of_a_relationship: every step answers or refuses as rc6''s does'
   value: 'a_concept_change_is_audited_over_the_atoms_of_a_relationship'.
 
-"=== what protoBaseST checks alone ==="
-refused := [:aBlock | [aBlock value. 'no error'] on: PBDBError do: [:e | e return: e messageText]].
-gate := [:aKey | PBSemanticWriteGate textOf: aKey].
-ann := { 'agent' -> 'ann' }.
-space := PBObjectSpace storage: (PBFileStorage path: tree , '/alone').
-[db := space newDatabase: 'db'.
- db run: [:t | t installModule: 'acme_sales'].
- tr := db newTransactionAttributedTo: ann.
- s := tr semanticSession.
- "migration and data_extension pass the gate since Task 15 (decision P5-42); their checks and texts are crossed with
-  rc6 in migrations_write.st, backfill.st, promotion_write.st and data_modules_write.st (Task 12 enabled rule_level,
-  rule_exception and verified_query: tests/unit/rules_reports.st; Task 14 data_type: tests/unit/data_types_write.st)."
- kinds := #('migration' 'data_extension').
- c that: 'a proposal of a migration or a data extension passes the gate'
-   is: (kinds collect: [:k | refused value: [PBSemanticWriteGate check: #propose kind: k]])
-   equals: #('no error' 'no error').
- c that: 'the gate rows of the two kinds name Task 15'
-   is: (kinds collect: [:k | (PBSemanticWriteGate rowOf: { #propose. k } in: PBSemanticWriteGate table) at: 4])
-   equals: #(15 15).
- c that: 'every operation of every one of rc6''s statement kinds is enabled'
-   is: (PBSemanticWriteGate statementOperations allSatisfy: [:op | PBSemanticWriteGate statementKinds allSatisfy: [:k |
-       ((PBSemanticWriteGate rowOf: { op asSymbol. k } in: PBSemanticWriteGate table) at: 2) == #enabled]])
-   equals: true.
- c that: 'an extension proposal passes the gate (Task 15 ports mark_data_extension with the audit of its acceptance)'
-   is: (refused value: [PBSemanticWriteGate check: #proposeExtension])
-   equals: 'no error'.
- "An accept of an id the transaction does not hold is refused by rc6's own text (_target): every kind it could be is
-  known to be enabled or not only once the statement is found."
- c that: 'an accept of an id that names no statement is refused with rc6''s text'
-   is: (refused value: [s accept: 'stmt#' , (String new: 32 withAll: $9)])
-   equals: 'There is no statement ''stmt#99999999999999999999999999999999'''.
- tr abort.
- "G11: the acceptance policy is set once, before the space's first transaction."
- c that: 'the acceptance policy of a space that began a transaction is refused'
-   is: (refused value: [space acceptPolicy: [:st :at | true]])
-   equals: 'The acceptance policy is set before the space''s first transaction (rc6 takes it with the space: ObjectSpace(accept_policy=))']
-  ensure: [space close].
-space := PBObjectSpace storage: (PBFileStorage path: tree , '/policy-once').
-[space acceptPolicy: [:st :at | true].
- c that: 'the acceptance policy is set once'
-   is: (refused value: [space acceptPolicy: [:st :at | false]])
-   equals: 'The acceptance policy of the space is set once'.
- c that: 'a policy that is not a block of two arguments is refused with rc6''s text'
-   is: { refused value: [space acceptPolicy: [:st | true]]. refused value: [space acceptPolicy: 3] }
-   equals: #('accept_policy must be a callable (statement, attribution) -> bool, not a block of 1 argument'
-     'accept_policy must be a callable (statement, attribution) -> bool, not int')]
-  ensure: [space close].
 c report displayNl.

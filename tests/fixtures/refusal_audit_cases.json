@@ -1,5 +1,5 @@
 {
- "about": "The refusal audit's cases of phase 5, Task 19 (tests/interop/rc6_refusal_map.tsv): each reaches, through the public write API, a refusal of proto_db v2.0.0rc6 that no earlier case or ported test reaches. The step language is migration_cases.json's. Recorded with the other case files into tests/fixtures/refusal_cases.json (tests/interop/py_rc6_refusal_cases.py) and crossed by tests/interop/semantic_refusals_crossed.sh. Generated.",
+ "about": "The refusal audit's cases of phase 5, Task 19 (tests/interop/rc6_refusal_map.tsv): each reaches, through the public write API, a refusal of proto_db v2.0.0rc6 that no earlier case or ported test reaches, except the probe-migration and validation-report steps, which call rc6's function over a patched copy of the model. The step language is migration_cases.json's. Recorded with the other case files into tests/fixtures/refusal_cases.json (tests/interop/py_rc6_refusal_cases.py) and crossed by tests/interop/semantic_refusals_crossed.sh. Generated.",
  "cases": [
   {
    "group": "task19_statements",

@@ -32,7 +32,7 @@ cases := '../fixtures/uml_cases.json'.
 caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
-  EntityCases differences: { a } from: { b }].
+  EntityCases unorderedDifferences: { a } from: { b }].
 "One check per rc6 test: every case that transcribes it (a parametrized test is one case per parameter) equal."
 check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].
@@ -70,7 +70,7 @@ check value: 'rc6 test_semantic_uml.py::test_a_stored_violator_of_a_subtype_refu
 c that: 'the ER/UML cases hold the pinned count and SHA-256'
   is: { ((EntityCases json parse: cases asFileReference contents) at: 'cases') size.
     cases asFileReference binaryContents sha256 hex asLowercase }
-  equals: #(88 'cba43d6814096a92a90c6cb3ae26f1d7ac299e8c2c89ba053cfaf112ad486f01').
+  equals: #(89 '05af8ddf191ba7da05438eb3c964d2b346eb7d1145c5bdeba520f144997e91bc').
 
 "rc6 test_the_record_features_agree_with_the_format, test_a_version_7_reader_refuses_a_space_with_an_enumeration and
  test_the_key_and_lifecycle_records_agree_with_the_format, over a file space protoBaseST writes: acme_uml installed in

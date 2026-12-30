@@ -67,7 +67,8 @@ cannot drift either.
 
 This is the reason protoBaseST reads `proto_db`'s model rather than keep a Smalltalk version of it. The
 first half is built: a model written from Python is read by Smalltalk (chapters M0 to M6 do). The other way
-round works too: a model written from Smalltalk (chapters M7, M9, M10 and M12) is read by Python. A Smalltalk program and a
+round works too: chapters M7, M9, M10 and M12 write the model from Smalltalk, and the G6 demonstration
+(`examples/model/G6.md`) shows unmodified Python reading such a database back. A Smalltalk program and a
 Python program asking "what is the pipeline?" read the same stored definition, so they cannot disagree
 about it. What is not built yet is the main subject of this page: the operations an assistant uses, and reports that
 read the model. The model chapters M11 and M13 will show them.

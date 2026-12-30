@@ -1,4 +1,4 @@
-"EXPECT: ok 23"
+"EXPECT: ok 24"
 "Relationship keys and lifecycles enforced on writes (phase 5, Task 16; D84) over acme_lc
  (tests/unit/semantic_modules/acme_lifecycle.py): a key with a field, a key an install adds, a key an earlier writer
  stored without enforcing it (audited, promoted, restated), what the key check counts, and the lifecycle of
@@ -24,7 +24,7 @@ c := Check new.
 "The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
  as a skip (semantic_write_gate.st)."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 23 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 24 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -34,7 +34,7 @@ cases := '../fixtures/uml_cases.json'.
 caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
   b := (theirs ifNil: [#()]) detect: [:each | each first = name] ifNone: [{ name. #('rc6 did not run it') }].
-  EntityCases differences: { a } from: { b }].
+  EntityCases unorderedDifferences: { a } from: { b }].
 "One check per rc6 test: every case that transcribes it (a parametrized test is one case per parameter) equal."
 check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].
@@ -106,6 +106,22 @@ PBConstraints class >> keyToken: aModel relationship: aRelationship key: aKey at
         token addLast: { #cell. cell }]
       ifFalse: [token addLast: { #value. PBKeys exactToken: value }]].
   ^ token asArray.
+"The two copies of the method's body are pinned against its source (ledger line 255): the patch's, its refusal line
+ left out, and the restore's above are constraints.st's text, line for line."
+c that: 'the patch and the restore above copy PBConstraints class >> keyToken:relationship:key:atom:reader: as constraints.st states it'
+  is: ([:bodyOf | { bodyOf value: '_keytokenpatch.st'. bodyOf value: 'uml_writes_keys.st' } collect: [:copy |
+      copy notEmpty and: [copy = (bodyOf value: '../../src/protobase/constraints.st')]]]
+    value: [:aPath | | lines body inside |
+      lines := aPath asFileReference contents lines.
+      body := OrderedCollection new.
+      inside := #before.
+      lines do: [:l |
+        inside == #in ifTrue: [(l isEmpty or: [(l beginsWith: ' ') not]) ifTrue: [inside := #after] ifFalse: [
+          (l includesSubstring: 'EntityCases patched') ifFalse: [body addLast: l]]].
+        (inside == #before and: [l beginsWith: 'PBConstraints class >> keyToken: aModel relationship:'])
+          ifTrue: [inside := #in. body addLast: l]].
+      body asArray])
+  equals: #(true true).
 c that: 'the patch is gone once constraints.st''s body is back: the control case''s commit under the patch name commits'
   is: (((EntityCases run: cases group: 'task16_keys' in: tree , '/restored'
       only: #('control_an_end_the_commit_changed_is_recounted_under_the_patch')) first last) last)

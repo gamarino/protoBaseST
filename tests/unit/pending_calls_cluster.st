@@ -1,4 +1,7 @@
 "EXPECT: ok 1"
+"Retired in the fix wave (ledger line 280): never run by tests/run_tests.sh (TOOLING), since
+ tests/interop/rc6_pending_replay_cluster.sh runs the same cases in the same mode and crosses every step; its removal is
+ owed (RESUME.md, Deletions owed)."
 "Task 17's calls over uncommitted writes (tests/fixtures/pending_cases.json, task17_pending) in the cluster mode, each
  step compared with rc6's, the whole answer of every call over the transaction's staged writes included (phase 5,
  Task 17; the standalone run of the cases is the full corpus replay's, rc6_semantic_replay_part<i>.sh, through

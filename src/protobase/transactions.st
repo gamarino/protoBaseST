@@ -885,6 +885,9 @@ PBTransaction >> _reading: aBlock
  a session read of it (decision P5-32); this one does not wait for it either: that thread's next call is refused
  with the ended-transaction text, as any call after an abort. Nothing when the transaction already ended."
 PBTransaction >> _abortLeaving
+  "Never inside a semantic operation of this thread (ledger line 117): run: calls it from its cleanup, after the
+   exception left the block and so every operation the block ran (_semanticOperation: ends its claim in its own
+   ensure: first). It does not check the claim: another thread's claim does not stop it, by the rule above."
   bookkeeping swap: [:st | st state == #active ifTrue: [st withState: #aborted] ifFalse: [st]].
 
 "The cells the transaction's semantic operations wrote, in the order of their first write (rc6 semantic_touched)."
@@ -928,6 +931,9 @@ PBTransaction >> _checkSemanticCommit
 PBTransaction >> _stagingState
   | state |
   state := installs value.
+  "A frozen state is reached only once the commit left #active, so _activeState refuses first with the
+   ended-transaction text; the PBUserError after it is a defence kept on purpose (ledger line 117): were the freeze
+   ever moved before the #preparing swap, staging would still be refused, never lost."
   state isFrozen ifTrue: [self _activeState. ^ PBUserError signal: 'The transaction is committing; start a new one'].
   ^ state.
 
@@ -1144,6 +1150,10 @@ PBTransaction >> installModule: aName
             ~= (PBRegistry _sortByCodePoint: installed asSet asArray)]) ifTrue: [
           found := self _declarations: installed in: directory over: found.
           registry := PBRegistry _build: (PBRegistry _checkList: installed) declarations: found]].
+    "The audit's reads of the family's cells are preconditions of the commit (rc6 audit_install, D73). They stay when
+     nothing is staged below (the stage fails and the loop plans again, or a later check refuses): rc6 reads them
+     through the transaction before its lock step and leaves them too (ledger line 95); a precondition only makes a
+     commit conflict, never lets one through."
     preparedCatalog := PBSemanticCommit prepareInstall: self registry: registry stored: stored.
     catalog := PBRegistryRoots catalogIn: objects.
     news := (introduced reject: [:name | (state newFor: name) notNil or: [catalog notNil and: [(catalog at: name) notNil]]])
@@ -1770,6 +1780,10 @@ PBTransaction >> _compileDeclarationsOfCurrentList
 PBTransaction >> _prepareItemsOfCurrentList
   | record root currentList |
   record := database space _publishedRecordFor: self.
+  "No root this node knows (ledger line 99): never on a standalone space, whose merge asked for the items of the list
+   of the root it read; on a cluster node that knows no committed root yet. Nothing is computed, and the lock step
+   runs again: _submitThrough:catchUps:space: bounds the rounds (importRounds), then refuses with a retryable
+   PBConflictError, so this return can neither loop nor publish a list without its items."
   record isNil ifTrue: [^ self].
   root := (self _publishedDatabase: record) last.
   currentList := PBRegistryRoots modulesIn: root objects.
@@ -1868,7 +1882,7 @@ PBTransaction >> _prepass
  the published root it ends on is R0."
 PBTransaction >> _prepass: aCatchUps
   | record |
-  record := database space _publishedRecordFor: self.
+  record := database space _prepassRecordFor: self.
   record isNil ifTrue: [^ nil].
   ^ [self _prepass: aCatchUps on: record] on: PBUnexpectedError do: [:e |
     (self _prepassUnavailable: e) ifFalse: [e pass].
@@ -2266,7 +2280,7 @@ PBTransaction >> _mergedStatementsInto: anObjects current: aCurrentObjects versi
       statementsRoot: (PBStatements statementsValue: (aCurrentObjects getAt: PBStatements statementsRoot))
       with: stamped)].
   state notes isEmpty ifFalse: [
-    notes := PBSemanticCommit notesRoot: (aCurrentObjects getAt: PBEntityReader notesRoot) with: state notes.
+    notes := PBSemanticCommit notesRoot: (PBEntityReader notesValue: (aCurrentObjects getAt: PBEntityReader notesRoot)) with: state notes.
     notes isNil ifFalse: [out := out _engineAt: PBEntityReader notesRoot put: notes]].
   ^ out.
 

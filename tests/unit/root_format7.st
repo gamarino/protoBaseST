@@ -24,6 +24,10 @@ Import from: '_spaces'.
 Object subclass: #F7StubStorage.
 F7StubStorage >> save: aRoot
   ^ PBAtomPointer segment: (ByteArray withAll: ((1 to: 16) collect: [:i | 1])) offset: 26.
+"A stub writes no segment: the version of a segment of format-4 records (the round's read, PBFileStorage >>
+ _pbWrittenVersion)."
+F7StubStorage >> _pbWrittenVersion
+  ^ PBFormat writeVersion.
 Object subclass: #F7StubPublisher.
 F7StubPublisher >> _build: aToken on: aRecord stamp: aStamp
   ^ nil.

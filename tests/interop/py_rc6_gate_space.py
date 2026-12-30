@@ -45,6 +45,9 @@ _rc6_gate_space.sh sets them):
     python py_rc6_gate_space.py check-installed DIR CELL MODULE
                                              rc6's check_installed in a transaction that installs MODULE, the record of
                                              CELL touched with the label 7 (an int); prints {"refusal"}.
+    python py_rc6_gate_space.py task15 DIR  Task 15's writes over the gate space, each in a transaction rc6 aborts
+                                             after it; prints the JSON list of their outcomes (null, or [class,
+                                             message]; fix wave, ledger line 235).
     python py_rc6_gate_space.py key-storage
                                              rc6's _check_key_storage over gate.Bond, whose field code a change of
                                              type moved (storage 'code~str'), for the key (a, code); prints
@@ -248,6 +251,46 @@ def key_storage() -> int:
     return 0
 
 
+def task15(directory: str) -> int:
+    """Task 15's writes over the gate space, each run by rc6 in a transaction aborted after it (fix wave, ledger line
+    235: semantic_write_gate.st takes its expected outcomes from here, not from literals): extend of erp.Person with no
+    element, a rename of erp.Person.company without its new name, the promotion of a rule that is already structural,
+    a backfill of an id that names no migration, and the other spellings of the first and third (module 'm'; to=None).
+    Prints one JSON line: the list of outcomes, each null (no error) or [class, message]."""
+    from proto_db.semantic.migrations import backfill
+    import erp_model  # noqa: F401
+    space = ObjectSpace(FileStorage(directory))
+    out = []
+    try:
+        db = space.open_database("erp")
+
+        def run(block):
+            tr = db.new_transaction()
+            try:
+                block(tr, semantic(tr))
+                return None
+            except Exception as e:  # noqa: BLE001 - the refusal is the answer
+                return [type(e).__name__, str(e)]
+            finally:
+                with contextlib.suppress(Exception):
+                    tr.abort()
+        out.append(run(lambda tr, s: s.extend("erp.Person", elements=[], entity=None)))
+        out.append(run(lambda tr, s: s.declare_migration("rename", "erp.Person.company", to=None, conversion=None,
+                                                         reason="r")))
+        out.append(run(lambda tr, s: s.promote("erp.Opportunity.probability_range", reason="audited")))
+        try:
+            backfill(db, "stmt#" + "0" * 32, attribution={"agent": "ann"}, batch=10)
+            out.append(None)
+        except Exception as e:  # noqa: BLE001 - the refusal is the answer
+            out.append([type(e).__name__, str(e)])
+        out.append(run(lambda tr, s: s.extend("erp.Person", elements=[], entity=None, module="m")))
+        out.append(run(lambda tr, s: s.promote("erp.Opportunity.probability_range", reason="audited", to=None)))
+    finally:
+        space.close()
+    print(json.dumps(out))
+    return 0
+
+
 def _handle(cell: str):
     from proto_db import MutableObject
     return MutableObject(cell)
@@ -270,8 +313,10 @@ if __name__ == "__main__":
         sys.exit(check_installed(sys.argv[2], sys.argv[3], sys.argv[4]))
     if len(sys.argv) == 5 and sys.argv[1] == "relabel":
         sys.exit(relabel(sys.argv[2], sys.argv[3], sys.argv[4]))
+    if len(sys.argv) == 3 and sys.argv[1] == "task15":
+        sys.exit(task15(sys.argv[2]))
     if len(sys.argv) == 2 and sys.argv[1] == "key-storage":
         sys.exit(key_storage())
     sys.exit("usage: py_rc6_gate_space.py write DIR | read DIR CELL | update DIR CELL | install DIR MODULE | write-audit DIR | audit-identity DIR "
              "| relabel DIR CELL TEXT "
-             "| check-installed DIR CELL MODULE | key-storage")
+             "| check-installed DIR CELL MODULE | key-storage | task15 DIR")

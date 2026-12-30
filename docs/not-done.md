@@ -158,13 +158,19 @@ Not tested, or not proven:
   (`tests/interop/protocol_refusal_both_ways.sh`); a mixed cluster stays a non-goal, untested across
   implementations. The model was first proposed in
   [proposals/2026-11-24-precondition-concurrency-model.md](proposals/2026-11-24-precondition-concurrency-model.md).
-- **The semantic history verifier, and a seeded experiment over every family of enabled writes** (phase 5, Task 18;
+- **The semantic history verifier, and a seeded experiment over seventeen families of enabled writes** (phase 5, Task 18;
   decision P5-45). The 22 rows of rc6's `test_semantic_history_verifier.py` pass
   (`tests/unit/semantic_history_verifier.st`). rc6's own verifier and reconciliation accept the histories protoBaseST
   writes, with identical dumps (`tests/interop/semantic_history_crossed.sh`). The history verifier is tested only
   against defects planted in the stored data by raw writes, never against an engine defect. Thirty-four seeded
   concurrent histories, two for each of seventeen families of enabled writes, run in three modes: the group mode, the
-  group mode with a stale pre-pass (each round's delta validation meets the conflicts) and the cluster mode. Each
+  group mode with a stale pre-pass (each round's delta validation meets the conflicts) and the cluster mode.
+  Four enabled writes have no concurrent history: supersede, unrelate, a module install and setCatalogObject. A rule
+  exception accepted against an audit of its rule is no case either (fix wave, ledger line 308): rc6 commits both
+  in either order, and protoBaseST does the same, so an audit that commits after the accept reports no exemption;
+  the history is serializable with the audit first but not in commit order, the only order the serial model
+  judges. A rule level cannot be structural in rc6 (ledger line 311), so rule_level_write keeps a described one.
+  Each
   history is judged three ways: step by step against rc6, against its serial history in commit order, and through
   rc6's run of that serial history (`semantic_history_{group,stale,cluster}_{1,2,3}.st`). The plants
   `{#unrecorded. #cell}`, `{#unrecorded. #root}` and `{#deltaBlind. #cell}` turn the first two judgments red
@@ -173,6 +179,13 @@ Not tested, or not proven:
   outcomes are the earlier tasks' cases); and the plant `{#lostIntentions}`, which no semantic history reaches,
   because no semantic write reapplies a linked-collection intention here (`serializability_plants.st` keeps it).
   The credit experiment's timings support no performance claim.
+- **The seeded semantic write cases in the cluster mode** (phase 5, Tasks 11 to 16; fix wave, ledger line 205). A
+  case that starts from a space rc6 wrote (`earlier`, `seed_steps`, `erp`; 23 cases in tasks 12, 13, 15 and 16, and
+  the `earlier` cases of Task 11) runs in the standalone and group modes, never in the cluster mode. The cluster mode
+  runs each case over a new cluster directory; a space rc6 wrote enters a cluster only through the conversion of a
+  standalone space, which `cluster_standalone_into_cluster.st` and `tests/interop/standalone_into_cluster.sh` test on
+  their own (a plain space and roots of versions 5 and 8). Not tested: those cases run under cluster commits after
+  the conversion.
 - **Formats 5 to 8 and the runtime registry** (`proto_db` 2.0.0rc4 to rc6, D62): protoBaseST reads rc6 spaces
   (segments and roots of versions 2 to 8; version 9 is refused) and writes segments under version-7 roots or above
   (phase 4 Task 17; in a cluster too since Task 19). Since phase 5 (Task 5) the 18 types of aliases 22 to 39
@@ -443,7 +456,7 @@ which protoBaseST keeps on purpose, and the row says so.
 
 | Limit | Chapters | Kind | Why, and what closes it |
 |---|---|---|---|
-| Running the programs needs Python | M0 to M6, and M8's examples 1 to 3 and exercises | By choice (decision P3-45) | These chapters start from a database `proto_db` 2.0.0rc6 writes (`examples/model/build_erp.py`, `build_python_rule.py` and `build_modules.py`), to show one database read from two languages. `examples/model/run_with_erp_database.sh` and `run_with_modules_database.sh` build them with the pinned rc6 venv (`tests/interop/setup_venv_rc6.sh`) and skip without it. The programs of M7, M9, M10, M12 and M8's install program write their own database from Smalltalk and need no Python. |
+| Running the programs needs Python | M0 to M6, and M8's examples 1 to 3 and exercises | By choice (decisions P0-8 and P3-7: the model track reads a database `proto_db` writes; P3-45 is how they run) | These chapters start from a database `proto_db` 2.0.0rc6 writes (`examples/model/build_erp.py`, `build_python_rule.py` and `build_modules.py`), to show one database read from two languages. `examples/model/run_with_erp_database.sh` and `run_with_modules_database.sh` build them with the pinned rc6 venv (`tests/interop/setup_venv_rc6.sh`) and skip without it. The programs of M7, M9, M10, M12 and M8's install program write their own database from Smalltalk and need no Python. |
 | The programs of the reading chapters only read | M0 to M6 | By choice | Each shows a question over a database that already holds its history. Writing the model from Smalltalk is chapters M7 to M10 and M12 (phase 5). |
 | A computed value written as a Python function is described, never evaluated | M4 | By design (decision P3-4) | protoBaseST runs no Python. A module declares it with `PBComputedDescriptor named:languages:with:` (decision P3-11), and `describe:` shows such a value as `proto_db` does (`languages` `python`, no `ast`); reading it is refused with `PBNotSupportedError`, which names Python. A value with a rule in the model's language is evaluated. |
 | The programs do no decimal arithmetic themselves | M0, M1, M4 | Gap: protoST | protoST's `Decimal` parses, compares and prints, and has no arithmetic; protoBaseST's own arithmetic (decision P3-1, phase 3) serves the database's rules, and a protoST proposal follows. The M4 programs ask the database to add and divide, and compare printed digits; the M0 and M1 programs, which add their own copies of a figure, add and subtract with `PBDecimalMath exactAdd:to:` and `exactSubtract:from:`. |

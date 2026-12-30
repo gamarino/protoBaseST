@@ -18,6 +18,10 @@ StubStorage >> save: aRoot
   ^ PBAtomPointer segment: (ByteArray withAll: ((1 to: 16) collect: [:i | 1])) offset: 26.
 StubStorage >> saves
   ^ saves value.
+"A stub writes no segment: the version of a segment of format-4 records (the round's read, PBFileStorage >>
+ _pbWrittenVersion)."
+StubStorage >> _pbWrittenVersion
+  ^ PBFormat writeVersion.
 Object subclass: #StubPublisher instanceVariableNames: 'asked'.
 StubPublisher >> init
   asked := Atom on: 0.

@@ -734,7 +734,13 @@ def subjects_stay_resolved():
     assert "'intents', 'constraints'" in ast.unparse(fn_node(STATEMENTS, "_check_subject")), "labels at proposal"
     retract = ast.unparse(fn_node(SESSION, "SemanticSession.retract"))
     assert "defined_concept" in retract and "_check_undescribed" in retract, "a concept's retraction is checked"
-    assert "is redefined as a" in ast.unparse(tree(COMPOSE)), "compose refuses another kind for a name"
+    # The refusal itself, not the text anywhere (fix wave, ledger line 325): _merge raises when the element types
+    # differ, as the first statement under that test.
+    merge = fn_node(COMPOSE, "_merge")
+    kind_checks = [n for n in ast.walk(merge) if isinstance(n, ast.If)
+                   and ast.unparse(n.test) == "_element_type(new) != kind"
+                   and isinstance(n.body[0], ast.Raise) and "is redefined as a" in ast.unparse(n.body[0])]
+    assert len(kind_checks) == 1, "compose refuses another kind for a name"
     assert "never reused" in ast.unparse(tree(MIGRATIONS)) or "perennial" in ast.unparse(fn_node(MIGRATIONS, "check_free_name"))
     assert _callers("check_declarable") == [(MIGRATIONS, "declared"), (STATEMENTS, "check_statement")]
 

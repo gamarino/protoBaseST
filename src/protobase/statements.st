@@ -50,8 +50,8 @@ status, supersedes, reason, evidence, transaction, sequence, attribution. A pend
 transaction nil and orders after every stored one. Every map built here is a PBItemMap written in rc6's order
 (decision P3-12), and a stable sort keeps rc6's order among statements of one commit order.
 
-The writes (propose, accept, replace, retract, withdraw, the checks of a statement before it is written, the
-acceptance policy) are further down (phase 5, Task 13)."
+The checks of a statement before it is written are further down (phase 5, Task 13); the writes themselves
+(propose, accept, replace, retract, withdraw, and the acceptance policy) are PBSemanticSession's, in semsession.st."
 
 Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
@@ -1258,7 +1258,6 @@ PBStatements class >> checkWrite: anItem model: aModel statements: aStatements d
     ^ self _invalid: 'a ' , status , ' statement states its reason'].
   ^ anItem.
 
-"The index of the last '.' of aString, 0 when it holds none (str.rpartition)."
 "_check_verified_query (:472): aValue is a map {question, tree, parameters?}, its question a non-empty str, its
  parameters declared as the tree reads them (_checkParameters:), its tree without 'since' and a query
  (PBSemanticQueryEngine check:, its parameters as nil placeholders)."
@@ -1324,6 +1323,7 @@ PBStatements class >> queryParameters: aTree
             ifFalse: [items reverseDo: [:child | stack addLast: child]]]]]].
   ^ found asArray.
 
+"The index of the last '.' of aString, 0 when it holds none (str.rpartition)."
 PBStatements class >> _lastDot: aString
   aString size to: 1 by: -1 do: [:i | (aString at: i) = $. ifTrue: [^ i]].
   ^ 0.
@@ -1751,13 +1751,13 @@ PBStatements class >> markDataExtension: aValue
     ifTrue: [out at: 'value_types_enforced' put: true].
   ^ out.
 
-"extension_record (catalog/model.py :608): the Extension record of the checked item aValue, unsaved."
 "catalog/model.py migration_record (:593): the Migration record of the checked migration item aValue, unsaved, with
  the records it refers to (phase 5, Task 15)."
 PBStatements class >> migrationRecord: aValue
   PBCatalogModel checkMigrationItem: aValue.
   ^ PBCatalogModel _build: PBMigration item: aValue.
 
+"extension_record (catalog/model.py :608): the Extension record of the checked item aValue, unsaved."
 PBStatements class >> extensionRecord: aValue
   PBCatalogModel _checkRecord: PBCatalogExtension item: aValue path: 'extension'.
   ^ PBCatalogModel _build: PBCatalogExtension item: aValue.

@@ -44,8 +44,9 @@ invoke: anIntentName on: aTarget with: aPBCall), it runs as one semantic operati
 Wherever an entity is expected, the context itself, its version and its record name the target (rc6 SessionContext
 _entity: the receiver names the target). Each write is the session's (gated by PBSemanticWriteGate) and runs nested
 in the intent's operation, in place (decision P5-32): an intent invoked while an intent runs on this thread runs as
-part of the running one, through the running context, without a claim of its own and without its requires (rc6
-IntentInvoker.__call__). While an intent runs on a thread, the session's own writes (create:with:, update:with:,
+part of the running one, through the running context, without a claim of its own (rc6 IntentInvoker.__call__); a
+nested invoke through a version or the session still checks its requires, as rc6's nested Operations.invoke does, and
+only inherited: runs the next definition without them, as rc6's _super does (decision P5-38 (2)). While an intent runs on a thread, the session's own writes (create:with:, update:with:,
 link:role:to:, ..., invoke:on:with: from outside a version) are PBUserError naming the context (rc6 _writing). Which
 intent runs is told by the ScopedValue Running (protoST 0.19.0): bound for the block's dynamic extent on the thread that
 runs it, never seen by another thread; the ScopedValue itself is immutable and shared (no mutable process-wide state).

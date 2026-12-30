@@ -14,7 +14,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 # shellcheck source=env_rc6.sh
 source "$HERE/env_rc6.sh"
-PINNED_STATUSES="statuses: case 307, n/a 99, pinned 24, ported 113, read 17, shadowed 12, unreachable 14; 586 sites"
+PINNED_STATUSES="statuses: case 307 (7 by a probe step), n/a 99, pinned 24, ported 113, read 17, shadowed 12, unreachable 14; 586 sites"
 PINNED_CAPTURE_PAIRS=136
 PINNED_CAPTURE_SHA256=626702e45eff75e9a07e66c708f9705b1af748af8fa27b321a9bd981eb6a950c
 fail() { echo "FAIL: $*"; exit 1; }

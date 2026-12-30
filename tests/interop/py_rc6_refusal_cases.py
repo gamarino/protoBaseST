@@ -52,6 +52,8 @@ def _frames(error) -> list:
 
 def _raise_lines(path: str) -> frozenset:
     """The lines of the `raise` statements of the source file path (where a RAISE event of one is reported)."""
+    # A raise over several lines is named by its first line, node.lineno: the line the RAISE event reports for it,
+    # since the raising instruction carries the statement's start line (fix wave, ledger line 328).
     import ast
     with open(path, encoding="utf-8") as handle:
         return frozenset(node.lineno for node in ast.walk(ast.parse(handle.read(), path))
@@ -66,7 +68,10 @@ class _Raises:
     (py_rc6_refusal_map.py; Task 19 fix round 1). Nothing else is kept (fix round 2): an exception another line
     raises, or one a C call raises inside an audited file, is no site of the map, and some depend on the run (a
     cache miss of collections/avl.py whose occurrence depends on a tree's shape, which depends on random uuids), so
-    keeping them made the recorded bytes vary between runs."""
+    keeping them made the recorded bytes vary between runs. A raise statement of an audited file whose occurrence
+    depends on the data and that rc6 catches inside could still vary them: record_refusal_cases.sh, which compares
+    the recorded bytes with the committed set, would then fail, and the fallback is to keep only the sites of the
+    map's 'case' rows (fix wave, ledger line 328)."""
     TOOL = 3
 
     def __init__(self):
@@ -104,14 +109,14 @@ def _site(error):
 
 
 def _pending(case, step_):
-    """The number of statements the step's transaction holds pending (None without an active one)."""
+    """The statements the step's transaction holds pending, a copy (None without an active one)."""
     tr = case.txs.get(step_.get("tx", "main"))
-    return len(tr._statements_pending) if tr is not None and tr.is_active else None
+    return list(tr._statements_pending) if tr is not None and tr.is_active else None
 
 
 def _capturing_step(original):
     """Case.step, recording for a refused step its raise site and, when rc6 itself left statements pending in the
-    step's transaction before it refused (a promote proposes, then its acceptance is refused), how many."""
+    step's transaction before it refused (a promote proposes, then its acceptance is refused), how many and which."""
     def step(self, step_):
         before = _pending(self, step_)
         outer, RAISES.sites = RAISES.sites, set()
@@ -122,8 +127,10 @@ def _capturing_step(original):
             self.__dict__.setdefault("_refusal_frames", {})[id(step_)] = _frames(error)
             self.__dict__.setdefault("_refusal_raised", {})[id(step_)] = sorted(RAISES.sites)
             after = _pending(self, step_)
-            if before is not None and after is not None and after != before:
-                self.__dict__.setdefault("_refusal_kept", {})[id(step_)] = after - before
+            if before is not None and after is not None and len(after) != len(before):
+                # how many, and what: each kept statement's kind, status and subject (fix wave, ledger line 319)
+                self.__dict__.setdefault("_refusal_kept", {})[id(step_)] = [
+                    [p.get("kind"), p.get("status"), p.get("subject")] for p in after[len(before):]]
             raise
         finally:
             if outer is not None:
@@ -169,7 +176,8 @@ def record_group(path: str, group: str) -> list:
                             "op": step["op"], "class": outcome["refusal"]["class"],
                             "text": _unordered(outcome["refusal"]["text"]), "site": sites.get(id(step)),
                             "frames": frames.get(id(step), []), "raised": raised.get(id(step), []),
-                            **({"statements_kept": kept[id(step)]} if id(step) in kept else {})})
+                            **({"statements_kept": len(kept[id(step)]), "statements_kept_items": kept[id(step)]}
+                               if id(step) in kept else {})})
     return out
 
 
