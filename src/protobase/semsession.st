@@ -102,7 +102,7 @@ Import from: 'protobase/statements'.
 Import from: 'protobase/migrations'.
 Import from: 'protobase/semstore'.
 
-Object subclass: #PBSemanticSession instanceVariableNames: 'snapshot verified validAt migrationItems schema'.
+Object subclass: #PBSemanticSession instanceVariableNames: 'snapshot verified validAt migrationItems schema migrated'.
 
 "=== constants ======================================================================================="
 
@@ -259,6 +259,29 @@ PBSemanticSession >> _migrationItems
   migrationItems isNil ifFalse: [^ migrationItems].
   self compareAndSet: #migrationItems from: nil to: (PBMigrations storedIn: snapshot).
   ^ migrationItems.
+
+"The migration values that convert a stored record of aTypeName through the catalog aModel (rc6 session._migrations,
+ session.py:251): PBMigrations migrationsOf:in:migrationItems: over this session's migration items, those about the
+ type or a supertype, or an element of one, in composition order; #() when none. Kept as rc6 keeps them
+ (session._migrated, phase 5 fix wave F5): per type, for one model and one pending statement state, an immutable
+ { model. statement state. items. type name -> values } replaced by compare-and-swap; another model or another
+ statement state of the transaction (a statement this session wrote) starts a new one. The migration items are a
+ function of the snapshot and that statement state, and a type's values a function of them and the model, so a kept
+ value equals a fresh computation, and a lost swap only drops a value its loser computed alike. Before it, every
+ record a backfill batch or a read converted computed the linearization of its type and, in a transaction with
+ statements of its own, decoded every stored statement again."
+PBSemanticSession >> _migrationsOf: aTypeName model: aModel
+  | tr staged memo found out |
+  tr := self transaction.
+  staged := tr isNil ifTrue: [nil] ifFalse: [tr _statementState].
+  memo := migrated.
+  (memo isNil or: [(memo at: 1) ~~ aModel or: [(memo at: 2) ~~ staged]]) ifTrue: [
+    memo := { aModel. staged. self _migrationItems. _PBNameMap empty }].
+  found := memo at: 4.
+  (found includesKey: aTypeName) ifTrue: [^ found at: aTypeName].
+  out := PBMigrations migrationsOf: aTypeName in: aModel migrationItems: (memo at: 3).
+  self compareAndSet: #migrated from: migrated to: { aModel. staged. memo at: 3. found _with: aTypeName value: out }.
+  ^ out.
 
 "The session's schema (PBEntityReader >> _buildSchema), built by aBlock at the first call and then kept by this
  session (findings 12a M6, L215, L249): it depends only on the verified model, the migration items and the

@@ -2594,10 +2594,19 @@ PBTransaction >> _observeCell: aName in: aState token: aToken
       , ' left the read log, which only grows by root and cell units'].
   ^ aState recording: unit expected: aToken.
 
-"The sorted names of aDictionary (a PBDictionary) as changed by aWrites."
+"The sorted names of aDictionary (a PBDictionary) as changed by aWrites. A PBDictionary answers its keys in key order,
+ the code-point order of names, so when every write replaces the value of a name it holds (the common case: a backfill
+ batch rewrites its records), those keys are the answer, with no sort (phase 5 fix wave F5); a write that adds or
+ removes a name merges as before."
 PBTransaction >> _namesOf: aDictionary written: aWrites
-  | names |
-  names := Set withAll: aDictionary keys.
+  | names keys |
+  keys := aDictionary keys asArray.
+  (aWrites isEmpty or: [| same |
+      same := true.
+      aWrites keysAndValuesDo: [:name :value |
+        (value ~~ PBTxState removed and: [aDictionary has: name]) ifFalse: [same := false]].
+      same]) ifTrue: [^ keys].
+  names := Set withAll: keys.
   aWrites keysAndValuesDo: [:name :value |
     value == PBTxState removed ifTrue: [names remove: name ifAbsent: []] ifFalse: [names add: name]].
   ^ _PBNames sorted: names.

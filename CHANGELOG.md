@@ -41,6 +41,16 @@ towards 0.7.0. Entries are per task, newest first.
     kept for (`PBSemanticStore _composePendingModelOf:transaction:installs:statements:`; the modules listed and the
     registry from those installs, `PBTransaction >> _installedNamesIn:` and the new `_registryFor:`), never from a
     second read of them. Test: `tests/unit/pending_model_keyed_state.st`.
+  - F5: a backfill batch is about 25 % faster and the completing batch about a third (1000 records, batches of 100:
+    1.0 s to 0.75 s a batch, 11.8 s to 7.8 s at completion). The session keeps the migrations of a type per model
+    and pending statement state, as rc6's `session._migrated` does (`PBSemanticSession >> _migrationsOf:model:`): they
+    were computed, a C3 linearization, for every record a batch or a read converted, and in a transaction with
+    statements of its own every stored statement was decoded again each time. The completion no longer sorts every
+    cell name a second time, and `PBTransaction >> mutableNames` (and `rootNames`) answer the dictionary's key order
+    without a sort when no write adds or removes a name. The remaining cost and its causes are in `docs/deviations.md`
+    (Migrations). Test: `tests/unit/backfill_work_counted.st` (counts, red on ad2828f).
+  - F13: a kept checklist reason that still said "the installing half is phase 5's" (`registry_checklist.tsv`) now
+    says why that half has nothing to invalidate either.
   - F9: a bare `commit` whose semantic checks were left by an exit other than an `Error` (an `Exception` that is not
     an `Error`, a process terminated while they ran) kept the transaction active with the commit's `#ending` claim,
     so every later call, `abort` included, was refused; `_checkSemanticCommit` now aborts it on every unfinished

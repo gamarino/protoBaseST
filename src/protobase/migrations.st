@@ -2021,7 +2021,7 @@ PBMigrations class >> leftToConvert: aSession item: anItem names: aNames read: a
     record := aReadBlock value: name.
     recordType := record isNil ifTrue: [nil] ifFalse: [self typeNameOf: record].
     (record notNil and: [family last includes: recordType]) ifTrue: [
-      found := self migrationsOf: recordType in: model migrationItems: aSession _migrationItems.
+      found := aSession _migrationsOf: recordType model: model.
       (found anySatisfy: [:m | self sameMigration: m as: target]) ifFalse: [found := found , { target }].
       anOnPendingOrNil isNil ifFalse: [anOnPendingOrNil value: name].
       (self pending: record migrations: found target: target
@@ -2036,7 +2036,9 @@ PBMigrations class >> leftToConvert: aSession item: anItem names: aNames read: a
 PBMigrations class >> checkNothingLeft: aSession item: anItem
   | tr left |
   tr := aSession _writingTransaction.
-  left := self leftToConvert: aSession item: anItem names: (PBRegistry _sortByCodePoint: tr mutableNames asArray)
+  "mutableNames answers the names sorted by code point (rc6 mutable_names), the order rc6 walks: no second sort (phase
+   5 fix wave F5)."
+  left := self leftToConvert: aSession item: anItem names: tr mutableNames
     read: [:name | tr getMutable: name] limit: nil.
   left isEmpty ifFalse: [
     ^ self _invalid: 'the migration ' , (anItem at: 'id') , ' is not complete: ' , left size printString
@@ -2073,7 +2075,7 @@ PBMigrations class >> backfillBatch: aTransaction id: aStatementId batch: aBatch
     ifFalse: [chosen isEmpty ifTrue: [anAfterOrNil] ifFalse: [chosen last]].
   new := 'backfilling'.
   (chosen size <= aBatch and: [anAfterOrNil isNil or: [(self leftToConvert: s item: item
-      names: (PBRegistry _sortByCodePoint: aTransaction mutableNames asArray)
+      names: aTransaction mutableNames
       read: [:name | aTransaction getMutable: name] limit: nil onPending: anOnPendingOrNil) isEmpty]])
     ifTrue: [new := 'complete']
     ifFalse: [chosen size <= aBatch ifTrue: [cursor := nil]].
@@ -2175,7 +2177,7 @@ PBMigrations class >> dryRun: aDatabase id: aStatementId asOf: anAsOfOrNil sampl
     record := snapshot getMutable: name.
     recordType := record isNil ifTrue: [nil] ifFalse: [self typeNameOf: record].
     (record notNil and: [family last includes: recordType]) ifTrue: [
-      found := self migrationsOf: recordType in: model migrationItems: s _migrationItems.
+      found := s _migrationsOf: recordType model: model.
       (found anySatisfy: [:m | self sameMigration: m as: target]) ifFalse: [found := found , { target }].
       reader := entities conversionReader: (PBMutableObject name: name) schema: schema.
       after := [(self pending: record migrations: found target: target reader: reader)
@@ -2362,7 +2364,7 @@ PBMigrations class >> conversionFailures: aSession target: aTarget records: aRec
   entities := PBComposedEntityReader on: aSession model: aModel.
   schema := entities schema.
   aRecords do: [:pair | | found error |
-    found := self migrationsOf: (self typeNameOf: pair last) in: aModel migrationItems: aSession _migrationItems.
+    found := aSession _migrationsOf: (self typeNameOf: pair last) model: aModel.
     (found anySatisfy: [:m | self sameMigration: m as: aTarget]) ifFalse: [found := found , { aTarget }].
     error := self _conversionFailureOf: pair last migrations: found target: aTarget
       reader: (entities conversionReader: (PBMutableObject name: pair first) schema: schema).

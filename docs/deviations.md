@@ -358,7 +358,20 @@ explicit.
   count includes. *The schedule tests run actors:* rc6's threaded tests release
   threads with a barrier; protoBaseST starts actors on one Future and retries each write up to 1000 times (the
   actors run in parallel, with no interpreter lock to serialise them), and checks rc6's end state, which no retry
-  budget changes (`tests/unit/promotion_concurrency.st`).
+  budget changes (`tests/unit/promotion_concurrency.st`). *The cost of a backfill* (phase-final fix wave, F5;
+  measured on DEV12 under load, 1000 records, batches of 100, `tests/unit/backfill_work_counted.st` counts the work):
+  a batch took about 1.0 s, of which the selection of its records about 0.33 s (rc6 memoizes a type's migrations
+  per session and model, `session._migrated`; protoBaseST computed them, a C3 linearization, for every record, 1.2 ms
+  each), the rewrites about 0.43 s and the commit the rest; the completing batch took 11.8 s. The session now keeps
+  them as rc6 does (`PBSemanticSession >> _migrationsOf:model:`), the second sort of every cell name at completion is
+  gone (`mutableNames` answers them sorted, and answers the dictionary's own key order, with no sort, when no write
+  adds or removes a name), and a batch takes about 0.75 s, the completing one 7.8 s. What is left is rc6's own
+  shape: per record a read (0.44 ms), the `pending` check (0.68 ms) and the rewrite (2.9 ms); at completion the
+  whole family is read twice, as rc6's `backfill_batch` and `check_nothing_left` read it; and each commit that
+  changes the migration's state (two per backfill: `backfilling`, then `complete`) audits the statement change, about
+  3 s whatever the number of records (the stored and final catalogs verified and compared, as rc6's
+  `audit_transaction` does). Each batch's commit also carries the commit-path cost of
+  [Semantic writes](#semantic-writes) below.
   *The semantic history verifier and experiment* (Task 18; decision P5-45) are rc6's `history_verifier.py` and
   `credit_experiment.py`, with these differences. The plan draws through protoST's Random (`SerialRandom`), so a
   seed gives a plan of rc6's distribution, not rc6's plan. `--storage memory` is refused, because protoBaseST has no

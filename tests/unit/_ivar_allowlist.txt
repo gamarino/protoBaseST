@@ -10,6 +10,8 @@
 # items and schema, PBSemanticSession>>_migrationItems and _schemaBuiltBy:, final fix wave) once, by
 # compare-and-swap from nil on the instance variable (compareAndSet:from:to:); the loser of a race
 # answers the winner's value (Task 16b; Task 11, spec 4.1 decision 3 as amended 2026-11-19).
+# PBSemanticSession>>_migrationsOf:model: replaces its memo (rc6 session._migrated, phase 5 fix wave F5) by
+# compare-and-swap from the value it read: an immutable value whose loser computed the same function.
 # PBObjectView>>_publishReturned marks a method frame returned, once, by a compare-and-swap from #active
 # (rc6 parity phase 2, Task 10 fix round 1).
 # PBAtom>>_publishOid:slots:memo: and PBAtom>>_publishEnvelope: publish what a load fills (oid,
@@ -247,6 +249,7 @@ PBSemanticSession>>_setSnapshot:validAt:verified:
 PBSemanticSession>>_publishVerified:
 PBSemanticSession>>_migrationItems
 PBSemanticSession>>_schemaBuiltBy:
+PBSemanticSession>>_migrationsOf:model:
 _PBTransactionVersion>>_setTransaction:
 PBPeriods>>_setInstant:periods:recomputed:seen:
 PBSemanticQueryEngine>>_setSession:

@@ -701,7 +701,7 @@ PBEntityReader >> convert: aRecord entity: aHandleOrNil schema: aSchema notes: r
   | typeName migrations |
   typeName := PBMigrations typeNameOf: aRecord.
   typeName isNil ifTrue: [^ aRecord].
-  migrations := PBMigrations migrationsOf: typeName in: aSchema model migrationItems: session _migrationItems.
+  migrations := session _migrationsOf: typeName model: aSchema model.
   migrations isEmpty ifTrue: [^ aRecord].
   ^ PBMigrations convert: aRecord migrations: migrations
     reader: (self conversionReader: aHandleOrNil schema: aSchema notes: readNotes).
