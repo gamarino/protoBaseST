@@ -92,6 +92,14 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Changed
 
+- **The protoST floor is 0.19.3** (phase 5, fix wave F12; decision P5-50). protoST 0.19.1 runs an `ensure:` cleanup
+  that returns or raises after a normal exit once (it ran twice; protoBaseST commits in `ensure:` blocks), pins the
+  value of an `ensure:`'s receiver block, and makes `JSON parse:` answer correctly rounded `Float`s. The floor check
+  gains the probes `PBFloor class >> ensureRunsOnce` and `jsonFloatsRounded` (no signal, no file); on 0.19.0 the
+  import refuses with both. The requirement reads "protoBaseST 0.7.0 requires protoST 0.19.3 or later (protoIO
+  0.8.0)". P5-34's held-value pattern and its check stay. New test: `tests/unit/floor_refuses_without_ensure_once.st`.
+  README, tutorials, examples and test comments state 0.19.3.
+
 - **The write gate is its table alone; the refusal audit and the crossed refusal run** (phase 5, Task 19; decision
   P5-46). `PBSemanticWriteGate featuresReachedBy:in:for:` and `checkFeature:` are removed (every key is enabled
   since Task 16); `check:in:for:` becomes `check:` and `check:kind:in:` becomes `check:kind:` (with `check:table:`

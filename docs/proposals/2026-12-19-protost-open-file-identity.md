@@ -10,7 +10,7 @@ ships no workaround meanwhile: the operation that needs it refuses (decision P2-
 
 **Delivered:** protoST 0.18.0 (`BinaryFile >> stat`, `realPath`, `isSameFileAs:` and the open option
 `#nonBlocking`, with protoIO 0.8.0). protoBaseST reads data files with them since phase 4, Task 21 (floor
-protoST 0.19.0, decision P4-99); the refusal of P2-4 is retired.
+protoST 0.19.0 when it was written, 0.19.3 now; decisions P4-99, P5-50); the refusal of P2-4 is retired.
 
 ## What protoBaseST needs, in one paragraph
 

@@ -2223,8 +2223,7 @@ sample larger than its population), they
 signal `PBValidationError` with CPython's text (DV7). Every result is pinned bit for bit by
 `tests/unit/vec_math.st`, `tests/unit/vec_random.st` and the `proto_db` vectors of
 `tests/conformance/vector_math.st`. The sums run in protoST's `Float` fsum primitives (Float fsum:,
-fsumOfProducts:with: and fsumOfSquaredDifferences:with:, protoST 0.15.0), always present on the
-protoST 0.19.0 floor; `usesPrimitives` answers whether the kernel calls them, true unless a test
+fsumOfProducts:with: and fsumOfSquaredDifferences:with:, protoST 0.15.0), always present on the protoST 0.19.3 floor; `usesPrimitives` answers whether the kernel calls them, true unless a test
 forced the Smalltalk kernel with `_forceSmalltalkKernel:` (tests only), so that every vendored case
 runs on both paths. The Smalltalk kernel is the primitives' oracle, and answers where a primitive
 cannot (an Integer term, sequences of unequal sizes). `normalized:`, which k-means uses for cosine
@@ -2992,9 +2991,9 @@ protoBaseST's output).
 `semstore`, `semsession` and `entities` (each `src/protobase/<name>.st`). Three files are imported by another file rather than by
 `src/protobase.st`: the codec imports `zonekeys`, `space` imports `cluster/persister`, and `indexes` and `terms`
 import `vectors` before `src/protobase.st` reaches it. `floor` checks the protoST floor when it loads, before any
-module after it: on a protoST below 0.19.0 (with protoIO 0.8.0) the import signals `PBNotSupportedError` naming the floor and each
-missing capability (`PBFloor check`, `missing`, `probes`, `requirement` and `refusalFor:`; see the README's
-Requirements). The protoST libraries it uses are `decimal`, `calendar`, `uuid` and `net`.
+module after it: on a protoST below 0.19.3 (with protoIO 0.8.0) the import signals `PBNotSupportedError` naming the floor and each
+missing capability (`PBFloor check`, `missing`, `probes`, `requirement` and `refusalFor:`; the behaviour probes
+`ensureRunsOnce` and `jsonFloatsRounded`, decision P5-50; see the README's Requirements). The protoST libraries it uses are `decimal`, `calendar`, `uuid` and `net`.
 
 The files of the runtime registry (phase 2 of the rc6 parity programme), by what each holds:
 
