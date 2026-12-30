@@ -3980,9 +3980,14 @@ stay flat, and the same slope appears without semantics, on the code before phas
   | `proto::sweep::finalizedRefSink` | below 1 % | 2.1 % |
   | `proto::ProtoSparseListImplementation::ProtoSparseListImplementation` | below 1 % | 2.9 % |
 
-  The cause is outside this repository (protoCore's collector, suspected). It is to be reported to the protoCore and
-  protoST maintainers with that reproduction; nothing has been filed yet, and what is done about it awaits the
-  maintainer's decision (see [not-done.md](not-done.md)).
+  The cause is outside this repository (protoCore's collector, suspected). The reading, not proven: a sweep whose
+  cost follows the heap's high-water mark (the churn raises the peak resident set from 148 to 215 MB and leaves it
+  there) rather than the live heap, together with the per-cycle cost of retiring the global mutable table's entries
+  of the objects that were written once and died. Confirming it needs the collector's own counters: a protoCore
+  build with `PROTOCORE_GC_INSTRUMENT` running the reproduction, comparing sweep time and segments visited per cycle
+  with the live cells, before and after the churn; the installed build does not carry them. It is to be reported to
+  the protoCore and protoST maintainers with that reproduction; nothing has been filed yet, and what is done about it
+  awaits the maintainer's decision (see [not-done.md](not-done.md)).
 
 The figures are one machine's and indicative only. No comparison with `proto_db` is made: `proto_db` reads the result,
 it is not timed.

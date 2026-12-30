@@ -31,7 +31,9 @@ towards 0.7.0. Entries are per task, newest first.
     (it assumed one create and one update per transaction). The docs no longer say that the work scales with the
     extent. The pure protoST reproduction is `bench/runtime_alloc_slowdown.st` (with
     `bench/run_runtime_alloc_slowdown.sh` and a control), to be reported to the protoCore and protoST maintainers;
-    the docs no longer say it was filed (re-review R1). rc6's pushes are counted for the same workload
+    the docs no longer say it was filed (re-review R1). They state the measurements, the unproven reading (the sweep
+    following the heap's high-water mark, and the retiring of the global mutable table's entries of objects written
+    once) and the step that would confirm it (a `PROTOCORE_GC_INSTRUMENT` build), and propose no protoCore change. rc6's pushes are counted for the same workload
     (`tests/interop/py_rc6_commit_work.py`): the same atoms per commit at every size, which the test now checks (R2).
   - F8: the attribution a transaction is given keeps the caller's order, as rc6's `dict(attribution)` does: an Array
     or OrderedCollection of Associations, a `PBItemMap` or a `PBFrozenDict` (a Dictionary and a `PBAttribution`
