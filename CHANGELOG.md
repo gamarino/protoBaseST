@@ -128,6 +128,14 @@ towards 0.7.0. Entries are per task, newest first.
     a lookup that runs it under the space root; `tests/unit/cluster_kept_permit.st` checks each of rc6's three tests
     of the kept-permission wait on its own (EXPECT ok 5), one of them rc6's `transactions.py:1852` sentence up to its
     reason.
+  - Closing round, the remaining ledger rows (re-review R7): the seeded cases of Tasks 11 to 16 and Task 16's file
+    case run under cluster commits, over the directory rc6 wrote and with the whole cluster restarted for the file
+    case (`seeded_modes_cluster.st`, `seeded_modes_cluster_erp_1.st`, `seeded_modes_cluster_erp_2.st`; ledger
+    lines 205 and 254); a data type of one name declared by two databases is pinned against rc6 in both orders
+    (`same_name_data_types.st`, `tests/interop/py_rc6_same_name_data_types.py`; ledger line 244); an exception
+    accept and an audit of its rule, and an audited rule level and a concurrent update, are crossed in both commit
+    orders in the three modes (`rules_commit_orders.st`, group `task12_commit_orders`; ledger lines 308 and 311).
+    The refusal set holds 772 refusals in 412 cases (the conflict of the audited level committed first).
 
 - **Two cluster tests hung under machine load** (phase 5, Task 23; decision P5-49). Test code only, no change under
   `src/`. (a) `CommitKit heldClockOptions` (`tests/unit/_cluster_commit.st`), the held node clock of the cluster-mode

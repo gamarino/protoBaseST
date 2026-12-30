@@ -1,7 +1,8 @@
 "EXPECT: ok 2"
 "Task 12's rule, audit and report cases (tests/fixtures/rule_report_cases.json, groups task12_rules task12_values) in the cluster mode, each
  step compared with rc6's (phase 5, Task 12; the standalone mode is rules_reports.st). See _task12modes.st.
- task12_required is not run here: its one case starts from a space rc6 writes (_task12modes.st)."
+ task12_required is not run here: its one case starts from a space rc6 writes, and seeded_modes_cluster.st runs it
+ under cluster commits (_task12modes.st)."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_task12modes'.

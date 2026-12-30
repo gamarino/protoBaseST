@@ -7,13 +7,11 @@ root another commit changed) or over node n0 of a three-node in-process cluster 
 every transaction through n0, on the held node clock of CommitKit heldClockOptions, so no outcome depends on the
 machine's load); every step's outcome is compared with rc6's.
 A case that starts from a space rc6 writes ('earlier' or 'seed_steps': a stored qualified concept, a stored clash
-that only rc6's development build wrote) runs in the group mode over that space opened as a group-mode space. The
-cluster mode does not run them (the cluster mode runs a case over a new cluster directory, and a space rc6 wrote
-enters a cluster only through the conversion of a standalone space (the first lease re-commits its root as the first
-cluster root), which cluster_standalone_into_cluster.st and tests/interop/standalone_into_cluster.sh test on their
-own; these cases are not run through that conversion, so a seeded case under cluster commits is untested
-(docs/not-done.md, ledger line 205)), so those cases run in the standalone and group modes only, and the
-cluster files name them (Task 11 did the same, _task11modes.st). Never run as a test on its own (the runner skips
+that only rc6's development build wrote) runs in the group mode over that space opened as a group-mode space. This
+task's cluster files run a case over a new cluster directory and leave them out; they run under cluster commits in
+seeded_modes_cluster.st, over the directory rc6 wrote, which the cluster converts (the first lease re-commits its
+root as the first cluster root; StampClusterCases >> _seed:case:directory:database:, fix wave closing round, ledger
+line 205). Never run as a test on its own (the runner skips
 files starting with '_')."
 Import from: 'protobase'.
 Import from: '_entitycases'.
@@ -51,13 +49,29 @@ StampClusterCases >> _setDirectory: aPath database: aDatabaseName module: aModul
   ^ self _setSteps.
 StampClusterCases >> close
   kit shutdown.
+"A seeded case under cluster commits (fix wave closing round, re-review R7; ledger lines 205 and 254): rc6 writes
+ the case's space as a standalone file space at aPath (as EntityCases >> _seed:case:directory:database:), and the
+ three nodes open that directory with clusterPath:, the conversion of a standalone space (the first lease re-commits
+ its root as the first cluster root; cluster_standalone_into_cluster.st); every transaction goes through n0."
+StampClusterCases >> _seed: aCasesPath case: aName directory: aPath database: aDatabaseName
+  | done |
+  done := OSProcess run: 'bash' arguments: { '../interop/_rc6_entity_writes.sh'. 'seed'. aCasesPath. aName. aPath }.
+  done exitCode = 0 ifFalse: [^ Error signal: 'rc6 could not seed the case ' , aName , ': ' , done errorOutput].
+  path := aPath.
+  kit := CommitKit ids: #('n0' 'n1' 'n2') dir: aPath asFileReference
+    options: CommitKit heldClockOptions.
+  kit openAll.
+  space := kit space: 'n0'.
+  self _applyPolicy.
+  db := space openDatabase: aDatabaseName.
+  ^ self _setSteps.
 
 Object subclass: #Task13Modes.
 
 Task13Modes class >> cases
   ^ '../fixtures/statement_write_cases.json'.
 
-"Whether aCase starts from a space rc6 writes (it cannot run in the cluster mode, above)."
+"Whether aCase starts from a space rc6 writes (in the cluster mode, seeded_modes_cluster.st runs it, above)."
 Task13Modes class >> isSeeded: aCase
   ^ (aCase includesKey: 'earlier') or: [aCase includesKey: 'seed_steps'].
 

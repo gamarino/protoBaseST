@@ -3,7 +3,7 @@
  compared with rc6's (phase 5, Task 13 fix round 1; the standalone mode is statements_write.st). See _task13modes.st.
  The seeded cases (a_stored_qualified_defined_concept_is_retracted_but_never_accepted_or_replaced and
  a_database_that_already_holds_the_clash_still_opens_and_installs) start from a standalone space rc6 writes, which
- the cluster mode does not take as its storage: they run in the standalone and group modes only."
+ a cluster takes only by converting it: seeded_modes_cluster.st runs them so."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_task13modes'.

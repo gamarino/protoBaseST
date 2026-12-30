@@ -6118,6 +6118,26 @@
       "text": "update('<customer>'): a value of the kind 'str' is not a value of the kind 'decimal' that acme.sales.Customer.credit_limit declares; its value type is enforced (the structural rule acme.sales.Customer.credit_limit.value_type)"
     },
     {
+      "case": "an_audited_rule_level_committed_first_conflicts_a_concurrent_update_of_its_rule",
+      "class": "ProtoConflictError",
+      "file": "rule_report_cases.json",
+      "frames": [
+        "proto_db/transactions.py:4308",
+        "proto_db/transactions.py:4330",
+        "proto_db/transactions.py:4439",
+        "proto_db/transactions.py:4474",
+        "proto_db/transactions.py:4820"
+      ],
+      "group": "task12_commit_orders",
+      "op": "commit",
+      "raised": [
+        "proto_db/transactions.py:4820"
+      ],
+      "site": "proto_db/transactions.py:4820",
+      "step": 17,
+      "text": "Root '__semanticCatalog' of database 'db' was changed by a concurrent commit (unit ROOT)"
+    },
+    {
       "case": "a_record_is_reclassified_between_a_data_type_and_its_data_subtype",
       "class": "ProtoValidationError",
       "file": "data_type_cases.json",

@@ -1,7 +1,7 @@
 "EXPECT: ok 3"
 "Task 15's cases (tests/fixtures/migration_cases.json, task15_value_types, task15_uml, task15_relationship_rules; every case) in the cluster mode, each step
  compared with rc6's (phase 5, Task 15; the standalone mode is migrations_write_2.st, promotion_write.st). See _task15modes.st.
- The seeded cases (a space rc6 writes) run in the standalone and group modes only (_task15modes.st)."
+ The seeded cases (a space rc6 writes) run under cluster commits in seeded_modes_cluster.st (_task15modes.st)."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_task15modes'.

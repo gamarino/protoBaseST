@@ -2,7 +2,7 @@
 "Task 12's rule, audit and report cases (tests/fixtures/rule_report_cases.json, groups task12_audits task12_queries) in the cluster mode, each
  step compared with rc6's (phase 5, Task 12; the standalone mode is rules_reports.st). See _task12modes.st.
  The case a_verified_query_that_can_never_hold_is_refused_when_accepted is not run here: it starts from a space rc6
- writes (_task12modes.st)."
+ writes, and seeded_modes_cluster.st runs it under cluster commits (_task12modes.st)."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_task12modes'.

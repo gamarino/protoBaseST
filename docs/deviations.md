@@ -335,7 +335,13 @@ explicit.
   a statement change makes structural is rc6's since Task 15 (P5-42; Task 14 audited only a new type's rules).
   The reclassification is rc6's, its D84 checks (an abstract, complete or disjoint target) included since Task 16.
   The implicit parents of a record read through a plain view are rc6's (G4): they come from the catalog the view
-  reads, the declaring transaction's own included, not from a class.
+  reads, the declaring transaction's own included, not from a class. One case differs (P5-41 (5), ledger line 244):
+  two databases of one space that declare one data type name with different supertypes. A view the space makes,
+  which names no database, takes the first catalog that describes the type in the fallback's order; rc6's process
+  keeps one class per type name, the one built last (`proto_db/semantic/classes.py:508-551`). Neither lets the
+  record's own database decide, and the two part when the databases are read in another order than they were last
+  bound; a view through a transaction or a snapshot of the record's database reads that database's catalog, here
+  as in rc6 (`tests/unit/same_name_data_types.st`, with rc6 run in both orders).
   Tests: `tests/unit/data_types_write.st` (and `_group`, `_cluster`, `_cluster_code_str`, `_cluster_code_int`,
   `_p532`), `tests/unit/data_types_one_transaction.st`, `tests/interop/st_data_type_to_py.sh`.
   *Migrations, promotion, backfill and data extensions* (Task 15; decision P5-42): `proposeMigration:...`,

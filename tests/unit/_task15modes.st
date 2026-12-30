@@ -8,13 +8,11 @@ commit changed) or over node n0 of a three-node in-process cluster (CommitKit of
 transaction through n0, on the held node clock of CommitKit heldClockOptions, so no outcome depends on the machine's
 load); every step's outcome is compared with rc6's.
 A case that starts from a space rc6 writes ('earlier' or 'seed_steps': a catalog an earlier writer installed, a
-record only rc6 can write) runs in the group mode over that space opened as a group-mode space. The cluster mode
-does not run them (the cluster mode runs a case over a new cluster directory, and a space rc6 wrote enters a cluster
-only through the conversion of a standalone space (the first lease re-commits its root as the first cluster root),
-which cluster_standalone_into_cluster.st and tests/interop/standalone_into_cluster.sh test on their own; these cases
-are not run through that conversion, so a seeded case under cluster commits is untested (docs/not-done.md, ledger
-line 205)), so those cases run in the standalone and group modes only, as Task 13's do
-(_task13modes.st). A group too long for one file runs in parts (compare:group:in:part:of:, the cases whose position in
+record only rc6 can write) runs in the group mode over that space opened as a group-mode space. This task's
+cluster files run a case over a new cluster directory and leave them out; they run under cluster commits in
+seeded_modes_cluster.st, over the directory rc6 wrote, which the cluster converts (the first lease re-commits its
+root as the first cluster root; StampClusterCases >> _seed:case:directory:database:, fix wave closing round, ledger
+line 205). A group too long for one file runs in parts (compare:group:in:part:of:, the cases whose position in
 the group is the part modulo the number of parts). Never run as a test on its own (the runner skips files starting
 with '_')."
 Import from: 'protobase'.
@@ -40,6 +38,7 @@ MigrationGroupCases >> _seed: aCasesPath case: aName directory: aPath database: 
 TypeClusterCases subclass: #MigrationClusterCases.
 MigrationClusterCases >> _setDirectory: aPath database: aDatabaseName module: aModuleName
   aPath asFileReference ensureCreateDirectory.
+  path := aPath.
   kit := CommitKit ids: #('n0' 'n1' 'n2') dir: aPath asFileReference
     options: CommitKit heldClockOptions.
   kit openAll.
@@ -49,12 +48,30 @@ MigrationClusterCases >> _setDirectory: aPath database: aDatabaseName module: aM
   aModuleName isNil ifFalse: [db run: [:t | t installModule: aModuleName]].
   ^ self _setSteps.
 
+"The cluster mode's reopen (fix wave closing round, re-review R7; ledger line 254): the space closed and opened
+ again is the whole cluster stopped and started again over its directory, three new coordinators over the same
+ acceptor logs and storage (cluster_standalone_into_cluster.st (6)), and node n0's space of the new kit. Nodes that
+ served the cluster start again only with a startupGrace of at least a lease (L17; heldClockOptions' 0 is for a first
+ start), so the new kit holds its clock in an Atom and starts with a grace of 5000 ms (the lease and its drift
+ margin), and the clock is moved past it before the spaces open: the grace ends on the node clock, never by a wait,
+ and the clock is held again from there."
+MigrationClusterCases >> _reopen: aPath
+  | options clock |
+  kit shutdown.
+  clock := Atom on: Time microsecondClockValue.
+  options := CommitKit heldClockOptions.
+  options at: #startupGrace put: 5000; at: #clock put: [clock value].
+  kit := CommitKit ids: #('n0' 'n1' 'n2') dir: aPath asFileReference options: options.
+  clock swap: [:t | t + 6000000].
+  kit openAll.
+  ^ kit space: 'n0'.
+
 Object subclass: #Task15Modes.
 
 Task15Modes class >> cases
   ^ '../fixtures/migration_cases.json'.
 
-"Whether aCase starts from a space rc6 writes (it cannot run in the cluster mode, above)."
+"Whether aCase starts from a space rc6 writes (in the cluster mode, seeded_modes_cluster.st runs it, above)."
 Task15Modes class >> isSeeded: aCase
   ^ (aCase includesKey: 'earlier') or: [aCase includesKey: 'seed_steps'].
 

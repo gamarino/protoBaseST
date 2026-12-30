@@ -166,10 +166,15 @@ Not tested, or not proven:
   concurrent histories, two for each of seventeen families of enabled writes, run in three modes: the group mode, the
   group mode with a stale pre-pass (each round's delta validation meets the conflicts) and the cluster mode.
   Four enabled writes have no concurrent history: supersede, unrelate, a module install and setCatalogObject. A rule
-  exception accepted against an audit of its rule is no case either (fix wave, ledger line 308): rc6 commits both
-  in either order, and protoBaseST does the same, so an audit that commits after the accept reports no exemption;
-  the history is serializable with the audit first but not in commit order, the only order the serial model
-  judges. A rule level cannot be structural in rc6 (ledger line 311), so rule_level_write keeps a described one.
+  exception accepted against an audit of its rule is no history family either (fix wave, ledger line 308): rc6
+  commits both in either order, so an audit that commits after the accept reports no exemption; the history is
+  serializable with the audit first but not in commit order, the only order the serial model judges. The two
+  orders are crossed cases instead, step by step against rc6 in the three modes (`rules_commit_orders.st`). A rule
+  level cannot be structural in rc6 (ledger line 311: `proto_db/semantic/statements.py:287-290`, and
+  `catalog/model.py:55` lists described, warned and audited), so rule_level_write keeps a described one; the
+  strictest level, audited, against a concurrent update in both commit orders is crossed in the same file (the
+  level committed first conflicts the update, as the described one does; the update committed first lets both
+  commit).
   Each
   history is judged three ways: step by step against rc6, against its serial history in commit order, and through
   rc6's run of that serial history (`semantic_history_{group,stale,cluster}_{1,2,3}.st`). The plants
@@ -179,13 +184,15 @@ Not tested, or not proven:
   outcomes are the earlier tasks' cases); and the plant `{#lostIntentions}`, which no semantic history reaches,
   because no semantic write reapplies a linked-collection intention here (`serializability_plants.st` keeps it).
   The credit experiment's timings support no performance claim.
-- **The seeded semantic write cases in the cluster mode** (phase 5, Tasks 11 to 16; fix wave, ledger line 205). A
-  case that starts from a space rc6 wrote (`earlier`, `seed_steps`, `erp`; 23 cases in tasks 12, 13, 15 and 16, and
-  the `earlier` cases of Task 11) runs in the standalone and group modes, never in the cluster mode. The cluster mode
-  runs each case over a new cluster directory; a space rc6 wrote enters a cluster only through the conversion of a
-  standalone space, which `cluster_standalone_into_cluster.st` and `tests/interop/standalone_into_cluster.sh` test on
-  their own (a plain space and roots of versions 5 and 8). Not tested: those cases run under cluster commits after
-  the conversion.
+- **The seeded semantic write cases in the cluster mode** (phase 5, Tasks 11 to 16; fix wave, ledger lines 205 and
+  254; done in the closing round). The cases that start from a space rc6 wrote (`earlier`, `seed_steps`, `erp`: 9
+  in Task 11, 2 in Task 12, 2 in Task 13, 14 in Task 15, 27 in Task 16) and Task 16's case over a file space it
+  closes and opens again (`file`) now run under cluster commits too: the cluster converts the directory rc6 wrote
+  (the first lease re-commits its root as the first cluster root), and the file case stops the whole cluster and
+  starts it again (`seeded_modes_cluster.st`, `seeded_modes_cluster_erp_1.st`, `seeded_modes_cluster_erp_2.st`;
+  every step compared with rc6's). The four seeded or file cases of the refusal audit
+  (`tests/fixtures/refusal_audit_cases.json`, Task 19) run only in the crossed refusal run, standalone, as every
+  case of that file does.
 - **Formats 5 to 8 and the runtime registry** (`proto_db` 2.0.0rc4 to rc6, D62): protoBaseST reads rc6 spaces
   (segments and roots of versions 2 to 8; version 9 is refused) and writes segments under version-7 roots or above
   (phase 4 Task 17; in a cluster too since Task 19). Since phase 5 (Task 5) the 18 types of aliases 22 to 39
