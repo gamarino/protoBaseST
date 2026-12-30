@@ -105,8 +105,11 @@ RECORDING="$RECORDED/recording.json"
 # The recording is the pinned one (ledger line 28): a chapter scenario's recording.json has the SHA-256
 # tests/conformance/vectors-semantic-writes/counts.json pins (the seeding makes the bytes the same at every run), so a
 # recording reused from $RC6_WRITES, or made again, that differs fails here; a task scenario has no pin.
-PINS="$REPO/tests/conformance/vectors-semantic-writes/counts.json"
-if [[ -f "$PINS" ]]; then
+# ST_SEMANTIC_PINS, when set, names the pin file in place of counts.json, and set empty it leaves the pin out: only
+# st_semantic_to_py_selftest.sh sets it, so that a recording it changed on purpose reaches check 2 (its case
+# "answer"; its case "answer-pinned" runs the same recording against the pin, which refuses it).
+PINS="${ST_SEMANTIC_PINS-$REPO/tests/conformance/vectors-semantic-writes/counts.json}"
+if [[ -n "$PINS" && -f "$PINS" ]]; then
     pinned_sha="$("$PY_RC6" -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get(sys.argv[2], {}).get("sha256", ""))' \
         "$PINS" "$SCENARIO")" || fail "cannot read $PINS"
     if [[ -n "$pinned_sha" ]]; then

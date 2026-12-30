@@ -183,7 +183,10 @@ done
 for kind in sequence catalog value; do
     start_case "$kind" "$TMP/rc6" "$(cat "$TMP/planted-$kind.path")"
 done
-start_case answer "$TMP/rc6-changed" "$TMP/rc6/$SCENARIO/spaces"
+# The changed recording passes the pin only with the pin left out (st_semantic_to_py.sh, ST_SEMANTIC_PINS); with
+# the pin, the harness refuses it before any check (ledger line 28).
+ST_SEMANTIC_PINS= start_case answer "$TMP/rc6-changed" "$TMP/rc6/$SCENARIO/spaces"
+start_case answer-pinned "$TMP/rc6-changed" "$TMP/rc6/$SCENARIO/spaces"
 wait
 
 # The control: rc6's own space passes the three checks.
@@ -203,6 +206,8 @@ expect_fail sequence '^FAIL: check 1 .*dump'
 expect_fail catalog '^FAIL: check 3 '
 # One answer changed.
 expect_fail answer '^FAIL: check 2 .*recorded'
+# The same recording against the pin of counts.json.
+expect_fail answer-pinned '^FAIL: .*recording.json has SHA-256 [0-9a-f]+, not the [0-9a-f]+ '
 # A dump that differs while the verifier passes.
 expect_fail value '^FAIL: check 1 .*dump' '^ok: check 1 .*verifier'
 

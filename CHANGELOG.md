@@ -48,7 +48,8 @@ towards 0.7.0. Entries are per task, newest first.
     statements of its own every stored statement was decoded again each time. The completion no longer sorts every
     cell name a second time, and `PBTransaction >> mutableNames` (and `rootNames`) answer the dictionary's key order
     without a sort when no write adds or removes a name. The remaining cost and its causes are in `docs/deviations.md`
-    (Migrations). Test: `tests/unit/backfill_work_counted.st` (counts, red on ad2828f).
+    (Migrations). Test: `tests/unit/backfill_work_counted.st` (counts, red on ad2828f); `valid_time_read.st` pins the
+    session's third kept value (decision P3-50).
   - F13: a kept checklist reason that still said "the installing half is phase 5's" (`registry_checklist.tsv`) now
     says why that half has nothing to invalidate either.
   - F3: seven cluster-kit tests whose assertions are about results run on the held node clock
@@ -102,6 +103,8 @@ towards 0.7.0. Entries are per task, newest first.
     decisions P5-26, P5-41, P5-42, P5-43, P5-44, P5-45 and P5-46, not-done.md, reference.md, the glossary, G6.md and
     the M2, M7, M9, M10 and M12 tutorial chapters corrected where they had drifted. `statement_stamping.st` takes
     the stamps it expects from rc6's own commits of the same writes (`tests/interop/py_rc6_statement_stamp_writes.py`).
+    `st_semantic_to_py_selftest.sh` runs its changed recording both against the recording's pin, which refuses it,
+    and with the pin left out (`ST_SEMANTIC_PINS`), so that check 2 still catches the changed answer.
   - F4: every test file that ran over about 250 s alone is split, `RUN_TIMEOUT` unchanged (600 s). Alone, in runner
     mode, on 0.19.3: `concept_audit_write.st` 306 s, now 134 s and `concept_audit_write_2.st` 167 s;
     `serializability.st` 279 s, now 94 s and `serializability_delta.st` 166 s; `migrations_write.st` 282 s, now 151 s
