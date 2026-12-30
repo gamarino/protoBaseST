@@ -29,7 +29,9 @@ towards 0.7.0. Entries are per task, newest first.
     collector; not changed here). `tests/unit/commit_work_log_growth.st` counts the atoms a commit pushes at 100 to
     6400 cells and pins the logarithmic shape. `bench/semantic_write.st` counts the writes from what they answer
     (it assumed one create and one update per transaction). The docs no longer say that the work scales with the
-    extent.
+    extent. The pure protoST reproduction is `bench/runtime_alloc_slowdown.st` (with
+    `bench/run_runtime_alloc_slowdown.sh` and a control), to be reported to the protoCore and protoST maintainers;
+    the docs no longer say it was filed (re-review R1).
   - F8: the attribution a transaction is given keeps the caller's order, as rc6's `dict(attribution)` does: an Array
     or OrderedCollection of Associations, a `PBItemMap` or a `PBFrozenDict` (a Dictionary and a `PBAttribution`
     keep the order agent, on_behalf_of, activity, source). The order is written into the map `attribution` of every

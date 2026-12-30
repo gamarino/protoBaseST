@@ -3952,7 +3952,9 @@ stay flat, and the same slope appears without semantics, on the code before phas
 - **The storage work of a commit grows with the logarithm of the extent, as rc6's does.** A commit writes the path from
   each changed leaf to the root of each persistent tree it changes (the cell map; here also the set the company record
   holds). Counted, the atoms a commit pushes grow from 25 at 100 cells to 41 at 6400, about 5 more per fourfold growth
-  (`tests/unit/commit_work_log_growth.st` pins that shape without timing). rc6 writes the same nodes. Timed in a fresh
+  (`tests/unit/commit_work_log_growth.st` pins that shape without timing). rc6, counted the same way for the same
+  workload (`tests/interop/py_rc6_commit_work.py`, its `FileStorage.push_atom`), pushes the same numbers: 25.25, 30.5,
+  36.75 and 41.25 atoms per commit at 100, 400, 1600 and 6400 cells; the test checks the two counts equal. Timed in a fresh
   process over a database built beforehand, the bench's transaction costs 16 ms (create), 6 ms (update) and 34 ms
   (commit) with no customer stored, 25, 6 and 54 ms with 1000, 29, 6 and 66 ms with 4000, and 30, 6 and 65 ms with
   8000: beyond a few thousand records the cost no longer grows.
@@ -3962,8 +3964,22 @@ stay flat, and the same slope appears without semantics, on the code before phas
   `Array new: 4` that does no database work slows with it (107 to about 160 ms; 55 ms in a bare protoST process). It
   reproduces in pure protoST with nothing retained: after millions of writes into freshly created Arrays that are
   dropped, the same allocations take 75 to 128 ms instead of 55, and the collector's sweep takes the extra time. The
-  cause is outside this repository (protoCore's collector, suspected; filed with the reproduction for the protoCore
-  and protoST maintainers, see [not-done.md](not-done.md)).
+  reproduction is `bench/runtime_alloc_slowdown.st` (run by `bench/run_runtime_alloc_slowdown.sh`, with a control
+  whose Arrays are dropped unwritten and whose times stay flat; on 0.19.3: 93.7 to 173.6 ms over 3 M dropped writes,
+  ratio 1.85, the control 0.98). A `perf record -F 1999` of the same loop, without and after 4 000 000 dropped writes:
+
+  | Symbol | no churn | 4 000 000 dropped writes |
+  |---|---|---|
+  | `proto::sweep::sweepLoop<false, true, false>` | 9.0 % | 23.8 % |
+  | `protoST::ExecutionEngine::runLoop` | 23.2 % | 14.2 % |
+  | `std::__introsort_loop<... releaseFinalizedMutableEntries ...>` | 14.0 % | 4.9 % |
+  | `proto::ProtoMutableObjectCell::finalize` | 1.2 % | 2.7 % |
+  | `proto::sweep::finalizedRefSink` | below 1 % | 2.1 % |
+  | `proto::ProtoSparseListImplementation::ProtoSparseListImplementation` | below 1 % | 2.9 % |
+
+  The cause is outside this repository (protoCore's collector, suspected). It is to be reported to the protoCore and
+  protoST maintainers with that reproduction; nothing has been filed yet, and what is done about it awaits the
+  maintainer's decision (see [not-done.md](not-done.md)).
 
 The figures are one machine's and indicative only. No comparison with `proto_db` is made: `proto_db` reads the result,
 it is not timed.

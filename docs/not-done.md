@@ -314,7 +314,8 @@ Not tested, or not proven:
   extent, as rc6's (pinned by count in `tests/unit/commit_work_log_growth.st`; in a fresh process the cost is flat
   beyond a few thousand records), and the rest is allocation that slows down with what a long process has allocated,
   a runtime cost reproduced in pure protoST (suspected in protoCore's collector). It is not fixed here: protoCore and
-  protoST are changed only with their maintainer's permission, and the reproduction is with them
+  protoST are changed only with their maintainer's permission. The reproduction is `bench/runtime_alloc_slowdown.st`;
+  it is to be reported to the protoCore and protoST maintainers, and what is done awaits the maintainer's decision
   ([Semantic writes](deviations.md#semantic-writes)). The
   dated figures, and how they were measured, are in [deviations.md](deviations.md#performance);
   they are indicative only. The space binding (phase 2, Task 9a) adds to every transaction start a
