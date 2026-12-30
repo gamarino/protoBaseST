@@ -37,7 +37,10 @@
 # attributed space of tests/unit/semantic_tx_reads.st, phase 5 Task 6) is checked as a scenario's space is, by checks 1
 # (rc6's verifier and the dumps), 2 (rc6's sweeps answered by protoBaseST) and 3 (the recomposition), without the halves
 # that compare with a recording (the recorded dump and the recorded sweeps); the modules mapping is {} and LABEL names
-# the space in the output. A module the space lists is imported from the caller's PYTHONPATH.
+# the space in the output. A module the space lists is imported from the caller's PYTHONPATH, and, on the Smalltalk
+# side, from the module files $ST_EXTRA_MODULES names (comma-separated, absolute paths or STPATH-relative names:
+# _st_rc6_semantic_replay.st imports each), when it is set: a space whose modules exist only inside the program that
+# wrote it (tests/interop/model_modules/, phase 5 fix wave F6) is answered so on both sides.
 #
 # The program's own answers and refusals (phase 5, Task 9): a program that writes a scenario's spaces also writes
 # <directory>/<space>.own.json, the outcome of each of the scenario's own calls over that space (the recording's
@@ -247,7 +250,7 @@ for name in "${SPACES[@]}"; do
     if PYRC6 "$HERE/py_rc6_semantic_writes.py" --sweep "$space" "$out/sweep.jsonl" "$mapping" > "$out/sweep.log" 2>&1 \
             && extract sweep "$out/sweep.jsonl" "$name" "$out"; then
         if (cd "$HERE" && STPATH="$STPATH_ALL" "$PROTOST" "$HERE/_st_rc6_semantic_replay.st" "$space" \
-                "$out/requests.jsonl" "$out/st.jsonl") > "$out/st.log" 2>&1 \
+                "$out/requests.jsonl" "$out/st.jsonl" ${ST_EXTRA_MODULES:+"$ST_EXTRA_MODULES"}) > "$out/st.log" 2>&1 \
                 && [[ "$(tail -n 1 "$out/st.log")" == "st rc6 semantic replay ok" ]]; then
             if "$PY_RC6" -I "$HERE/compare_semantic.py" "$out/rc6.jsonl" "$out/st.jsonl" --strict \
                     --labels "$out/labels.txt" --calls "$out/calls.txt" > "$out/answers-compare.log" 2>&1; then

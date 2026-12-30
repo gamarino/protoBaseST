@@ -20,6 +20,11 @@
  A request whose call has no handler here is an error of the harness (rc6_semantic_replay.sh sends only the
  kinds --kinds lists). Prints 'st rc6 semantic replay ok'.
 
+ A fourth argument names extra module files, comma-separated, each imported before the space is opened (phase 5 fix
+ wave, final review F6): the Smalltalk declarations of a module that exists only inside the program that wrote the
+ space, such as the copies under tests/interop/model_modules/ of the modules M7 and M8 declare inline
+ (st_semantic_to_py.sh passes $ST_EXTRA_MODULES).
+
  The driver extension rule (plan, Task 2b): handlers maps each call kind this driver answers to a block
  [:aSession :anArgs | the answer], aSession the PBSemanticSession of the version the record read (aSnapshot
  semanticSession, one per database and ref, as a session of rc6 reads one version: its verified catalog is kept
@@ -96,9 +101,14 @@ kinds := (handlers keys asSortedCollection: [:a :b | a <= b]) asArray.
 (args size = 1 and: [(args at: 1) = '--kinds'])
   ifTrue: [('kinds: ' , (',' join: kinds)) displayNl]
   ifFalse: [
-    args size = 3 ifFalse: [
-      'usage: _st_rc6_semantic_replay.st --kinds | <space directory> <requests.jsonl> <out.jsonl>' displayNl.
+    (args size between: 3 and: 4) ifFalse: [
+      'usage: _st_rc6_semantic_replay.st --kinds | <space directory> <requests.jsonl> <out.jsonl> [<module files>]' displayNl.
       Smalltalk exit: 2].
+    "The extra module files (phase 5 fix wave, F6): a space whose modules exist only inside the program that wrote it
+     (tests/interop/model_modules/) is answered with that program's declarations imported here."
+    args size = 4 ifTrue: [
+      ((args at: 4) subStrings: ',') do: [:file |
+        Import from: ((file endsWith: '.st') ifTrue: [file copyFrom: 1 to: file size - 3] ifFalse: [file])]].
     requests := ((args at: 2) asFileReference contents lines reject: [:line | line isEmpty])
       collect: [:line | json parse: line].
     requests do: [:request |

@@ -56,6 +56,13 @@ towards 0.7.0. Entries are per task, newest first.
     `cluster_preconditions.st`, `linked_collections.st`, `purity_under_root.st`, `registry_install_concurrency.st` and
     `idx_merge_extractor.st` (c). The others keep the real clock, each for a recorded reason (a lease that must end, a
     restart, or an assertion about a permission's end); the audit is in the fix-wave report.
+  - F6: the spaces of the model programs that declare their modules inside the program (m07_1, m07_x, m08_4) are
+    answered on both sides. `_st_rc6_semantic_replay.st` takes extra module files (a fourth argument;
+    `st_semantic_to_py.sh` passes `$ST_EXTRA_MODULES`), and `tests/interop/model_modules/` ships the Smalltalk
+    declarations copied from the programs and their Python translations. New test:
+    `tests/interop/model_program_spaces.sh` (the copies checked against the programs, the three programs run, and
+    `st_semantic_to_py.sh --written` over each space: 3 checks, 0 failed). The census over all 17 model spaces now
+    passes all three checks for each.
   - F9: a bare `commit` whose semantic checks were left by an exit other than an `Error` (an `Exception` that is not
     an `Error`, a process terminated while they ran) kept the transaction active with the commit's `#ending` claim,
     so every later call, `abort` included, was refused; `_checkSemanticCommit` now aborts it on every unfinished
