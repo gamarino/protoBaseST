@@ -890,21 +890,24 @@ PBTransaction >> semanticTouched
  checkCommit: (constraints.st), whose answer, the reports of the warned and audited rules the commit violates
  (PBRules commitReports:touched:items:reader:, phase 5, Task 12), the build writes into __commitReport and
  __semanticWriteReports. What it reads is recorded as preconditions. A refusal aborts the transaction and is
- signalled."
+ signalled. So does any other exit that leaves the checks unfinished (an Exception that is not an Error, a
+ process terminated while they run): the transaction, which holds the commit's #ending claim here, is aborted
+ rather than left active and claimed, where every later call, abort included, would be refused."
 PBTransaction >> _checkSemanticCommit
   | checker |
   (semanticTouched value isEmpty and: [statements value changes not]) ifTrue: [^ self].
   self _activeState.
   checker := Smalltalk at: #PBConstraints.
-  [| found |
-   "checkCommit: audits the statement changes first (rc6 check_commit calls audit_transaction before it reads the
-    touched cells), then checks the touched entities, if any."
-   found := checker checkCommit: self.
-   semanticTouched value isEmpty ifFalse: [
-     "Under the commit's #ending claim: no staging step of any thread runs here (decision P5-32)."
-     reports swap: [:current | current withCommitReports: found]]] on: Error do: [:e |
-    bookkeeping swap: [:current | current withState: #aborted].
-    e pass].
+  [[| found |
+    "checkCommit: audits the statement changes first (rc6 check_commit calls audit_transaction before it reads the
+     touched cells), then checks the touched entities, if any."
+    found := checker checkCommit: self.
+    semanticTouched value isEmpty ifFalse: [
+      "Under the commit's #ending claim: no staging step of any thread runs here (decision P5-32)."
+      reports swap: [:current | current withCommitReports: found]]] on: Error do: [:e |
+     bookkeeping swap: [:current | current withState: #aborted].
+     e pass]]
+    ifCurtailed: [bookkeeping swap: [:current | current isActive ifTrue: [current withState: #aborted] ifFalse: [current]]].
 
 "=== the runtime registry: installs and the catalog (phase 5, Task 7; install.st) ===
 
@@ -984,7 +987,6 @@ PBTransaction >> _stagingStatements
   state isFrozen ifTrue: [self _activeState. ^ PBUserError signal: 'The transaction is committing; start a new one'].
   ^ state.
 
-"The pending statement items as rc6's _pending_items gives them (transaction nil, sequence their position)."
 "The verified model kept for this transaction's pending installs and statements, or nil when it was composed for
  another pending state (or never). Both states are immutable values replaced as a whole, so their identity names one
  composition: a function of the version read, the installs and the statements staged."
@@ -1000,6 +1002,7 @@ PBTransaction >> _keepPendingModel: aModel for: anInstallState items: anItems
   pendingModel swap: [:current | { anInstallState. anItems. aModel }].
   ^ aModel.
 
+"The pending statement items as rc6's _pending_items gives them (transaction nil, sequence their position)."
 PBTransaction >> _pendingStatementItems
   ^ statements value pendingItems.
 
@@ -1103,7 +1106,7 @@ PBTransaction >> _pendingNotesOf: aCellName
  contributes semantic declarations and the version has no catalog, or the version's catalog lacks a module of the
  list) composes it here, at the call, over the snapshot's catalog and statements, and audits what it adds to the
  stored types (PBSemanticCommit prepareInstall:registry:stored:, F9): every refusal of rc6's install signals here,
- before anything is staged, and the commit merges the catalog under the root (mergeCatalogUnderRoot:with:names:).
+ before anything is staged, and the commit merges the catalog under the root (mergeCatalogUnderRoot:with:names:changes:).
  PBUserError when the transaction is not active; PBUnexpectedError with the space root held (no user code runs
  there, P-C)."
 PBTransaction >> installModule: aName
@@ -2217,7 +2220,7 @@ PBTransaction >> _mergedRegistryInto: anObjects current: aCurrentObjects
 "anObjects with the semantic catalog of aCurrentObjects merged for the committed module list aNames (rc6
  _merged_semantic_catalog, transactions.py:4136-4185; F13): a version with no catalog whose installs write none
  gets none; otherwise the catalog current where the build runs gains the Module items the committed list lacks and
- is recomposed (PBSemanticCommit mergeCatalogUnderRoot:with:names:), so a catalog a concurrent commit changed is
+ is recomposed (PBSemanticCommit mergeCatalogUnderRoot:with:names:changes:), so a catalog a concurrent commit changed is
  never lost and the list published is always one the catalog covers. A union whose composition is refused is the
  error of the union (_unionConflict:error:), as a union that does not build. Engine code only: the Module items
  were computed from the declarations outside the root (PBSemanticCommit prepareInstall:registry:stored:), and the

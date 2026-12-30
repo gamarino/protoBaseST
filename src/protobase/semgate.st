@@ -3,11 +3,13 @@
 
  proto_db v2.0.0rc6 checks a semantic write at each semantic operation and at commit
  (transactions.py:3580 _check_semantic_commit, semantic/constraints.py:211 check_commit). protoBaseST ported those
- checks task by task; until a task ported a check, every write that check would guard was refused here, with a text
- naming the rc6 check and the task (PBNotSupportedError semanticGateText:task:). A write is never committed
- unchecked: an operation passes the gate only when its own key is enabled and every feature key is enabled too.
+ checks task by task; until a task ported a check, every write that check would guard was refused here. A write is
+ never committed unchecked: an operation passes the gate only when its own key is enabled and every feature key is
+ enabled too.
 
- The gate is one constant table (PBSemanticWriteGate table), a row per key: { key. state. rc6 check. task }.
+ The gate is one constant table (PBSemanticWriteGate table), a row per key: { key. state. rc6 check. reason }. The
+ reason is nil for an enabled key. A key left refused carries the String that says why (refusalReasons), and its
+ refusal text names the rc6 check and that reason (PBNotSupportedError semanticGateText:reason:).
  - An operation key: the S5-W write operations (a Symbol: #create, #installModule, ...).
  - A statement key: { operation. kind }, for the five statement operations (propose, accept, replace, retract,
    withdraw) by every kind of rc6's STATEMENT_KINDS (statements.py:111).
@@ -50,16 +52,6 @@ PBSemanticWriteGate class >> statementKinds
 PBSemanticWriteGate class >> statementOperations
   ^ #('propose' 'accept' 'replace' 'retract' 'withdraw').
 
-"The task that ports the statements of aKind (pre-flight F2): Task 12 the rule kinds and the verified queries,
- Task 14 data_type, Task 15 migration and data_extension (re-targeted from Task 13, decision P5-39: an accepted
- extension needs mark_data_extension and the value-type audit of audit_transaction, which Task 15 ports), Task 13
- every other kind."
-PBSemanticWriteGate class >> taskOfKind: aKind
-  (#('rule_level' 'rule_exception' 'verified_query') includes: aKind) ifTrue: [^ 12].
-  (#('migration' 'data_extension') includes: aKind) ifTrue: [^ 15].
-  aKind = 'data_type' ifTrue: [^ 14].
-  ^ 13.
-
 "The rc6 check of a statement operation."
 PBSemanticWriteGate class >> _statementCheck: anOperation
   anOperation = 'propose' ifTrue: [^ 'semantic/session.py:1058 propose and semantic/statements.py:1086 check_statement'].
@@ -68,7 +60,8 @@ PBSemanticWriteGate class >> _statementCheck: anOperation
   anOperation = 'retract' ifTrue: [^ 'semantic/session.py:1145 retract and semantic/statements.py:1663 run_accept_policy'].
   ^ 'semantic/session.py:1202 withdraw'.
 
-"The operation rows: { key. check. task }, in the order of the plan's S5-W list."
+"The operation rows: { key. check. the phase-5 task that enabled it (history; the table does not use it) }, in the
+ order of the plan's S5-W list."
 PBSemanticWriteGate class >> _operationRows
   ^ {
     { #installModule. 'transactions.py:3694 install_module, registry.py:1141 merged_module_list and :1154 merged_catalog'. 7 }.
@@ -91,7 +84,8 @@ PBSemanticWriteGate class >> _operationRows
     { #backfill. 'semantic/migrations.py:1848 backfill'. 15 }.
     { #acceptPolicy. 'transactions.py:2497 ObjectSpace(accept_policy=) and semantic/statements.py:1663 run_accept_policy'. 13 } }.
 
-"The feature rows: { feature. check. task }, P5-2's features with the tasks of the plan's enabling rules."
+"The feature rows: { feature. check. the phase-5 task that enabled it (history; the table does not use it) }, P5-2's
+ features."
 PBSemanticWriteGate class >> _featureRows
   ^ {
     { #invariants. 'semantic/constraints.py:203 check_invariant (from :113 check_constraints)'. 11 }.
@@ -155,30 +149,56 @@ PBSemanticWriteGate class >> enabledStatementKinds
     'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin' 'verified_query' 'rule_level'
     'rule_exception' 'data_type' 'migration' 'data_extension').
 
-"The table: { key. state. rc6 check. task } per key; the operations, then the statement pairs (operation by
- kind), then the features. A row is #refused until a task's enabling rule enables it (enabledKeys)."
+"The reasons of the keys left refused, { key name -> reason String } (decision P5-46(1)): empty, since phase 5,
+ Task 16 enabled every key. A key taken out of enabledKeys must be given its reason here, in the same commit, and a
+ row in docs/deviations.md; table refuses to build a refused row without one."
+PBSemanticWriteGate class >> refusalReasons
+  ^ #().
+
+"The table: { key. state. rc6 check. reason } per key; the operations, then the statement pairs (operation by
+ kind), then the features. A row is #enabled when enabledKeys (enabledStatementKinds) names it, its reason nil;
+ otherwise #refused, with its reason from refusalReasons (PBUnexpectedError when it has none)."
 PBSemanticWriteGate class >> table
-  | rows |
+  | rows row |
   rows := OrderedCollection new.
-  self _operationRows do: [:row |
-    rows add: { row first. ((self enabledKeys includes: row first) ifTrue: [#enabled] ifFalse: [#refused]). row at: 2. row at: 3 }].
+  row := [:key :enabled :check |
+    enabled
+      ifTrue: [{ key. #enabled. check. nil }]
+      ifFalse: [{ key. #refused. check. self _reasonOf: key }]].
+  self _operationRows do: [:each |
+    rows add: (row value: each first value: (self enabledKeys includes: each first) value: (each at: 2))].
   self statementOperations do: [:op |
     self statementKinds do: [:kind |
-      rows add: { { op asSymbol. kind }.
-        ((self enabledStatementKinds includes: kind) ifTrue: [#enabled] ifFalse: [#refused]).
-        self _statementCheck: op. self taskOfKind: kind }]].
-  self _featureRows do: [:row |
-    rows add: { { row first }. ((self enabledKeys includes: row first) ifTrue: [#enabled] ifFalse: [#refused]). row at: 2. row at: 3 }].
+      rows add: (row value: { op asSymbol. kind } value: (self enabledStatementKinds includes: kind)
+        value: (self _statementCheck: op))]].
+  self _featureRows do: [:each |
+    rows add: (row value: { each first } value: (self enabledKeys includes: each first) value: (each at: 2))].
   ^ rows asArray.
 
-"A copy of aTable with the rows of aCollectionOfKeys #enabled (the seam of the gate's own tests, and of a
- task's tests before it flips its rows here)."
+"The reason refusalReasons gives aKey; PBUnexpectedError when it gives none (a refused key always has one)."
+PBSemanticWriteGate class >> _reasonOf: aKey
+  | name |
+  name := self keyName: aKey.
+  ^ (self refusalReasons detect: [:a | a key = name] ifNone: [
+      ^ PBUnexpectedError signal: 'The semantic write gate refuses ' , name , ' without a reason (refusalReasons)']) value.
+
+"A copy of aTable with the rows of aCollectionOfKeys #enabled (the seam of the gate's own tests)."
 PBSemanticWriteGate class >> table: aTable enabling: aCollectionOfKeys
   | names |
   names := (aCollectionOfKeys collect: [:k | self keyName: k]) asArray.
   ^ aTable collect: [:row |
     (names includes: (self keyName: row first))
-      ifTrue: [{ row first. #enabled. row at: 3. row at: 4 }]
+      ifTrue: [{ row first. #enabled. row at: 3. nil }]
+      ifFalse: [row]].
+
+"A copy of aTable with the rows of aCollectionOfKeys #refused for aReason (the seam of the gate's own tests, and of
+ the tests that show a write refused under a key; nil refuses every row)."
+PBSemanticWriteGate class >> table: aTable refusing: aCollectionOfKeysOrNil reason: aReason
+  | names |
+  names := aCollectionOfKeysOrNil isNil ifTrue: [nil] ifFalse: [(aCollectionOfKeysOrNil collect: [:k | self keyName: k]) asArray].
+  ^ aTable collect: [:row |
+    (names isNil or: [names includes: (self keyName: row first)])
+      ifTrue: [{ row first. #refused. row at: 3. aReason }]
       ifFalse: [row]].
 
 "The name of aKey: 'create' for an operation, 'propose definition' for a statement pair, 'feature invariants'
@@ -194,12 +214,12 @@ PBSemanticWriteGate class >> rowOf: aKey in: aTable
   ^ aTable detect: [:row | (self keyName: row first) = name]
     ifNone: [PBUnexpectedError signal: 'The semantic write gate has no key ' , name].
 
-"The refusal text of aKey (PBNotSupportedError semanticGateText:task:)."
+"The refusal text of aKey (PBNotSupportedError semanticGateText:reason:), for a refused key."
 PBSemanticWriteGate class >> textOf: aKey
   ^ self _textOf: (self rowOf: aKey in: self table).
 
 PBSemanticWriteGate class >> _textOf: aRow
-  ^ PBNotSupportedError semanticGateText: (aRow at: 3) task: (aRow at: 4).
+  ^ PBNotSupportedError semanticGateText: (aRow at: 3) reason: (aRow at: 4).
 
 PBSemanticWriteGate class >> _pass: aKey in: aTable
   | row |

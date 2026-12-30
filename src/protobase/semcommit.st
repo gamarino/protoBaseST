@@ -18,7 +18,7 @@
       of the list the install validated, aStoredOrNil the catalog model of the snapshot (PBCatalogModel
       fromAtoms:), which installModule: has already read: the selector takes them rather than reading them again
       (decision P5-30).
-  PBSemanticCommit mergeCatalogUnderRoot: aCurrentObjects with: aPreparedOrNil names: aNames
+  PBSemanticCommit mergeCatalogUnderRoot: aCurrentObjects with: aPreparedOrNil names: aNames changes: isChanging
       The one under-root entry point of the semantic catalog (F13): engine code only. The __semanticCatalog record
       to publish for the committed module list aNames over the catalog and the statements of
       aCurrentObjects, the root map current at publication, never through the read set: the prepared record when
@@ -321,11 +321,9 @@ PBSemanticCommit class >> prepareInstall: aTransaction registry: aRegistryOrNil 
 
 "=== under the space root ========================================================="
 
-PBSemanticCommit class >> mergeCatalogUnderRoot: aCurrentObjects with: aPreparedOrNil names: aNames
-  ^ self mergeCatalogUnderRoot: aCurrentObjects with: aPreparedOrNil names: aNames changes: false.
-
-"mergeCatalogUnderRoot:with:names: when isChanging tells that the commit changes the statements in force (its
- statements are stamped into aCurrentObjects' __semanticStatements already); aNames nil when it installs nothing."
+"The one under-root entry point of the semantic catalog (see the class comment). isChanging tells that the commit
+ changes the statements in force (its statements are stamped into aCurrentObjects' __semanticStatements already);
+ aNames nil when it installs nothing."
 PBSemanticCommit class >> mergeCatalogUnderRoot: aCurrentObjects with: aPreparedOrNil names: aNames changes: isChanging
   | current stored statements source model |
   current := PBCatalogItems catalogValue: (aCurrentObjects getAt: PBCatalogItems catalogRoot).

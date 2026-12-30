@@ -80,7 +80,7 @@ PBDBError subclass: #PBValidationError.
 PBValidationError comment: 'An invalid argument, schema or data shape. Counterpart of ProtoBase ProtoValidationError.'.
 
 PBValidationError subclass: #PBConstraintError instanceVariableNames: 'constraint meaning entity values'.
-PBConstraintError comment: 'A declared rule of the semantic catalog does not hold: a role''s cardinality, a required field, an enforced value type (phase 5, Task 9), and the rules later tasks enforce. Being a PBValidationError it is never retried by run:, and nothing of the commit or the operation it refuses is published. Counterpart of ProtoBase ProtoConstraintError.'.
+PBConstraintError comment: 'A declared rule of the semantic catalog does not hold: a role''s cardinality, a required field, an enforced value type, an invariant, a bound, a key, an enumeration, a transition and the other catalog rules the semantic writes check. Being a PBValidationError it is never retried by run:, and nothing of the commit or the operation it refuses is published. Counterpart of ProtoBase ProtoConstraintError.'.
 
 "A PBConstraintError with aText about the rule aConstraint (its name: <type>.<role>.cardinality,
  <type>.<field>.required, <type>.<field>.value_type, ...), whose catalogued meaning is aMeaning, checked on the entity
@@ -233,13 +233,9 @@ PBLockingError class >> defaultCode ^ 70000.
 PBConflictError class >> defaultCode ^ 70100.
 PBTimeoutError class >> defaultCode ^ 70200.
 
-"The text of the write gate's refusal (PBSemanticWriteGate, semgate.st; decision P5-2, pre-flight F21): a write
- proto_db v2.0.0rc6 checks in its semantic layer, aCheck naming that check (its rc6 path:line). aTaskOrReason is
- the phase-5 task that ports the check (an Integer) or, for a key left refused at release (Task 19), the reason
- it stays refused (a String)."
-PBNotSupportedError class >> semanticGateText: aCheck task: aTaskOrReason
-  | head |
-  head := 'This write is checked by the semantic layer in proto_db (' , aCheck , '); protoBaseST refuses it'.
-  ^ aTaskOrReason isInteger
-    ifTrue: [head , ' until phase 5, Task ' , aTaskOrReason printString , ', ports that check']
-    ifFalse: [head , ': ' , aTaskOrReason].
+"The text of the write gate's refusal (PBSemanticWriteGate, semgate.st; decisions P5-2 and P5-46, pre-flight F21): a
+ write proto_db v2.0.0rc6 checks in its semantic layer, aCheck naming that check (its rc6 path:line), refused for
+ aReason, the String that says why the key is left refused (PBSemanticWriteGate refusalReasons)."
+PBNotSupportedError class >> semanticGateText: aCheck reason: aReason
+  aReason isString ifFalse: [^ PBUnexpectedError signal: 'A refusal of the semantic write gate gives its reason as a String'].
+  ^ 'This write is checked by the semantic layer in proto_db (' , aCheck , '); protoBaseST refuses it: ' , aReason.

@@ -4,7 +4,7 @@
  record of __semanticStatements with transaction the version the commit makes, sequence its position in the
  transaction and attribution a copy of the transaction's (an empty map when it declares none), and when the
  in-force set changes the catalog is recomposed with the statements in commit order (PBSemanticCommit
- mergeCatalogUnderRoot:with:names:).
+ mergeCatalogUnderRoot:with:names:changes:).
 
  Two statement-writing transactions, on two databases, decided in one round: in the group mode (the round's publisher
  answers #locked until both are queued, so both are built in one round, the second on the root the first built) and

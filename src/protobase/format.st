@@ -23,10 +23,6 @@ version the storage wrote:
   PBFormat featuresOf: anAtom                the same, of an atom's record (its tag, state and parents)
   PBFormat versionOfFeatures: anArray        the version a record of those features is written at
                                              (write_version, :166-168)
-  PBFormat segmentVersionFor: anArray        the version of a segment holding the atoms anArray: the
-                                             highest of their versions (a segment starts at the version
-                                             of its first record and a record of a higher one starts a
-                                             new segment, R151, so its first record has the highest)
   PBFormat evolvedFieldsOf: aTypeName        the fields of a catalog type that make a record of it
                                              semantic_evolution (_EVOLVED_FIELDS; #() for another type)
   PBFormat featureOfTypeAlias: anInteger     the feature of a built-in type of alias 22 to 39
@@ -101,12 +97,6 @@ PBFormat class >> versionOfFeatures: anArray
       ^ PBValidationError signal: 'PBFormat: ' , name printString , ' is not a feature of the format'])].
   ^ version.
 
-"The version of a segment that holds the atoms anArray: the highest of their records' versions
- (writeVersion for none)."
-PBFormat class >> segmentVersionFor: anArray
-  ^ anArray inject: self writeVersion into: [:version :atom |
-    version max: (self versionOfFeatures: (self featuresOf: atom))].
-
 "The fields of the catalog type aTypeName that put a record of it in semantic_evolution beside
  catalog, in rc6's order (format.py _EVOLVED_FIELDS, catalog/atoms.py evolved_fields); #() for a type
  that has none."
@@ -155,9 +145,9 @@ PBFormat class >> featuresOfTag: aTag state: aState hasParents: aBoolean
   ^ (_PBNames sorted: features).
 
 "The features of the record of anAtom: featuresOfTag:state:hasParents: over its tag, its state and
- whether it has persisted parents."
+ whether its save writes parents (PBAtom >> _savesParents, the writer's own predicate)."
 PBFormat class >> featuresOf: anAtom
-  ^ self featuresOfTag: (PBAtom _tagOf: anAtom) state: anAtom _state hasParents: anAtom _persistedParents notNil.
+  ^ self featuresOfTag: (PBAtom _tagOf: anAtom) state: anAtom _state hasParents: anAtom _savesParents.
 
 "An Extension whose entity map has a generalization, identified or validity field (format.py :150-152)."
 PBFormat class >> _extension: aName entityStates: aState

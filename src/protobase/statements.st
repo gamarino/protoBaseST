@@ -1206,9 +1206,8 @@ PBStatements class >> newStatementId
  (for a proposed or accepted statement), with the defined-concept checks (no qualifiers, D101; an expression over
  the declared kinds, D90), its qualifiers a map from non-empty str, its evidence a sequence of non-empty str, its
  reason a str, and a retracted or superseded statement states a reason; a rule_level a commit checks is refused on
- a rule the commit cannot check (phase 5, Task 12). The checks of the kinds the write gate still refuses (migration
- and data_extension: Task 15; data_type: Task 14) are those tasks': the session's gate refuses those kinds before
- this check runs."
+ a rule the commit cannot check. A data_type statement's value is checked against the stored statements and the
+ module classes too (checkWrite:model:statements:directory:)."
 PBStatements class >> checkWrite: anItem model: aModel
   ^ self checkWrite: anItem model: aModel statements: nil directory: nil.
 
@@ -1328,12 +1327,6 @@ PBStatements class >> queryParameters: aTree
 PBStatements class >> _lastDot: aString
   aString size to: 1 by: -1 do: [:i | (aString at: i) = $. ifTrue: [^ i]].
   ^ 0.
-
-"The gate text of a check a later task ports, for a kind the session's gate refuses before this check runs: never
- reached through the session, and refused, never skipped, if it were."
-PBStatements class >> _laterTask: aKind check: aCheck
-  ^ PBNotSupportedError signal: (PBNotSupportedError semanticGateText: aCheck
-    task: ((Smalltalk at: #PBSemanticWriteGate) taskOfKind: aKind)).
 
 "_check_subject (:215): the subject grammar of spec section 4.1 for a statement of aKind."
 PBStatements class >> _checkSubject: aModel kind: aKind subject: aSubject stating: isStating

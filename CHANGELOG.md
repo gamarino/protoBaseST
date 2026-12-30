@@ -21,6 +21,27 @@ towards 0.7.0. Entries are per task, newest first.
 
 ### Fixed
 
+- **The phase-final fix wave** (phase 5, final review F1 to F13 and the deferred ledger items; report in the phase
+  workspace). Entries per finding:
+  - F9: a bare `commit` whose semantic checks were left by an exit other than an `Error` (an `Exception` that is not
+    an `Error`, a process terminated while they ran) kept the transaction active with the commit's `#ending` claim,
+    so every later call, `abort` included, was refused; `_checkSemanticCommit` now aborts it on every unfinished
+    exit (`ifCurtailed:`). Test: `tests/unit/commit_curtailed_check.st`.
+  - F2: the write gate's rows carry a reason in place of a task number: `{ key. state. rc6 check. reason }`, the
+    reason nil for an enabled key; a key left refused needs its reason in `PBSemanticWriteGate refusalReasons`.
+    `PBNotSupportedError semanticGateText: aCheck task: aTaskOrReason` becomes `semanticGateText: aCheck reason:
+    aReason` (the "until phase 5, Task N" text is gone), `taskOfKind:` and the dead `PBStatements
+    _laterTask:check:` are removed, and the test seam `table: aTable refusing: keysOrNil reason: aString` is added.
+    Comments that said enabled checks were refused by the gate now describe what the writers check.
+  - F7: the dead entry points `PBEntityWriter >> linkLineage:to:` (rc6 reaches `link_lineage` only through
+    `supersede`), `PBMigrations class >> familyCells:prefixes:` and `PBFormat class >> segmentVersionFor:` are
+    removed; `PBSemanticCommit class >> mergeCatalogUnderRoot:with:names:` is inlined into its one caller, so the
+    four-argument form is the one under-root entry point.
+  - F10: a method comment of `transactions.st` sits above its own method again.
+  - Ledger (Task 5 review): `PBFormat featuresOf:` and the writer answered "has parents" by two predicates, so a
+    record whose parents are an empty tuple was counted at format 5 while its save wrote no parents; both read
+    `PBAtom >> _savesParents` now. Test: `tests/unit/format_parents_feature.st`.
+
 - **Two cluster tests hung under machine load** (phase 5, Task 23; decision P5-49). Test code only, no change under
   `src/`. (a) `CommitKit heldClockOptions` (`tests/unit/_cluster_commit.st`), the held node clock of the cluster-mode
   case suites: an acquisition attempt is closed by its timer in real time, so one whose grants came later than

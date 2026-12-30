@@ -365,7 +365,7 @@ _PBFrozenInstallState >> withSemantic: aPrepared
  _commitThrough: compiles them outside the root and runs its lock step again)."
 Error subclass: #_PBDeclarationsNeeded.
 
-"Signalled by the merge of the semantic catalog (PBSemanticCommit mergeCatalogUnderRoot:with:names:) when a module of
+"Signalled by the merge of the semantic catalog (PBSemanticCommit mergeCatalogUnderRoot:with:names:changes:) when a module of
  the committed list has no Module item computed for that list: the commit compiles the declarations of the list
  published then and computes its items outside the root (PBTransaction >> _prepareItemsOfCurrentList), then runs its
  lock step again."

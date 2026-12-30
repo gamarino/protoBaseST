@@ -869,6 +869,15 @@ PBAtom >> _persistedParents
   m isNil ifTrue: [m := self _loaded].
   ^ m _pbParents.
 
+"Whether the save writes parents for this atom (the envelope key p, format 5): an atom of a class that may carry
+ them, with persisted parents that are not empty. The one predicate of the writer (_parentsToSave) and of the
+ format version it writes at (PBFormat featuresOf:)."
+PBAtom >> _savesParents
+  | parents |
+  self class isParented ifFalse: [^ false].
+  parents := self _persistedParents.
+  ^ parents notNil and: [parents isEmpty not].
+
 "The parents the save writes (the envelope key p, format 5): the persisted parents of an atom of a class
  that may carry them (PBAtom class >> isParented: DBObject and its subclasses), nil for none or for another
  class, as rc6's Atom._save (parents = self._own_parents() if cls._parented else ()). A record that names
@@ -876,9 +885,8 @@ PBAtom >> _persistedParents
  (_check_not_own_parent): checked when the save first visits it, before anything it refers to is written."
 PBAtom >> _parentsToSave
   | parents |
-  self class isParented ifFalse: [^ nil].
+  self _savesParents ifFalse: [^ nil].
   parents := self _persistedParents.
-  (parents isNil or: [parents isEmpty]) ifTrue: [^ nil].
   parents asArray do: [:each |
     "By the oid the parent holds, never loaded for this (a parent whose oid is not resident is a saved record)."
     ((PBAtom _isAtom: each) and: [each == self or: [

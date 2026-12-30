@@ -1,16 +1,18 @@
-"EXPECT: ok 74"
+"EXPECT: ok 75"
 "The feature-scoped write gate (decision P5-2; plan phase 5, Task 6; pre-flight F1, F2, F6, F21, F22), and the
  writes of records of formats 5 and 8 (phase 5, Task 5; pre-flight F28).
 
  The gate. proto_db v2.0.0rc6 checks a semantic write at each semantic operation and at commit
  (transactions.py:3580 _check_semantic_commit, semantic/constraints.py:211 check_commit). PBSemanticWriteGate
  (semgate.st) holds one constant table: a key per S5-W write operation, per statement (operation, kind) pair and
- per model feature a write can reach, each #refused or #enabled with the rc6 check behind it and the phase-5 task
- that ports it. The table is pinned here against an independent list (F22): the S5-W write operations of the plan
- and of docs/reference.md, the five statement operations by rc6's own STATEMENT_KINDS (read from the rc6 venv),
- and the model features of P5-2, the Task 6 review and the plan's enabling rules, each with the task the plan names; never against
- the table's own literal. Each refused operation is refused through its public selector with the table's text,
- PBNotSupportedError semanticGateText:task: (F21), which names the rc6 check and the task; a write over a
+ per model feature a write can reach, each #refused or #enabled with the rc6 check behind it and, for a refused key,
+ the reason it stays refused (decision P5-46(1); nil for an enabled key). The table is pinned here against an
+ independent list (F22): the S5-W write operations of the plan and of docs/reference.md, the five statement
+ operations by rc6's own STATEMENT_KINDS (read from the rc6 venv), and the model features of P5-2, the Task 6 review
+ and the plan's enabling rules, with the task that enabled each (history: since Task 16 every key is enabled, with
+ no reason); never against the table's own literal. Each refused operation is refused through its public selector
+ with the table's text, PBNotSupportedError semanticGateText:reason: (F21), which names the rc6 check and the
+ reason; a write over a
  snapshot's session is rc6's PBUserError first (session.py _transaction: a session over a snapshot is
  read-only). The mechanism (decision P5-46, Task 19): an operation passes when its own key and every feature key
  are enabled, the first refused key in table order giving the text; checked over test copies of the table with
@@ -45,13 +47,15 @@ Import from: 'protobase/modules/erp_regions'.
 
 | c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes scratch segmentBytes
   before texts refused table ops opTasks statementOps kindTask features names rowOf kinds s ann task13Kinds
-  cases gated variants enabled ranBefore |
+  cases gated variants enabled ranBefore testReason |
 c := Check new.
 json := (Import from: 'json') JSON.
 "The class and text of what aBlock signals, or 'no error'."
 refusal := [:aBlock | [aBlock value. 'no error'] on: Error do: [:e | e return: { e class name. e messageText }]].
 "The refusal the table gives aKey, the text its public selector must signal."
-gate := [:aKey | { #PBNotSupportedError. PBSemanticWriteGate textOf: aKey }].
+testReason := 'refused by this test''s copy of the table'.
+gate := [:aKey | { #PBNotSupportedError. PBNotSupportedError semanticGateText: ((PBSemanticWriteGate rowOf: aKey
+  in: PBSemanticWriteGate table) at: 3) reason: testReason }].
 
 "=== the independent list (F22): the plan's S5-W writes and P5-2's features, each with the task the plan names ==="
 "S5-W (plan section 'The write spelling S5-W'; docs/reference.md 'Semantic writes'): the write operations, and the
@@ -79,16 +83,18 @@ features := { 'invariants' -> 11. 'relationshipInvariants' -> 11. 'warnedRules' 
 task13Kinds := #('definition' 'scope_note' 'example' 'history_note' 'editorial_note' 'pref_label' 'alt_label'
   'hidden_label' 'value_meaning' 'not_to_confuse_with' 'mapping' 'defined_concept' 'origin').
 table := PBSemanticWriteGate table.
-names := [:rows | ((rows collect: [:row | (PBSemanticWriteGate keyName: row first) -> (row at: 4)]) asArray
+names := [:rows | ((rows collect: [:row | (PBSemanticWriteGate keyName: row first) -> { row at: 2. row at: 4 }]) asArray
   asSortedCollection: [:x :y | x key <= y key]) asArray].
 rowOf := [:aKey | table detect: [:row | (PBSemanticWriteGate keyName: row first) = (PBSemanticWriteGate keyName: aKey)] ifNone: [nil]].
 
-c that: 'the gate text names the rc6 check and the task that ports it (F21)'
-  is: (PBNotSupportedError semanticGateText: 'a check' task: 9)
-  equals: 'This write is checked by the semantic layer in proto_db (a check); protoBaseST refuses it until phase 5, Task 9, ports that check'.
-c that: 'the gate text of a key left refused at release gives its reason instead (F21, Task 19)'
-  is: (PBNotSupportedError semanticGateText: 'a check' task: 'it is a deviation (docs/deviations.md)')
+c that: 'the gate text of a refused key names the rc6 check and gives its reason (F21, P5-46(1))'
+  is: (PBNotSupportedError semanticGateText: 'a check' reason: 'it is a deviation (docs/deviations.md)')
   equals: 'This write is checked by the semantic layer in proto_db (a check); protoBaseST refuses it: it is a deviation (docs/deviations.md)'.
+c that: 'the gate text takes no task number: a refusal always gives a reason String (P5-46(1))'
+  is: (refusal value: [PBNotSupportedError semanticGateText: 'a check' reason: 9]) first equals: #PBUnexpectedError.
+c that: 'no key is left refused, and a key refused without a reason in refusalReasons cannot build its row'
+  is: { PBSemanticWriteGate refusalReasons size. (refusal value: [PBSemanticWriteGate _reasonOf: #create]) }
+  equals: #(0 #(#PBUnexpectedError 'The semantic write gate refuses create without a reason (refusalReasons)')).
 c that: 'every key of the table is enabled: the operations Tasks 7, 9, 10, 11, 12, 13, 14 and 15 enabled (installModule, setCatalogObject; create, update, link, unlink; relate, unrelate, supersede; invoke; audit; note, acceptPolicy; reclassify, proposeType; proposeExtension, proposeMigration, promote, backfill), the features Tasks 9, 10, 11, 12, 14, 15 and 16 enabled (maintainedAggregate; keys, periods, identity, lineage, endIndex; invariants, relationshipInvariants, versionBinding; warnedRules, auditedRules; dataTypes; migrations, dataExtensions; abstract, complete, disjoint, bounds, enumerations, transitions) and the five statement operations of every kind'
   is: (((table reject: [:row | (row at: 2) == #refused]) collect: [:row | PBSemanticWriteGate keyName: row first]) asArray
     asSortedCollection: [:x :y | x <= y]) asArray
@@ -104,13 +110,14 @@ c that: 'every row names its rc6 check by path and line, and its key once'
   is: { (table reject: [:row | ((row at: 3) isString and: [(row at: 3) includesSubstring: '.py:'])]) size.
     (table collect: [:row | PBSemanticWriteGate keyName: row first]) asSet size = table size }
   equals: #(0 true).
-c that: 'the operation keys are the S5-W writes, each naming the task the plan names'
-  is: (names value: (table select: [:row | row first isString])) equals: (names value: (opTasks collect: [:a | { a key. nil. nil. a value }])).
-c that: 'the feature keys are P5-2''s features, each naming the task the plan names'
+c that: 'the operation keys are the S5-W writes, each enabled with no reason'
+  is: (names value: (table select: [:row | row first isString])) equals: (names value: (opTasks collect: [:a | { a key. #enabled. nil. nil }])).
+c that: 'the feature keys are P5-2''s features, each enabled with no reason'
   is: (names value: (table select: [:row | row first isString not and: [row first size = 1]]))
-  equals: (names value: (features collect: [:a | { { a key }. nil. nil. a value }])).
-c that: 'textOf: is the gate text of the row''s check and task'
-  is: (table reject: [:row | (PBSemanticWriteGate textOf: row first) = (PBNotSupportedError semanticGateText: (row at: 3) task: (row at: 4))]) size
+  equals: (names value: (features collect: [:a | { { a key }. #enabled. nil. nil }])).
+c that: 'over a copy whose keys are refused for a reason, textOf: is the gate text of the row''s check and that reason'
+  is: ((PBSemanticWriteGate table: table refusing: nil reason: testReason)
+    reject: [:row | (PBSemanticWriteGate _textOf: row) = (gate value: row first) last]) size
   equals: 0.
 
 "=== the mechanism (decision P5-46): an operation passes when its key and every feature key are enabled ==="
@@ -120,7 +127,7 @@ c that: 'textOf: is the gate text of the row''s check and task'
 c that: 'the table as it is refuses no operation (every key enabled since Task 16)'
   is: ((opTasks collect: [:a | refusal value: [PBSemanticWriteGate check: a key asSymbol]]) asSet asArray)
   equals: #('no error').
-enabled := PBSemanticWriteGate table: (table collect: [:row | { row first. #refused. row at: 3. row at: 4 }])
+enabled := PBSemanticWriteGate table: (PBSemanticWriteGate table: table refusing: nil reason: testReason)
   enabling: { #create }.
 c that: 'an enabled operation with every feature refused is refused with the first feature''s text, in table order'
   is: (refusal value: [PBSemanticWriteGate check: #create table: enabled])
@@ -135,11 +142,10 @@ c that: 'with every feature enabled, the enabled operation passes and another st
   equals: { 'no error'. gate value: #update }.
 c that: 'one feature left refused refuses every gated operation with that feature''s text (the safe over-approximation, P5-46)'
   is: (#(#create #update #promote #installModule) collect: [:op | (refusal value: [PBSemanticWriteGate check: op
-      table: (table collect: [:row | (PBSemanticWriteGate keyName: row first) = 'feature bounds'
-        ifTrue: [{ row first. #refused. row at: 3. row at: 4 }] ifFalse: [row]])]) = (gate value: #(#bounds))]) asArray
+      table: (PBSemanticWriteGate table: table refusing: #(#(#bounds)) reason: testReason)]) = (gate value: #(#bounds))]) asArray
   equals: #(true true true true).
 "The mechanism over a copy of the table whose every key is refused (whatever the tasks enabled since)."
-enabled := PBSemanticWriteGate table: (table collect: [:row | { row first. #refused. row at: 3. row at: 4 }])
+enabled := PBSemanticWriteGate table: (PBSemanticWriteGate table: table refusing: nil reason: testReason)
   enabling: { { #propose. 'definition' } }.
 c that: 'a statement operation is keyed by (operation, kind): an enabled pair passes, another kind is refused with its text'
   is: { refusal value: [PBSemanticWriteGate check: #propose kind: 'definition' table: enabled].
@@ -153,7 +159,7 @@ c that: 'a statement of no known kind (an unknown id) needs every kind of its op
 "Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   "A failing check before the skip fails the file: only what was not run is a skip."
-  c report = 'ok 13' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report = 'ok 14' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 61 checks not run' displayNl.
   Smalltalk exit: 0].
@@ -162,10 +168,10 @@ kinds := json parse: (OSProcess run: 'bash' arguments: { '-c'.
   'source ../interop/env_rc6.sh && PYTHONPATH="$PYTHONPATH_RC6" "$PY_RC6" -c "import json; from proto_db.semantic.statements import STATEMENT_KINDS; print(json.dumps(sorted(STATEMENT_KINDS)))"' })
   output trimSeparators.
 c that: 'rc6 names its statement kinds' is: kinds size equals: 19.
-c that: 'the statement keys are the five operations by rc6''s STATEMENT_KINDS, each naming the task the plan names'
+c that: 'the statement keys are the five operations by rc6''s STATEMENT_KINDS, each enabled with no reason'
   is: (names value: (table select: [:row | row first isString not and: [row first size = 2]]))
   equals: (names value: (statementOps inject: OrderedCollection new into: [:all :op |
-    all addAll: (kinds collect: [:k | { { op. k }. nil. nil. kindTask value: k }]); yourself])).
+    all addAll: (kinds collect: [:k | { { op. k }. #enabled. nil. nil }]); yourself])).
 "The work directory: a new mktemp -d under $WORK/scratch when WORK is set (the phase workspace), else under
  tests/interop/out (ignored by git); it is kept."
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
@@ -186,7 +192,7 @@ c that: 'the rc6 space is version 8 (its catalog uses semantic_evolution)' is: r
 
 space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
 [db := space openDatabase: 'erp'.
- "=== every S5-W write refused through its public selector, with the table's text, naming its task (F22) ==="
+ "=== every S5-W write refused through its public selector, with the table's text and reason (F22) ==="
  before := segmentBytes value.
  tr := db newTransaction.
  s := tr semanticSession.
@@ -217,9 +223,9 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
    equals: ((opTasks collect: [:a | a key]) asArray asSortedCollection: [:x :y | x <= y]) asArray.
  (cases reject: [:case | PBSemanticWriteGate enabledKeys includes: case key]) do: [:case |
    gated := refusal value: case value.
-   c that: 'the S5-W write ' , case key asString , ' is refused through its public selector with the table''s text, naming its task'
-     is: { gated. (gated last includesSubstring: 'Task ' , ((rowOf value: case key) at: 4) printString , ',') }
-     equals: { gate value: case key. true }].
+   c that: 'the S5-W write ' , case key asString , ' is refused through its public selector with the table''s text'
+     is: gated
+     equals: { #PBNotSupportedError. PBSemanticWriteGate textOf: case key }].
  c that: 'audit:, enabled (Task 12), states rc6''s own refusal (rules.py _find_rule, crossed in rules_reports.st): an enforced invariant is structural, with nothing to audit'
    is: (refusal value: (cases detect: [:a | a key == #audit]) value)
    equals: { #PBValidationError. '''erp.Opportunity.probability_range'' is a structural rule: the commit refuses what violates it, so there is nothing to audit' }.

@@ -244,8 +244,8 @@ explicit.
   (`transactions.py` 3580 `_check_semantic_commit`, `semantic/constraints.py` 211 `check_commit`: cardinality,
   enforced invariants, relationship keys, lifecycles, periods, the statements in force); raw writes keep the
   raw rules (`constraints.py` 46-47). protoBaseST ported those checks task by task (phase 5, Tasks 7 to 16); every
-  semantic write passes the write gate (`PBSemanticWriteGate`, decision P5-27), which refused each write with
-  `PBNotSupportedError semanticGateText:task:` until the task that ports its check: the writes of a transaction's
+  semantic write passes the write gate (`PBSemanticWriteGate`, decision P5-27), which refused each write until the
+  task that ported its check: the writes of a transaction's
   semantic session, installs, catalog objects, the acceptance policy, backfills and `PBBoundIntent >> invoke:`.
   Since Task 16 every key of the gate is enabled, and since Task 19 the gate is its table alone (decision P5-46): no
   key is left refused, so none deviates. Task 19 crossed every recorded rc6 refusal of the phase's write cases

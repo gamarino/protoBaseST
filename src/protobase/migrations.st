@@ -1992,10 +1992,6 @@ PBMigrations class >> inForceMigration: anItems id: aStatementId proposed: isPro
         , ((successor includesKey: (found at: 'id')) ifTrue: ['closed'] ifFalse: [found at: 'status']) , ')'].
   ^ found.
 
-"family_cells: the cell names of aNames (sorted) whose type prefix is one of aPrefixes, in name order."
-PBMigrations class >> familyCells: aNames prefixes: aPrefixes
-  ^ aNames select: [:name | aPrefixes includes: (self cellTypeName: name)].
-
 "_snapshot_names: the cells of aSnapshot of the type prefixes aPrefixes strictly after anAfter (all with nil), in
  name order, read lazily and without a precondition: a PBFamilyNames (do:), so a batch that stops at its limit reads
  only the names it consumed, and a whole backfill reads each name of the family once (fix round 1 of Task 15: the

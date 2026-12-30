@@ -206,10 +206,10 @@ space := PBObjectSpace storage: (PBFileStorage path: dir).
      (written at: 'visit_provenance' ifAbsent: [#()]) asArray }.
  c that: 'a write over the data type its data extension extends, and one over a data type nothing extends, pass the gate with #dataExtensions or #dataTypes refused only as every gated write would (decision P5-46: the features a write reaches are no longer computed)'
    is: ({ { #update. #dataExtensions }. { #create. #dataExtensions }. { #create. #dataTypes } } collect: [:each |
-     (refused value: [PBSemanticWriteGate check: each first table: (PBSemanticWriteGate table collect: [:row |
-       (PBSemanticWriteGate keyName: row first) = (PBSemanticWriteGate keyName: { each last })
-         ifTrue: [{ row first. #refused. row at: 3. row at: 4 }] ifFalse: [row]])])
-       = { #PBNotSupportedError. PBSemanticWriteGate textOf: { each last } }]) asArray
+     (refused value: [PBSemanticWriteGate check: each first table: (PBSemanticWriteGate table: PBSemanticWriteGate table
+       refusing: { { each last } } reason: 'refused by this test')])
+       = { #PBNotSupportedError. PBNotSupportedError semanticGateText: ((PBSemanticWriteGate rowOf: { each last }
+         in: PBSemanticWriteGate table) at: 3) reason: 'refused by this test' }]) asArray
    equals: #(true true true).
  tr := db newTransaction.
  [| ts |

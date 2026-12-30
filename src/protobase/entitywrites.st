@@ -13,11 +13,10 @@ commit's checks PBConstraints checkCommit:, and the all-or-nothing operation PBT
   aWriter link: aSource role: aName target: aTarget add: aBoolean
 
 Each is one semantic operation of the session's transaction (PBTransaction >> _semanticOperation:): a refusal leaves
-the transaction as it was. The session (semsession.st, S5-W) gates each write first (PBSemanticWriteGate): the
-features a write reaches that a later task ports are refused before the writer runs, so the parts of rc6's operations
-that serve them are not here, and each place they would be is named: the version binding (Task 10, _bound), the
-end indexes and maintained keys (Task 10, _EndIndex, _rekey), the invariants of the operation (Task 11,
-_check_operation). The ER/UML additions of D84 are checked here (phase 5, Task 16; PBConstraints): an abstract or
+the transaction as it was. The session (semsession.st, S5-W) passes each write through the gate first
+(PBSemanticWriteGate, every key enabled since phase 5, Task 16). The writer carries the whole of rc6's operations: the
+version binding (_bound:record:type:, rc6 _bound), the end indexes and the maintained keys (PBEndIndex, _rekey:...,
+rc6 _EndIndex and _rekey), the invariants of the operation (_checkOperation, rc6 _check_operation). The ER/UML additions of D84 are checked here (phase 5, Task 16; PBConstraints): an abstract or
 complete type (_check_instantiable, at create, relate and reclassify), a disjoint one (_check_not_disjoint, at
 reclassify), an enforced enumeration (_check_enumeration, at create and update) and a lifecycle (_check_transition,
 at update); a bound is the commit's (PBConstraints checkBound:...). The migrations' storage keys and aliases (rc6 Schema.keys and
@@ -563,8 +562,8 @@ PBEntityWriter >> _checkEnd: aRecord type: aTypeName element: anElement other: a
       , (PBStatements repr: name) , ' of ' , (PBStatements repr: aTypeName)].
 
 "Set (isAdd) or clear the end anElement of aHandle to anOther (rc6 _set_end). A one end is written in place and the
- maintained keys that go through it are re-keyed (keyed_ends by role; the version binding is refused by the gate,
- #versionBinding); a many end through _withMember:, whose aggregates move."
+ maintained keys that go through it are re-keyed (keyed_ends by role); a role bound by version records the bound
+ version of the other end (_bound:record:type:, rc6 _bound); a many end through _withMember:, whose aggregates move."
 PBEntityWriter >> _setEnd: aHandle element: anElement other: anOther add: isAdd
   | found record typeName name new rekeys |
   found := self _record: aHandle where: 'link'.
@@ -908,9 +907,9 @@ PBEntityWriter >> _link: aSource role: aRole target: aTarget add: isAdd
  proto_db v2.0.0rc6 semantic/entities.py Operations.relate :1731, supersede :1775, link_lineage :1835, unrelate
  :1877, _unrelate_identified :1953, _atom_ends :1989; lineage_links :1075, with_links :1082. A relationship atom
  without identity is a record held in the ends of its roles' targets (the inverse end of each role); an atom of an
- identified relationship (D108) lives in a cell of its own, which the ends hold the handle of. What the gate refuses
- is not here, and each place it would be is named: the invariants of an atom (check_atom, Task 11), a role bound by
- version (_bound, #versionBinding). An abstract or complete relationship is refused (_check_instantiable, Task 16)."
+ identified relationship (D108) lives in a cell of its own, which the ends hold the handle of. The invariants of an
+ atom are checked here (PBConstraints checkAtom:..., rc6 check_atom), a role bound by version records its bound version
+ (_bound:record:type:, rc6 _bound), and an abstract or complete relationship is refused (_check_instantiable)."
 
 "Create an atom of the relationship aTypeName with every role and its fields aPairs (Associations, in order), add it
  to the end at each role's inverse, and answer its version (rc6 Operations.relate): an identified atom's version has
@@ -1066,11 +1065,9 @@ PBEntityWriter >> _periodOf: anEntity record: aRecord
   (PBLineage _isPeriod: period) ifFalse: [^ { PBMissing default. PBMissing default }].
   ^ #('start' 'end') collect: [:bound | self _evaluate: { 'attr'. period at: bound } on: aRecord].
 
-"Record that the cell aSuccessor succeeds the cell aPredecessor (rc6 link_lineage, D111): each record gains the
- other's handle at the end of its ~successors and ~predecessors; its fields, roles and aggregates are unchanged."
-PBEntityWriter >> linkLineage: aPredecessor to: aSuccessor
-  ^ self _atomic: [self _linkLineage: aPredecessor to: aSuccessor].
-
+"Record that the cell aSuccessor succeeds the cell aPredecessor (rc6 link_lineage, D111), inside supersede's
+ operation (rc6 reaches link_lineage only through supersede): each record gains the other's handle at the end of its
+ ~successors and ~predecessors; its fields, roles and aggregates are unchanged."
 PBEntityWriter >> _linkLineage: aPredecessor to: aSuccessor
   { { aPredecessor. PBLineage successorsKey. aSuccessor }. { aSuccessor. PBLineage predecessorsKey. aPredecessor } }
     do: [:each | | record held |
