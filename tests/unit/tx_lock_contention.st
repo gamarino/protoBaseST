@@ -28,9 +28,9 @@ GateStorage >> seen
   ^ seen ifNil: [seen := OrderedCollection new].
 GateStorage >> resetSeen
   seen := nil.
-GateStorage >> pushAtom: anEnvelope
+GateStorage >> _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil
   pushes := self pushes + 1.
-  ^ super pushAtom: anEnvelope.
+  ^ super _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil.
 GateStorage >> tryLockRoot
   self seen addLast: self pushes.
   attempts := self attempts + 1.

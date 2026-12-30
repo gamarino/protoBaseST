@@ -55,9 +55,9 @@ TraceStorage >> poison: aBoolean
 TraceStorage >> note: aString
   trace isNil ifFalse: [trace swap: [:old | old copyWith: aString]].
 
-TraceStorage >> pushAtom: anEnvelope
+TraceStorage >> _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil
   self note: 'push'.
-  ^ super pushAtom: anEnvelope.
+  ^ super _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil.
 
 TraceStorage >> flushSegment
   self note: 'flush'.

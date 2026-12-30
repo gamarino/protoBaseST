@@ -34,9 +34,9 @@ CountingStorage >> loadAt: aPointer expecting: aTag within: aChain
   ^ super loadAt: aPointer expecting: aTag within: aChain.
 "Each record saved: { class. pointer. whether the cache can serve it (no reference inside
  a container) }."
-CountingStorage >> _pbSaved: anAtom state: aState at: aPointer
+CountingStorage >> _cacheSaved: anAtom state: aState at: aPointer tag: aTag size: anInteger
   self savedRecords add: { anAtom class. aPointer. (anAtom _pbCacheableState: aState) notNil }.
-  ^ super _pbSaved: anAtom state: aState at: aPointer.
+  ^ super _cacheSaved: anAtom state: aState at: aPointer tag: aTag size: anInteger.
 
 | c base dir st plain space db mismatches stub loads ptrs fresh s2 space2 seam other scanned reached gens |
 c := Check new.

@@ -2,7 +2,8 @@
  frozen dicts, sequences, places) and the write-once publications, per phase of the bench workload
  (bench/semantic_write.st: create a Customer, update its credit limit, commit). Natively built Arrays,
  OrderedCollections and Dictionaries cannot be counted from Smalltalk and are not in these figures.
- The oids are seeded. 'PUSHES <p>' is the number of pushAtom: calls in all the measured commits; the run ends
+ The oids are seeded. 'PUSHES <p>' is the number of records pushed in all the measured commits
+ (PBFileStorage >> _pushAtom:saving:state:, which pushAtom: and every save run through); the run ends
  with 'WORK commits <n> customers <c> total <t>' and 'count_births ok'.
  Usage: STPATH=<repo>/src protost count_births.st <parent dir> <warm-up commits> <measured commits>"
 Import from: 'protobase'.
@@ -86,9 +87,9 @@ _PBSequence >> _setItems: anArray
   ^ self.
 
 PBFileStorage subclass: #CountingStorage.
-CountingStorage >> pushAtom: anEnvelope
+CountingStorage >> _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil
   Births note: 'pushAtom'.
-  ^ super pushAtom: anEnvelope.
+  ^ super _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil.
 
 | args parent warm n dir space db company step report pushes |
 args := Smalltalk arguments.

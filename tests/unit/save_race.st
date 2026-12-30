@@ -1,7 +1,7 @@
 "EXPECT: ok 8"
 "Two saves of one atom at once (plan Task 15, review I2): the atom's saved cell is filled
  once, by compare-and-swap, and the outcome never depends on the interleaving. The race
- is forced through a seam, never by timing: a storage subclass whose pushAtom: runs a second
+ is forced through a seam, never by timing: a storage subclass whose push (_pushAtom:saving:state:) runs a second
  save of the same atom before it answers, so the second save installs its place first and
  the first save loses the compare-and-swap. Into the same storage, the loser answers the
  winner's pointer, as ProtoBase's _save answers the pointer the first save published (the
@@ -11,18 +11,18 @@
 Import from: 'protobase'.
 Import from: '_check'.
 
-"A storage whose first pushAtom: first saves the atom held in its cell into another
+"A storage whose first push first saves the atom held in its cell into another
  storage (itself, or a second one)."
 PBFileStorage subclass: #RacingSink instanceVariableNames: 'racer into'.
 RacingSink >> racer: anAtom into: aStorage
   racer := anAtom.
   into := aStorage.
-RacingSink >> pushAtom: anEnvelope
+RacingSink >> _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil
   | r |
   r := racer.
   racer := nil.
   r isNil ifFalse: [r _saveInto: into].
-  ^ super pushAtom: anEnvelope.
+  ^ super _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil.
 
 | c sink other third x y parent winner base offsets |
 c := Check new.

@@ -187,17 +187,17 @@ LinkedProbeSpace >> _commitEntry: anEntry
 "P-C in a cluster (phase 4, Task 19): n0's storage of a three-node in-process cluster (CommitKit,
  _cluster_commit.st). A cluster round builds and saves every root inside PBRootHeld during: (round.st), with
  no root lock of the storage, so the window watched is PBRootHeld isHeld; sawWindow records that a save
- (pushAtom:) ran inside it, so the probes below did watch a window."
+ (_pushAtom:saving:state:) ran inside it, so the probes below did watch a window."
 PBFileStorage subclass: #LinkedClusterProbeStorage instanceVariableNames: 'saw'.
 LinkedClusterProbeStorage >> building
   ^ PBRootHeld isHeld.
 LinkedClusterProbeStorage >> sawWindow
   ^ saw notNil and: [saw value].
-LinkedClusterProbeStorage >> pushAtom: anEnvelope
+LinkedClusterProbeStorage >> _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil
   PBRootHeld isHeld ifTrue: [
     saw isNil ifTrue: [saw := Atom on: false].
     saw swap: [:old | true]].
-  ^ super pushAtom: anEnvelope.
+  ^ super _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil.
 "n0's space: before: aBlock runs aBlock once, after the next commit's pre-pass and before the commit is
  queued, as LinkedProbeSpace's; the blocks the cluster section gives it commit on n1."
 SeamSpace subclass: #LinkedClusterSpace instanceVariableNames: 'pending'.

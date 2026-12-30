@@ -1049,8 +1049,9 @@ PBAtom >> printOn: aStream
 
  aStorage is what a record is written to: it answers pushAtom: aPBAtomEnvelope
  with the PBAtomPointer of the ATOM record it appended (ProtoBase's
- storage.push_atom). PBFileStorage answers it by appending to the segment it
- owns (store.st); saves run on the space's round runner (round.st), through
+ storage.push_atom); a save sends it _pushAtom:saving:state:, which pushes and
+ publishes the saved atom's place (Object >> _pushAtom:saving:state:).
+ PBFileStorage answers it by appending to the segment it owns (store.st); saves run on the space's round runner (round.st), through
  its publisher (publisher.st), one round at a time."
 
 "A saved atom's place: its pointer and the storage it was written to (an
@@ -1154,22 +1155,28 @@ PBAtom >> _storedElsewhere: aStorage
   ^ PBUserError signal: (PBCodec _pyAtomRepr: self) , ' belongs to another storage; atoms cannot move between spaces'.
 
 "Writes this atom's record, whose references are all saved in aStorage, and
- records its place; answers the atom's pointer in aStorage. When another save
- of this atom installed its place first (a compare-and-swap lost), the winner's
+ records its place; answers the atom's pointer in aStorage. The storage pushes
+ the record and publishes the place (_pushAtom:saving:state:, which also
+ inserts the record of the save that won into its cache). When another save of
+ this atom installed its place first (a compare-and-swap lost), the winner's
  place decides, whatever the interleaving: in aStorage, its pointer is the
  answer, as ProtoBase's _save answers the pointer the first save published
  (the record just pushed is an orphan nothing refers to, in an append-only
  segment); in another storage, PBUserError, the error a sequential
  second save meets (_pointerIn:, _storedElsewhere:)."
 PBAtom >> _push: aState into: aStorage
-  | ptr place |
-  ptr := aStorage pushAtom: (PBAtomEnvelope _ofAtomTag: (PBAtom _tagOf: self) oid: self _oid state: aState
-    parents: self _parentsToSave).
-  place := _PBPlace pointer: ptr storage: aStorage.
-  (self _publishSaved: place) == place ifTrue: [
-    aStorage _pbSaved: self state: aState at: ptr.
-    ^ ptr].
+  aStorage _pushAtom: (PBAtomEnvelope _ofAtomTag: (PBAtom _tagOf: self) oid: self _oid state: aState
+    parents: self _parentsToSave) saving: self state: aState.
   ^ self _pointerIn: aStorage.
+
+"Publishes the place of this atom's record, just pushed at aPointer in
+ aStorage (_publishSaved:), and answers whether this save's place won the
+ publication. Called by the storage that pushed the record
+ (_pushAtom:saving:state:), before anything is cached."
+PBAtom >> _publishPlaceAt: aPointer in: aStorage
+  | place |
+  place := _PBPlace pointer: aPointer storage: aStorage.
+  ^ (self _publishSaved: place) == place.
 
 "=== loading through a storage, and the stored form of a saved state =========="
 
@@ -1182,10 +1189,17 @@ PBAtom >> _push: aState into: aStorage
 Object >> _pbLoad: aPointer into: anAtom within: aChain
   ^ anAtom class _load: (self loadAt: aPointer expecting: (PBAtom _tagOf: anAtom) within: aChain) at: aPointer into: anAtom.
 
-"Told by a save that anAtom's record, of the state aState, is now at aPointer
- in this storage (a storage may keep what a decode of it would give)."
-Object >> _pbSaved: anAtom state: aState at: aPointer
-  ^ self.
+"The push of every record through a storage with no cache of its own (a
+ storage of the tests): pushAtom: anEnvelope, then, when anAtomOrNil is an
+ atom (the record is its save, of the state aStateOrNil), the publication of
+ its place (PBAtom >> _publishPlaceAt:in:). Answers the pointer pushAtom:
+ answered. PBFileStorage pushes, publishes and caches in its own
+ (PBFileStorage >> _pushAtom:saving:state:)."
+Object >> _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil
+  | ptr |
+  ptr := self pushAtom: anEnvelope.
+  anAtomOrNil isNil ifFalse: [anAtomOrNil _publishPlaceAt: ptr in: self].
+  ^ ptr.
 
 "aState, this atom's state as its save just wrote it, in the form a decode of
  that record would hold before its references are resolved: the same values

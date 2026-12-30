@@ -5,10 +5,10 @@
  the database. The cell map and the set are persistent trees, so a commit writes the path from the changed leaf to
  each tree's root, as rc6 writes it (the same format): about one node per level, and a level per doubling.
 
- The work is counted, not timed: the atoms the commit pushes to the storage (PBFileStorage >> pushAtom:, counted by
- a subclass of this test). At 100, 400, 1600 and 6400 cells, the mean pushes of four commits are printed and
- checked: they grow (the count sees the trees), they grow by a bounded number per fourfold growth (at most 8 atoms:
- two trees, an AVL tree's height at most about 1.44 levels per doubling), the steps do not grow, and the commit at 6400
+ The work is counted, not timed: the atoms the commit pushes to the storage (PBFileStorage >>
+ _pushAtom:saving:state:, which every push and every save runs through, counted by a subclass of this test). At
+ 100, 400, 1600 and 6400 cells, the mean pushes of four commits are printed and checked: they grow (the count sees
+ the trees), they grow by a bounded number per fourfold growth (at most 8 atoms: two trees, an AVL tree's height at most about 1.44 levels per doubling), the steps do not grow, and the commit at 6400
  cells pushes less than a tenth of what a commit whose work grew with the database's size would (6400 / 100 times
  the pushes at 100). Then rc6 runs the same workload (tests/interop/py_rc6_commit_work.py, re-review R2) and its
  counts are checked equal to these: rc6 pushes the same atoms per commit (without the rc6 venv that check is skipped,
@@ -20,9 +20,9 @@ Import from: '_check'.
 PBFileStorage subclass: #CountingStorage instanceVariableNames: 'pushed'.
 CountingStorage >> pushed
   ^ pushed ifNil: [0].
-CountingStorage >> pushAtom: anEnvelope
+CountingStorage >> _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil
   pushed := self pushed + 1.
-  ^ super pushAtom: anEnvelope.
+  ^ super _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil.
 
 | c scratch tree storage space db sizes counts built grow commitOne theirs done |
 c := Check new.

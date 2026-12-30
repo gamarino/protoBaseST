@@ -553,21 +553,20 @@ PBFileStorage >> _pbLoad: aPointer into: anAtom within: aChain
       parents: decoded parents at: aPointer class: cls].
   ^ installed.
 
-"A save wrote anAtom's record, of the state aState, at aPointer (pushAtom:,
- just before): the atom cache keeps the record as a decode of it would give it,
- built from aState (PBAtom >> _pbCacheableState:) with each atom replaced by a
- new stub (_pbCacheState:, one stub per reference), never anAtom itself, so
- nothing a transaction loaded stays reachable from the cache. Weighed by the
- payload size pushAtom: wrote. Nothing is cached when the state holds a
- reference inside a container."
-PBFileStorage >> _pbSaved: anAtom state: aState at: aPointer
-  | last stored |
+"A save wrote anAtom's record, of the state aState, at aPointer, with the writer
+ tag aTag and a payload of anInteger bytes, and its place won the atom's saved
+ publication (_pushAtom:saving:state:, just before): the atom cache keeps the
+ record as a decode of it would give it, built from aState (PBAtom >>
+ _pbCacheableState:) with each atom replaced by a new stub (_pbCacheState:, one
+ stub per reference), never anAtom itself, so nothing a transaction loaded
+ stays reachable from the cache. Weighed by the payload size. Nothing is
+ cached when the state holds a reference inside a container."
+PBFileStorage >> _cacheSaved: anAtom state: aState at: aPointer tag: aTag size: anInteger
+  | stored |
   atomCache isEnabled ifFalse: [^ self].
-  last := lastPush value.
-  (last notNil and: [(last at: 1) = aPointer]) ifFalse: [^ self].
   stored := anAtom _pbCacheableState: aState.
   stored isNil ifTrue: [^ self].
-  self _pbCacheState: stored oid: anAtom oid tag: (last at: 2) weight: (last at: 4) parents: anAtom _persistedParents
+  self _pbCacheState: stored oid: anAtom oid tag: aTag weight: anInteger parents: anAtom _persistedParents
     at: aPointer class: anAtom class.
 
 "Caches the record at aPointer for aClass, whose decoded state is aState (no
@@ -748,24 +747,43 @@ PBFileStorage >> save: anAtom
  PBAtomPointer, valid for the life of the storage. The record is not durable
  until flushSegment (or replaceRoot:) syncs it."
 PBFileStorage >> pushAtom: anEnvelope
-  | record payload version |
+  ^ self _pushAtom: anEnvelope saving: nil state: nil.
+
+"The push of every record (pushAtom:, and the save of an atom, PBAtom >>
+ _push:into:): appends the ATOM record of anEnvelope as pushAtom: says and
+ answers its PBAtomPointer. When anAtomOrNil is an atom, the record is its
+ save, of the state aStateOrNil: once the record is appended, the atom's place
+ is published (PBAtom >> _publishPlaceAt:in:), and only the save whose place
+ won that publication inserts the record into the atom cache
+ (_cacheSaved:state:at:tag:size:), with the pointer, the writer tag and the
+ payload size this push holds. The order is push, place, publication, cache;
+ a lost publication caches nothing. Every write through this storage runs
+ here: a subclass that observes or gates the records written overrides this
+ method."
+PBFileStorage >> _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil
+  | record payload version tag ptr |
   (anEnvelope isKindOf: PBAtomEnvelope) ifFalse: [
     ^ PBValidationError signal: 'PBFileStorage pushAtom: a PBAtomEnvelope was expected, not ' , anEnvelope printString].
   payload := anEnvelope encode.
   version := anEnvelope formatVersion.
+  tag := anEnvelope tag.
   record := PBRecordHeader encodeKind: PBRecordHeader atomKind payload: payload.
-  ^ self _writeOperation: [
-    | w offset ptr |
+  ptr := self _writeOperation: [
+    | w offset appended |
     self _stopIfCloseRequested: 'before choosing the segment'.
     w := self _segmentFor: record size version: version.
     self _stopIfCloseRequested: 'before appending a record'.
     offset := self _write: [w append: record] what: 'appending a record to the segment ' , w segmentHex.
-    ptr := PBAtomPointer segment: w segment offset: offset.
-    "What the next steps need of this push: _pbSaved:state:at: its tag and size,
-     _checkRootRecordAt: the payload of a SpaceRoot (kept for a SpaceRoot only)."
-    lastPush swap: [:previous | { ptr. anEnvelope tag.
-      (anEnvelope tag = self class _spaceRootWriterTag) ifTrue: [payload] ifFalse: [nil]. payload size }].
-    ptr].
+    appended := PBAtomPointer segment: w segment offset: offset.
+    "What replaceRoot: needs of this push (_checkRootRecordAt:): the payload of a
+     SpaceRoot (kept for a SpaceRoot only)."
+    lastPush swap: [:previous | { appended.
+      (tag = self class _spaceRootWriterTag) ifTrue: [payload] ifFalse: [nil] }].
+    appended].
+  anAtomOrNil isNil ifFalse: [
+    (anAtomOrNil _publishPlaceAt: ptr in: self) ifTrue: [
+      self _cacheSaved: anAtomOrNil state: aStateOrNil at: ptr tag: tag size: payload size]].
+  ^ ptr.
 
 "Makes every record pushed so far durable: syncs every segment written since
  its last sync (nothing to do before the first push)."
@@ -982,10 +1000,10 @@ PBFileStorage >> _clusterReasonAt: aRootRecord
 PBFileStorage >> _checkRootRecordAt: aPointer
   | last record |
   last := lastPush value.
-  ((last notNil and: [(last at: 3) notNil]) and: [(last at: 1) = aPointer])
+  ((last notNil and: [(last at: 2) notNil]) and: [(last at: 1) = aPointer])
     ifFalse: [^ self loadAt: aPointer expecting: self class spaceRootTag].
   record := self recordAt: aPointer.
-  ((record at: 1) isAtom and: [(record at: 2) = (last at: 3)]) ifFalse: [
+  ((record at: 1) isAtom and: [(record at: 2) = (last at: 2)]) ifFalse: [
     ^ PBCorruptionError signal: 'PBFileStorage: the record at ' , aPointer printString
       , ' does not hold the bytes of the SpaceRoot written there'].
   ^ self.
