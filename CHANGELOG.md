@@ -7,11 +7,12 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
-- **The format features of a record come from tables made at load** (Task 3, site S12). `PBFormat
-  featuresOfTag:state:hasParents:` and `featuresOf:` answer one of 16 sorted Arrays made when the module loads: a
-  shared constant, which a caller reads and never changes. The answer is equal to the previous one. No handler, `Set`,
-  sort or block: from 13.80 entries per call on the site's five inputs to 0. Seeded bench `4commit` total over
-  10 commits: 29817 to 26587 (323 entries per commit); the other phases and the pushes (226) are unchanged.
+- **The format features of a record come from tables made at load** (Task 3, site S12). `PBAtomEnvelope >>
+  formatVersion` draws them from one of 16 sorted Arrays made when the module loads (V-17). The public
+  `PBFormat featuresOfTag:state:hasParents:`, `featuresOf:` and `PBAtomEnvelope >> features` answer a copy, equal to
+  the previous answer and the caller's own. On the writer's path: no handler, no `Set`, no sort, no capturing block,
+  from 13.80 entries per call on the site's five inputs to 0. Seeded bench `4commit` total over 10 commits: 29817
+  to 26587 (323 entries per commit); the other phases and the pushes (226) are unchanged.
 - **The writer tag is checked without an exception handler** (Task 2, site S10). `PBTypeRegistry writerTag:` and
   `nameOfTag:` share the new `nameOfTagOrNil:`, and `isValidName:` is one scan (V-16). A valid tag costs no entry,
   from 4.50 entries per call on the site's mix of a built-in alias and an application name. The refusal texts are

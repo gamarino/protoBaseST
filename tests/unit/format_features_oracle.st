@@ -1,4 +1,4 @@
-"EXPECT: ok 9"
+"EXPECT: ok 13"
 "PBFormat featuresOfTag:state:hasParents: draws its answer from a table made at load (S12, decision V-3). This
  compares it, and featureOfTypeAlias:, with OracleFormat, a copy of the methods as they were before: every built-in
  alias 0 to 39 (as alias and as name), with an empty state, with each evolved field of the catalog types, with the
@@ -8,7 +8,7 @@
 Import from: 'protobase'.
 Import from: '_check'.
 
-| c cases compare differing tags states absent unknown noValue dict aliasDiff vectors seen records sizes shared |
+| c cases compare differing tags states absent unknown noValue dict aliasDiff vectors seen records sizes shared ask record |
 c := Check new.
 
 Object subclass: #OracleFormat.
@@ -149,8 +149,21 @@ c that: 'records of each feature family were walked' isTrue:
   (#('attribution/space' 'catalog/space' 'database' 'parents' 'registry' 'reports/space' 'rules/space' 'unknown/space')
     allSatisfy: [:each | seen includes: each]).
 
-"--- the answer is one shared constant per combination"
-shared := [PBFormat featuresOfTag: 32 state: (dict value: { 'level' -> 'warned' }) hasParents: true].
+"--- a public answer is the caller's own (V-17): changing it cannot change a later answer"
+ask := [PBFormat featuresOfTag: 18 state: (dict value: #()) hasParents: true].
+ask value at: 1 put: 'zzz'.
+c that: 'featuresOfTag: after its answer was changed' is: ask value equals: #('parents').
+record := PBCatalogConstraint withFields: { 'name' -> 'c'. 'scope' -> 'entity'. 'level' -> 'warned'. 'enforced' -> false.
+  'expression' -> (PBCatalogExpression withFields: { 'ast' -> { '>'. { 'attr'. 'n' }. { 'const'. 0 } } }) }.
+(PBFormat featuresOf: record) at: 1 put: 'zzz'.
+c that: 'featuresOf: after its answer was changed' is: (PBFormat featuresOf: record) equals: #('catalog' 'semantic_evolution').
+record := PBAtomEnvelope tag: 32 oid: (ByteArray new: 16) state: (dict value: { 'level' -> 'warned' }).
+record features at: 1 put: 'zzz'.
+c that: 'PBAtomEnvelope >> features after its answer was changed' is: record features equals: #('catalog' 'semantic_evolution').
+c that: 'and the version of the record' is: record formatVersion equals: 8.
+
+"--- the engine's answer is one shared constant per combination"
+shared := [PBFormat _featuresOfTag: 32 state: (dict value: { 'level' -> 'warned' }) hasParents: true].
 c that: 'the same combination answers the same Array' isTrue: shared value == shared value.
 c that: 'it is sorted' is: shared value equals: #('catalog' 'parents' 'semantic_evolution').
 c that: 'the empty answer' is: (PBFormat featuresOfTag: 19 state: (dict value: #()) hasParents: false) equals: #().

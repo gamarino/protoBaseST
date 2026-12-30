@@ -19,8 +19,8 @@ version the storage wrote:
   PBFormat featuresOfTag: aTag state: aPBFrozenDict hasParents: aBoolean
                                              the features a record uses, a sorted Array of names
                                              (payload_features, :171-205); the read side and the
-                                             writer's (PBAtomEnvelope >> formatVersion). The Array is a shared
-                                             constant: read it, never change it
+                                             writer's (PBAtomEnvelope >> formatVersion). The answer is the
+                                             caller's own Array (V-17)
   PBFormat featuresOf: anAtom                the same, of an atom's record (its tag, state and parents)
   PBFormat versionOfFeatures: anArray        the version a record of those features is written at
                                              (write_version, :166-168)
@@ -148,8 +148,13 @@ PBFormat class >> versionOfTypeAlias: anInteger
  of its evolved fields, else for an Extension a generalization, identified or validity field in its
  entity map, else for a Role a lineage binding or a bound as a cardinality, else any attribute value
  that is @unknown or @novalue (an attribute value of PBUnknown or PBNoValue, phase 1 task 3).
- The answer is a shared constant, one of the 16 Arrays made at load: read it, never change it."
+ The answer is the caller's own Array (decision V-17)."
 PBFormat class >> featuresOfTag: aTag state: aState hasParents: aBoolean
+  ^ (self _featuresOfTag: aTag state: aState hasParents: aBoolean) copy.
+
+"As featuresOfTag:state:hasParents:, for the engine's writer (PBAtomEnvelope >> formatVersion): the answer is
+ a shared constant, one of the 16 Arrays made at load. Read it, never change it, and never hand it out."
+PBFormat class >> _featuresOfTag: aTag state: aState hasParents: aBoolean
   | name alias feature mask |
   name := PBTypeRegistry nameOfTagOrNil: aTag.
   alias := name isNil ifTrue: [nil] ifFalse: [PBTypeRegistry aliasOf: name].
@@ -176,7 +181,7 @@ PBFormat class >> _type: aName holdsEvolvedField: aState
 
 "The features of the record of anAtom: featuresOfTag:state:hasParents: over its tag, its state and
  whether its save writes parents (PBAtom >> _savesParents, the writer's own predicate). The answer is
- that method's shared constant: read it, never change it."
+ the caller's own Array."
 PBFormat class >> featuresOf: anAtom
   ^ self featuresOfTag: (PBAtom _tagOf: anAtom) state: anAtom _state hasParents: anAtom _savesParents.
 
@@ -201,6 +206,7 @@ PBFormat class >> _role: aName bindsLineageOrBound: aState
       ifTrue: [(self _isLegacyCardinality: (aState at: field ifAbsent: [nil])) ifFalse: [^ true]]].
   ^ false.
 
+"Whether aValue is one of the four cardinalities of the format before lineages and bounds."
 PBFormat class >> _isLegacyCardinality: aValue
   1 to: LegacyCardinalities size do: [:i | (LegacyCardinalities at: i) = aValue ifTrue: [^ true]].
   ^ false.

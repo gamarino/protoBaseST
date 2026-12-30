@@ -36,8 +36,8 @@ Sites class >> writerTag
   (a == alias and: [b = name]) ifFalse: [^ Error signal: 'writer-tag: unexpected tags'].
   ^ self.
 
-"PBFormat featuresOfTag:state:hasParents: (S12), 20 calls of each of five inputs: a PBKeyNode record, a
- PBEntityRecord of an application type with parents, a catalog Constraint with an evolved field, an Extension and a
+"PBFormat _featuresOfTag:state:hasParents:, the writer's path to the features (S12), 20 calls of each of five
+ inputs: a PBKeyNode record, an entity record of an application type (its tag and state) with parents, a catalog Constraint with an evolved field, an Extension and a
  Role whose states reach their own predicates."
 Sites class >> formatFeatures
   | node entity constraint extension role nodeState entityState constraintState extensionState roleState a b c d e |
@@ -54,11 +54,11 @@ Sites class >> formatFeatures
   roleState := PBFrozenDict withAssociations: { 'name' -> 'r'. 'cardinality' -> 'one'. 'inverse_cardinality' -> '2..5' }.
   Smalltalk getenv: 'PBMARK_site-format-features'.
   1 to: 20 do: [:k |
-    a := PBFormat featuresOfTag: node state: nodeState hasParents: false.
-    b := PBFormat featuresOfTag: entity state: entityState hasParents: true.
-    c := PBFormat featuresOfTag: constraint state: constraintState hasParents: false.
-    d := PBFormat featuresOfTag: extension state: extensionState hasParents: false.
-    e := PBFormat featuresOfTag: role state: roleState hasParents: false].
+    a := PBFormat _featuresOfTag: node state: nodeState hasParents: false.
+    b := PBFormat _featuresOfTag: entity state: entityState hasParents: true.
+    c := PBFormat _featuresOfTag: constraint state: constraintState hasParents: false.
+    d := PBFormat _featuresOfTag: extension state: extensionState hasParents: false.
+    e := PBFormat _featuresOfTag: role state: roleState hasParents: false].
   Smalltalk getenv: 'PBMARK_9end'.
   (a = #() and: [b = #('parents') and: [c = #('catalog' 'semantic_evolution') and: [
     d = #('catalog' 'semantic_evolution') and: [e = #('catalog' 'semantic_evolution')]]]])

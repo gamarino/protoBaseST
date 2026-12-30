@@ -653,4 +653,4 @@ PBAtomEnvelope >> features
   ^ PBFormat featuresOfTag: tag state: state hasParents: parents notNil.
 
 PBAtomEnvelope >> formatVersion
-  ^ PBFormat versionOfFeatures: self features.
+  ^ PBFormat versionOfFeatures: (PBFormat _featuresOfTag: tag state: state hasParents: parents notNil).
