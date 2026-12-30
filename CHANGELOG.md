@@ -7,6 +7,11 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **The writer tag is checked without an exception handler** (Task 2, site S10). `PBTypeRegistry writerTag:` and
+  `nameOfTag:` share the new `nameOfTagOrNil:`, and `isValidName:` is one scan (V-16). A valid tag costs no entry,
+  from 4.50 entries per call on the site's mix of a built-in alias and an application name. The refusal texts are
+  unchanged. Seeded bench totals over 10 commits: `2create` 17894 to 17061, `3update` 8010 to 7940, `4commit` 32782
+  to 29817 (about 387 entries per commit in all); pushes unchanged (226).
 - **The seeded count harness and its ceilings** (Task 1). `bench/run_mutable_entries.sh` counts the entries per
   phase and the pushes of the bench transaction with seeded oids; `tests/unit/mutable_entries.sh` and
   `tests/unit/mutable_entries_sites.sh` assert ceilings on them. The baseline is in

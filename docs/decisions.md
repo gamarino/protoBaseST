@@ -667,6 +667,7 @@ that takes a further decision adds the next free V row.
 | V-13 | Phase 1's estimate is stated as −750 to −900, below the inventory's, with the reason (S14 is out of scope). Measured figures replace every estimate. | Repeating the inventory's figure. |
 | V-14 | Decision rows take the prefix `V-`, in a new section 7 of `docs/decisions.md`. | Continuing P5- (this is not rc6 parity work). |
 | V-15 | No release and no version change in this plan: internal changes go under `## Unreleased`. The maintainer decides the release after phase 3, or after phase 4. | Tagging a 0.7.x after each phase. |
+| V-16 | `PBTypeRegistry isValidName:` is one scan of the text. `writerTag:` runs it for every reference to an application type, and the split into parts and the two `allSatisfy:` blocks cost entries that the handler removal of S10 alone would have left. It is still the only grammar predicate; `tests/unit/writer_tag_texts.st` compares it with the previous method. | Leaving application names with entries (the site target is 0 per call), or a per-name cache (process-wide mutable state, V-3). |
 
 ## Proposals to `proto_db`
 

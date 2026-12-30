@@ -10,6 +10,7 @@ types (D59)' and 'Built-in type aliases', with ProtoBase's proto_db/core/atom.py
                                       application name
   PBTypeRegistry tagFor: aClass       the tag a writer puts in a record or a @ref
   PBTypeRegistry nameOfTag: aTag      the declared type name a tag stands for
+  PBTypeRegistry nameOfTagOrNil: aTag the same, nil for a malformed tag
   PBTypeRegistry canonicalTag: aTag   the tag a writer puts for the type aTag names
   PBTypeRegistry writerTag: aTag      the same, refusing (PBValidationError) a
                                       name every reader must refuse
@@ -112,26 +113,26 @@ PBTypeRegistry class >> aliasOf: aName
 "=== the grammar ============================================================="
 
 "Format spec 'Type names': two or more ASCII identifiers ([A-Za-z_][A-Za-z0-9_]*)
- joined by dots."
+ joined by dots. One scan, with no block and no split: writerTag: runs it for every
+ reference to an application type (S10)."
 PBTypeRegistry class >> isValidName: aName
-  | parts |
+  | c atStart dots |
   (aName isString and: [aName isSymbol not]) ifFalse: [^ false].
-  (aName isEmpty or: [aName first = $. or: [aName last = $.]]) ifTrue: [^ false].
-  parts := aName subStrings: '.'.
-  parts size >= 2 ifFalse: [^ false].
-  "subStrings: drops empty parts: a doubled dot would hide among them."
-  (aName occurrencesOf: $.) = (parts size - 1) ifFalse: [^ false].
-  ^ parts allSatisfy: [:part | self _isIdentifier: part].
-
-PBTypeRegistry class >> _isIdentifier: aString
-  | first |
-  aString isEmpty ifTrue: [^ false].
-  first := aString first asInteger.
-  ((first between: 65 and: 90) or: [(first between: 97 and: 122) or: [first = 95]]) ifFalse: [^ false].
-  ^ aString allSatisfy: [:ch |
-    | c |
-    c := ch asInteger.
-    (c between: 65 and: 90) or: [(c between: 97 and: 122) or: [(c between: 48 and: 57) or: [c = 95]]]].
+  "atStart: the next character begins an identifier (the name's start, or after a dot)."
+  atStart := true.
+  dots := 0.
+  1 to: aName size do: [:i |
+    c := (aName at: i) asInteger.
+    c = 46
+      ifTrue: [
+        atStart ifTrue: [^ false].
+        atStart := true.
+        dots := dots + 1]
+      ifFalse: [
+        ((c between: 97 and: 122) or: [(c between: 65 and: 90) or: [c = 95
+            or: [atStart not and: [c between: 48 and: 57]]]]) ifFalse: [^ false].
+        atStart := false]].
+  ^ atStart not and: [dots > 0].
 
 "=== the process-wide table =================================================="
 
@@ -234,38 +235,53 @@ PBTypeRegistry class >> isRegistered: aName
 
 "=== tags ===================================================================="
 
+"The corruption message of a malformed tag, without signalling it: writerTag: quotes it."
+PBTypeRegistry class >> _badTagText: aTag
+  ^ 'PBTypeRegistry: malformed atom type tag ' , aTag printString.
+
 PBTypeRegistry class >> _badTag: aTag
-  ^ PBCorruptionError signal: 'PBTypeRegistry: malformed atom type tag ' , aTag printString.
+  ^ PBCorruptionError signal: (self _badTagText: aTag).
 
 "The type name a persisted tag stands for: an alias Integer is its built-in
  name, an application alias is the declared name of its class, any other name
- is itself. An Integer outside the table, or a tag that is neither an Integer
- nor a non-empty String, is PBCorruptionError (proto_db type_name_of)."
-PBTypeRegistry class >> nameOfTag: aTag
+ is itself. nil for a malformed tag: an Integer outside the table, or a tag that
+ is neither an Integer nor a non-empty String. The one rule of nameOfTag: and
+ writerTag:, so that a writer needs no exception handler (S10)."
+PBTypeRegistry class >> nameOfTagOrNil: aTag
   | entry |
   (aTag isInteger and: [aTag ~~ true and: [aTag ~~ false]]) ifTrue: [
-    (aTag between: 0 and: self builtinCount - 1) ifFalse: [^ self _badTag: aTag].
+    (aTag between: 0 and: self builtinCount - 1) ifFalse: [^ nil].
     ^ BuiltinNames at: aTag + 1].
-  ((aTag isString and: [aTag isSymbol not]) and: [aTag notEmpty]) ifFalse: [^ self _badTag: aTag].
+  ((aTag isString and: [aTag isSymbol not]) and: [aTag notEmpty]) ifFalse: [^ nil].
   entry := self _entryFor: aTag.
   ^ entry isNil ifTrue: [aTag] ifFalse: [entry at: 2].
+
+"As nameOfTagOrNil:, a malformed tag being PBCorruptionError (proto_db type_name_of)."
+PBTypeRegistry class >> nameOfTag: aTag
+  ^ (self nameOfTagOrNil: aTag) ifNil: [self _badTag: aTag].
 
 "The tag a writer puts for the type aTag names (format spec, 'The name a writer
  puts in a reference'): the alias of a built-in type, the declared name of a
  registered application type, and any other name as read."
 PBTypeRegistry class >> canonicalTag: aTag
-  | name alias |
-  name := self nameOfTag: aTag.
-  alias := self aliasOf: name.
-  ^ alias isNil ifTrue: [name] ifFalse: [alias].
+  ^ self _tagOfName: (self nameOfTag: aTag).
+
+"The tag of the type name aName: its built-in alias Integer, else the name."
+PBTypeRegistry class >> _tagOfName: aName
+  | alias |
+  alias := self aliasOf: aName.
+  ^ alias isNil ifTrue: [aName] ifFalse: [alias].
 
 "As canonicalTag:, for a writer: a tag every reader must refuse (malformed, a
  name outside the grammar, an unknown proto_db. name) is PBValidationError.
  An unknown application name is valid (an opaque atom's, written as read)."
 PBTypeRegistry class >> writerTag: aTag
-  | tag |
-  tag := [self canonicalTag: aTag] on: PBCorruptionError do: [:e |
-    ^ PBValidationError signal: 'PBTypeRegistry: cannot write the type tag ' , aTag printString , ': ' , e messageText].
+  | name tag |
+  name := self nameOfTagOrNil: aTag.
+  name isNil ifTrue: [
+    ^ PBValidationError signal: 'PBTypeRegistry: cannot write the type tag ' , aTag printString , ': '
+      , (self _badTagText: aTag)].
+  tag := self _tagOfName: name.
   tag isInteger ifTrue: [^ tag].
   ((self isValidName: tag) and: [(tag beginsWith: 'proto_db.') not]) ifFalse: [
     ^ PBValidationError signal: 'PBTypeRegistry: cannot write the type name ' , tag printString

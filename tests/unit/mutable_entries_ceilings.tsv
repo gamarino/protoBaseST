@@ -2,8 +2,8 @@
 # The 'pushes' row is pinned exactly; the phase rows are ceilings, lowered by the task that lowers the count.
 # protost --version	phase	raw total per 10 commits	pinned by
 protoST 0.19.3	1begin	20	Task 1
-protoST 0.19.3	2create	17894	Task 1
-protoST 0.19.3	3update	8010	Task 1
-protoST 0.19.3	4commit	32782	Task 1
+protoST 0.19.3	2create	17061	Task 2
+protoST 0.19.3	3update	7940	Task 2
+protoST 0.19.3	4commit	29817	Task 2
 protoST 0.19.3	5between	1296	Task 1
 protoST 0.19.3	pushes	226	Task 1
