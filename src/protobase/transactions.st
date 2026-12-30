@@ -410,17 +410,23 @@ PBTransaction class >> _on: aDatabase attribution: anAttribution
 "The checked fields of the attribution anAttribution gives a transaction (rc6 _checked_attribution,
  transactions.py:598): nil for nil; a PBAttribution's fields (PBAttribution >> asDictionary); any other value
  checked as PBAttribution class >> fields: checks it (a Dictionary, or an Array of Associations), PBValidationError
- 'Invalid attribution: <problem>' with rc6's texts otherwise. Answered as an immutable PBFrozenDict, in
- PBAttribution fieldOrder."
+ 'Invalid attribution: <problem>' with rc6's texts otherwise. Answered as an immutable PBFrozenDict in the
+ caller's order, as rc6's dict(attribution) keeps it (phase 5 fix wave, final review F8): the order of an Array or
+ OrderedCollection of Associations, a PBItemMap or a PBFrozenDict. That order is written: it is the key order of
+ the map 'attribution' of every statement the commit stamps (rc6 transactions.py:4167). A Dictionary has no order,
+ and a PBAttribution (which rc6 does not take: it is not a mapping) answers its fields by name; both are answered
+ in PBAttribution attributionFields order, the order of rc6's as_dict."
 PBTransaction class >> checkedAttribution: anAttribution
-  | record dict |
+  | record dict map names |
   anAttribution isNil ifTrue: [^ nil].
-  record := (anAttribution isClassObject not and: [anAttribution isKindOf: PBAttribution])
-    ifTrue: [anAttribution]
-    ifFalse: [PBAttribution fields: anAttribution].
+  (anAttribution isClassObject not and: [anAttribution isKindOf: PBAttribution])
+    ifTrue: [record := anAttribution. map := nil]
+    ifFalse: [map := PBAttribution _mapOf: anAttribution. record := PBAttribution fields: map].
   dict := record asDictionary.
-  ^ PBFrozenDict withAssociations: ((PBAttribution attributionFields select: [:name | dict includesKey: name])
-    collect: [:name | name -> (dict at: name)]) asArray.
+  names := (map notNil and: [(map isKindOf: PBItemMap) or: [map isKindOf: PBFrozenDict]])
+    ifTrue: [PBItemMap keysOf: map]
+    ifFalse: [PBAttribution attributionFields select: [:name | dict includesKey: name]].
+  ^ PBFrozenDict withAssociations: (names collect: [:name | name -> (dict at: name)]) asArray.
 
 PBTransaction >> _setDatabase: aDatabase record: aRootRecord spaceRoot: aSpaceRoot root: aDatabaseRoot listed: aList key: aKey origin: anOrigin binding: aBinding attribution: aFieldsOrNil
   "Runs once, on a fresh instance. objects and mutables are read here, as

@@ -30,6 +30,13 @@ towards 0.7.0. Entries are per task, newest first.
     6400 cells and pins the logarithmic shape. `bench/semantic_write.st` counts the writes from what they answer
     (it assumed one create and one update per transaction). The docs no longer say that the work scales with the
     extent.
+  - F8: the attribution a transaction is given keeps the caller's order, as rc6's `dict(attribution)` does: an Array
+    or OrderedCollection of Associations, a `PBItemMap` or a `PBFrozenDict` (a Dictionary and a `PBAttribution`
+    keep the order agent, on_behalf_of, activity, source). The order is written into the map `attribution` of every
+    stamped statement; `PBTransaction class >> checkedAttribution:` answered the canonical order, so those bytes
+    differed from rc6's. Test: `tests/unit/attribution_order_to_py.st`, whose crossed half has rc6 compare each
+    stored Statement record byte for byte with the record it builds for the same caller's attribution
+    (`tests/interop/py_rc6_attribution_order.py`).
   - F9: a bare `commit` whose semantic checks were left by an exit other than an `Error` (an `Exception` that is not
     an `Error`, a process terminated while they ran) kept the transaction active with the commit's `#ending` claim,
     so every later call, `abort` included, was refused; `_checkSemanticCommit` now aborts it on every unfinished
