@@ -986,10 +986,10 @@ dropped, never handed out). No lock, and nothing depends on timing.
 
 A draw allocates the two slices and the publication (plan Task 12). A batch is
 marked by concatenating slices of the generator's bytes with the marked bytes
-from a table of the 256 one-byte ByteArrays (ByteArrays are immutable, and
+from _PBFrame's table of the 256 one-byte ByteArrays (framing.st; ByteArrays are immutable, and
 setting the two bytes of each oid through an Array of the batch's bytes cost
 about 276 cells per oid drawn)."
-Object subclass: #_PBOidPool classVariableNames: 'Pool Bytes'.
+Object subclass: #_PBOidPool classVariableNames: 'Pool'.
 
 _PBOidPool class >> batchSize
   ^ 64.
@@ -1019,14 +1019,13 @@ _PBOidPool class >> _mark: aByteArray
     | at |
     at := k * 16.
     out := out , (aByteArray copyFrom: at + 1 to: at + 6)
-      , (Bytes at: (((aByteArray at: at + 7) bitAnd: 16r0F) bitOr: 16r40) + 1)
+      , (_PBFrame _byteAt: (((aByteArray at: at + 7) bitAnd: 16r0F) bitOr: 16r40))
       , (aByteArray copyFrom: at + 8 to: at + 8)
-      , (Bytes at: (((aByteArray at: at + 9) bitAnd: 16r3F) bitOr: 16r80) + 1)
+      , (_PBFrame _byteAt: (((aByteArray at: at + 9) bitAnd: 16r3F) bitOr: 16r80))
       , (aByteArray copyFrom: at + 10 to: at + 16)].
   ^ out.
 
 _PBOidPool class >> _initializePool
-  Bytes := (0 to: 255) asArray collect: [:b | ByteArray withAll: { b }].
   Pool := Atom on: ByteArray new.
 
 _PBOidPool _initializePool.

@@ -7,6 +7,11 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **The record header is built by ByteArray concatenation** (Task 4, site S13). `PBRecordHeader
+  encodeKind:payload:` and `PBRootRecord >> encode` write their u32 fields with the new `_PBFrame u32le:`, over one
+  table of the 256 one-byte ByteArrays that `_PBOidPool` also reads; `_PBFrame u32:on:` is removed (V-18). Same
+  bytes and same refusals. From 10.00 entries per record on a 300-byte payload to 0. Seeded bench `4commit` total
+  over 10 commits: 26587 to 24287 (230 entries per commit); the other phases and the pushes (226) are unchanged.
 - **The format features of a record come from tables made at load** (Task 3, site S12). `PBAtomEnvelope >>
   formatVersion` draws them from one of 16 sorted Arrays made when the module loads (V-17). The public
   `PBFormat featuresOfTag:state:hasParents:`, `featuresOf:` and `PBAtomEnvelope >> features` answer a copy, equal to

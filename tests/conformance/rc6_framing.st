@@ -117,7 +117,7 @@ versions := 0. refused9 := 0. written := 0.
   body := MessagePack encode: (MessagePackMap withAll: {
     'version' -> v. 'segment' -> (ByteArray new: 16). 'offset' -> 26. 'epoch' -> 7 }).
   w := WriteStream on: ByteArray new.
-  _PBFrame u32: body crc32 on: w.
+  w nextPutAll: (_PBFrame u32le: body crc32).
   w nextPutAll: body.
   rootBytes := w contents.
   ok := [{ (PBSegmentHeader decode: header) version. (PBRootRecord decode: rootBytes) version }]

@@ -115,7 +115,7 @@ writeRoot := [:aDir :aPointer :version |
     | body w |
     body := MessagePack encode: (MessagePackMap withAll: { 'version' -> v. 'segment' -> aPointer segmentBytes. 'offset' -> aPointer offset. 'epoch' -> 3 }).
     w := WriteStream on: ByteArray new.
-    _PBFrame u32: body crc32 on: w.
+    w nextPutAll: (_PBFrame u32le: body crc32).
     w nextPutAll: body.
     w contents] value: version)].
 dir := base / 'root7'.
@@ -127,7 +127,7 @@ st close.
   | body w |
   body := MessagePack encode: (MessagePackMap withAll: { 'version' -> version. 'segment' -> p4 segmentBytes. 'offset' -> p4 offset. 'epoch' -> 3 }).
   w := WriteStream on: ByteArray new.
-  _PBFrame u32: body crc32 on: w.
+  w nextPutAll: (_PBFrame u32le: body crc32).
   w nextPutAll: body.
   w contents] value: 7).
 st := PBFileStorage clusterPath: dir pathString.

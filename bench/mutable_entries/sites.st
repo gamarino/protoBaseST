@@ -65,6 +65,18 @@ Sites class >> formatFeatures
     ifFalse: [^ Error signal: 'format-features: unexpected features ' , { a. b. c. d. e } printString].
   ^ self.
 
+"PBRecordHeader encodeKind:payload: (S13) over a 300-byte payload, 100 calls."
+Sites class >> recordHeader
+  | payload record |
+  payload := ByteArray withAll: ((1 to: 300) asArray collect: [:i | i \\ 256]).
+  Smalltalk getenv: 'PBMARK_site-record-header'.
+  1 to: 100 do: [:k | record := PBRecordHeader encodeKind: 1 payload: payload].
+  Smalltalk getenv: 'PBMARK_9end'.
+  (record size = 315 and: [(PBRecordHeader decode: record) length = 300
+    and: [((PBRecordHeader decode: record) payloadOfRecord: record) = payload]])
+    ifFalse: [^ Error signal: 'record-header: unexpected record'].
+  ^ self.
+
 args := Smalltalk arguments.
 name := args first.
 name = 'calibrate-brace'
@@ -75,5 +87,8 @@ name = 'calibrate-brace'
       ifFalse: [
         name = 'format-features'
           ifTrue: [Sites formatFeatures]
-          ifFalse: [Error signal: 'sites.st: no section ' , name]]].
+          ifFalse: [
+            name = 'record-header'
+              ifTrue: [Sites recordHeader]
+              ifFalse: [Error signal: 'sites.st: no section ' , name]]]].
 ('sites ok ' , name) displayNl.

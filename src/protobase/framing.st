@@ -29,7 +29,19 @@ Import from: 'protobase/codec'.
 
 "=== shared helpers ========================================================="
 
-Object subclass: #_PBFrame.
+"The shared helpers of the frames. ByteTable is the 256 one-byte ByteArrays, the byte b at b + 1, made
+ once when this module loads and read by u32le: and by _PBOidPool (registry.st, loaded earlier, which
+ reads it when it draws a batch, never at load). ByteArrays are immutable, so the entries are shared."
+Object subclass: #_PBFrame classVariableNames: 'ByteTable'.
+
+_PBFrame class >> _initializeByteTable
+  ByteTable := (0 to: 255) asArray collect: [:b | ByteArray withAll: { b }].
+
+_PBFrame _initializeByteTable.
+
+"The one-byte ByteArray of an Integer from 0 to 255. Engine private."
+_PBFrame class >> _byteAt: anInteger
+  ^ ByteTable at: anInteger + 1.
 
 "The 16 bytes of a UUID (anything answering bytes) or of a ByteArray of 16, or nil."
 _PBFrame class >> uuidBytes: aUUID
@@ -43,8 +55,16 @@ _PBFrame class >> uuidBytes: aUUID
 _PBFrame class >> isInt: x
   ^ x isInteger and: [x ~~ true and: [x ~~ false]].
 
-_PBFrame class >> u32: anInteger on: aStream
-  aStream nextPutUnsigned: anInteger width: 4 bigEndian: false.
+"The four bytes of an Integer from 0 to 4294967295, little-endian, by concatenation (no stream, no
+ mutable-table entry); anything else is PBValidationError."
+_PBFrame class >> u32le: anInteger
+  ((self isInt: anInteger) and: [anInteger >= 0 and: [anInteger <= 4294967295]]) ifFalse: [
+    ^ PBValidationError signal: '_PBFrame u32le: an Integer from 0 to 4294967295 was expected, not '
+      , anInteger printString].
+  ^ (ByteTable at: (anInteger bitAnd: 255) + 1)
+    , (ByteTable at: ((anInteger bitShift: -8) bitAnd: 255) + 1)
+    , (ByteTable at: ((anInteger bitShift: -16) bitAnd: 255) + 1)
+    , (ByteTable at: (anInteger bitShift: -24) + 1).
 
 "msgpack data decoded in order, map keys of any type kept; malformed bytes
  are PBCorruptionError naming aWhat, and data deeper than protoST's
@@ -164,24 +184,20 @@ PBRecordHeader class >> decode: aByteArray
     length: (aByteArray unsignedLongAt: 4 bigEndian: false)
     payloadCrc: (aByteArray unsignedLongAt: 8 bigEndian: false).
 
-"The record framing aByteArray as kind k: the 15 header bytes, then the payload."
+"The record framing aByteArray as kind k: the 15 header bytes, then the payload. Built by ByteArray
+ concatenation: no stream."
 PBRecordHeader class >> encodeKind: k payload: aByteArray
-  | w body |
+  | head |
   (k = 1 or: [k = 2]) ifFalse: [^ PBValidationError signal: 'PBRecordHeader: unknown record kind ' , k printString].
   (aByteArray isKindOf: ByteArray) ifFalse: [
     ^ PBValidationError signal: 'PBRecordHeader: a record payload is a ByteArray, not a ' , aByteArray class name].
   aByteArray size > 4294967295 ifTrue: [^ PBValidationError signal: 'PBRecordHeader: record payload too large'].
-  w := WriteStream on: ByteArray new.
-  w nextPutAll: self magic.
-  w nextPut: k.
-  _PBFrame u32: aByteArray size on: w.
-  _PBFrame u32: aByteArray crc32 on: w.
-  body := w contents.
-  w := WriteStream on: ByteArray new.
-  w nextPutAll: body.
-  _PBFrame u32: body crc32 on: w.
-  w nextPutAll: aByteArray.
-  ^ w contents.
+  "A k that equals 1 or 2 without being an Integer (1.0) passes the check above and is no byte: the
+   byte stream's own refusal."
+  k isInteger ifFalse: [(WriteStream on: ByteArray new) nextPut: k].
+  head := self magic , (_PBFrame _byteAt: k)
+    , (_PBFrame u32le: aByteArray size) , (_PBFrame u32le: aByteArray crc32).
+  ^ head , (_PBFrame u32le: head crc32) , aByteArray.
 
 PBRecordHeader >> _setKind: k length: n payloadCrc: crc
   "Runs once, on a fresh instance."
@@ -316,13 +332,10 @@ PBRootRecord >> pointer
  version, segment, offset, epoch, in that order (rc6 encode_root). The version is the record's (4 to 8);
  a root read at 2 or 3 is written as 4, the lowest version this code writes."
 PBRootRecord >> encode
-  | body w |
+  | body |
   body := MessagePack encode: (MessagePackMap withAll: {
     'version' -> (version max: 4). 'segment' -> segment. 'offset' -> offset. 'epoch' -> epoch }).
-  w := WriteStream on: ByteArray new.
-  _PBFrame u32: body crc32 on: w.
-  w nextPutAll: body.
-  ^ w contents.
+  ^ (_PBFrame u32le: body crc32) , body.
 
 "=== PBAtomEnvelope ========================================================="
 

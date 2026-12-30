@@ -59,7 +59,7 @@ kit waitUntil: [#('n0' 'n2') allSatisfy: [:id | ((kit node: id) stats at: 'rejoi
   body := MessagePack encode: (MessagePackMap withAll: { 'version' -> 7. 'segment' -> aRecord pointer segmentBytes.
     'offset' -> aRecord pointer offset. 'epoch' -> aRecord epoch }).
   w := WriteStream on: ByteArray new.
-  _PBFrame u32: body crc32 on: w.
+  w nextPutAll: (_PBFrame u32le: body crc32).
   w nextPutAll: body.
   w contents] value: first record).
 n1 := kit node: 'n1'.
