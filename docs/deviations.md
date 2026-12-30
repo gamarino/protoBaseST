@@ -3998,6 +3998,42 @@ stay flat, and the same slope appears without semantics, on the code before phas
 The figures are one machine's and indicative only. No comparison with `proto_db` is made: `proto_db` reads the result,
 it is not timed.
 
+### Mutable-table entries per commit
+
+Every mutable object protoST makes is born with an entry in protoCore's global mutable table. The values, not
+mutables work ([decisions.md section 7](decisions.md#7-values-not-mutables)) counts those entries per commit, and
+lowers them.
+
+**Method** (`bench/mutable_entries/`, run by `bench/run_mutable_entries.sh <warm> <n>`; decisions V-1, V-2):
+
+- the transaction of `bench/semantic_write.st` (create an `acme.sales.Customer`, update its credit limit, commit),
+  `warm` times uncounted and then `n` times counted;
+- gdb counts the calls of `proto::generate_mutable_ref` per phase; no counting code runs in Smalltalk;
+- the oids are seeded by a probe-only redefinition of `_PBOidPool class >> _batch`, so that three runs give the
+  same counts (unseeded, the figures spread by several percent);
+- the pushes are the `pushAtom:` calls, counted by `count_births.st`;
+- a figure is reported only after the workload's self-report was checked: one commit per measured transaction, the
+  customers read back through a new space and their exact credit-limit total.
+
+Entries do not depend on the load of the machine; no time is measured.
+
+**Seeded baseline**, protoST 0.19.3 (`libprotoCore.so.5`, protocore 3.7.2), `src` at `93192ca`, 2026-12-30. Per
+commit, with the raw totals of the 10 counted commits in parentheses:
+
+| Phase of the transaction | 20 warm-up + 10 (about 30 customers) | 200 warm-up + 10 (about 210 customers) |
+|---|---|---|
+| `tr semanticSession` | 2.0 (20) | 2.0 (20) |
+| create | 1,789.4 (17,894) | 1,994.2 (19,942) |
+| update | 801.0 (8,010) | 801.0 (8,010) |
+| commit | 3,278.2 (32,782) | 4,474.2 (44,742) |
+| between transactions | 129.6 (1,296) | 129.6 (1,296) |
+| **total** | **6,000.2** | **7,401.0** |
+| pushes | 22.6 (226) | 31.1 (311) |
+
+The 20 + 10 column is asserted, as ceilings, by `tests/unit/mutable_entries.sh`
+(`mutable_entries_ceilings.tsv`); single sites have their own ceilings in `tests/unit/mutable_entries_sites.sh`.
+Both tests skip without gdb or on a protoST version that has no ceilings. The 200 + 10 column is recorded only.
+
 ## Known protoST limits
 
 Defects found in protoST while building this were fixed in protoST, with a test, and are recorded

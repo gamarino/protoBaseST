@@ -1,0 +1,4 @@
+# Entries per call of one site, at most (decisions V-1, V-2). Tab-separated. Read by mutable_entries_sites.sh.
+# Each site is a section of bench/mutable_entries/sites.st.
+# site	at most per call	task
+calibrate-brace	1.0	Task 1

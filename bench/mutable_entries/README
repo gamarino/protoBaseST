@@ -1,0 +1,20 @@
+Mutable-table entries per commit (decisions V-1, V-2; docs/deviations.md, "Mutable-table entries per commit").
+
+Run everything through bench/run_mutable_entries.sh [warm] [n] (default 20 10). It needs gdb with Python, reads
+PROTOST, checks each probe's WORK line and leaves the raw outputs in a new directory under bench/out/mutable_entries/.
+
+Files:
+  count_mutables.st  the bench transaction with its phases marked by getenv: 'PBMARK_<phase>', for gdb_count.py.
+  count_births.st    the births of protoBaseST's own objects and the pushes, counted from Smalltalk.
+  gdb_count.py       counts proto::generate_mutable_ref per phase. Run gdb with LC_ALL=C.
+  sites.st           one section per site row of tests/unit/mutable_entries_sites.tsv: the site called 100 times.
+
+All three .st probes seed the oids by redefining _PBOidPool class >> _batch in the probe itself, never in src/.
+The run directory holds the probe's spaces; nothing removes it.
+
+Tests: tests/unit/mutable_entries.sh (phase ceilings, mutable_entries_ceilings.tsv) and
+tests/unit/mutable_entries_sites.sh [site...] (site ceilings, mutable_entries_sites.tsv). A task that lowers a count
+lowers its ceiling to the new measurement; raising one needs a V row with the reason.
+
+To add a site: a class method on Sites in sites.st that marks 'PBMARK_site-<name>', calls the site 100 times,
+marks 'PBMARK_9end' and checks what the calls answered; its dispatch line; and its row in the TSV.

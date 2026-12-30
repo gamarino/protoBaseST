@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Values, not mutables (phases 1 to 3)
+
+Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
+([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
+
+- **The seeded count harness and its ceilings** (Task 1). `bench/run_mutable_entries.sh` counts the entries per
+  phase and the pushes of the bench transaction with seeded oids; `tests/unit/mutable_entries.sh` and
+  `tests/unit/mutable_entries_sites.sh` assert ceilings on them. The baseline is in
+  [deviations.md](docs/deviations.md#mutable-table-entries-per-commit), the decisions V-1 to V-15 in
+  [decisions.md](docs/decisions.md#7-values-not-mutables).
+
+### Phase 5: semantic writes
+
 Phase 5 of the [rc6 parity programme](docs/superpowers/specs/2026-12-18-rc6-parity-design.md): semantic writes,
 towards 0.7.0. Entries are per task, newest first.
 
