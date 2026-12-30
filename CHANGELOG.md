@@ -31,7 +31,8 @@ towards 0.7.0. Entries are per task, newest first.
     (it assumed one create and one update per transaction). The docs no longer say that the work scales with the
     extent. The pure protoST reproduction is `bench/runtime_alloc_slowdown.st` (with
     `bench/run_runtime_alloc_slowdown.sh` and a control), to be reported to the protoCore and protoST maintainers;
-    the docs no longer say it was filed (re-review R1).
+    the docs no longer say it was filed (re-review R1). rc6's pushes are counted for the same workload
+    (`tests/interop/py_rc6_commit_work.py`): the same atoms per commit at every size, which the test now checks (R2).
   - F8: the attribution a transaction is given keeps the caller's order, as rc6's `dict(attribution)` does: an Array
     or OrderedCollection of Associations, a `PBItemMap` or a `PBFrozenDict` (a Dictionary and a `PBAttribution`
     keep the order agent, on_behalf_of, activity, source). The order is written into the map `attribution` of every
