@@ -296,8 +296,13 @@ Not tested, or not proven:
   17 G cycles (4.7 s) a run, a second finding for that task; a guarded root read inside a transaction costs about
   80 µs ([Commits per second](deviations.md#commits-per-second)). The semantic write side (phase 5,
   `bench/run_semantic_write.sh`): a transaction that creates and updates one customer costs about 185 M cycles with
-  20 customers in the database and about 317 M with 500. The cost grows with the extent, a finding for a follow-up
-  task ([Semantic writes](deviations.md#semantic-writes)). The
+  20 customers in the database and about 317 M with 500, as means over one process. That growth is not a cost linear
+  in the extent (phase-final fix wave, final review F1): a commit's storage work grows with the logarithm of the
+  extent, as rc6's (pinned by count in `tests/unit/commit_work_log_growth.st`; in a fresh process the cost is flat
+  beyond a few thousand records), and the rest is allocation that slows down with what a long process has allocated,
+  a runtime cost reproduced in pure protoST (suspected in protoCore's collector). It is not fixed here: protoCore and
+  protoST are changed only with their maintainer's permission, and the reproduction is with them
+  ([Semantic writes](deviations.md#semantic-writes)). The
   dated figures, and how they were measured, are in [deviations.md](deviations.md#performance);
   they are indicative only. The space binding (phase 2, Task 9a) adds to every transaction start a
   read of the version's module list and the binding table's fast path, as `proto_db`'s start does. Since the

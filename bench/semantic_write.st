@@ -12,8 +12,9 @@
  session over the transaction, two writes: create:with: of the customer 'Customer <i>' with the credit limit i and
  the company, then update:with: of that customer to the credit limit i + 1. The checks proto_db runs at commit run
  too (the enforced invariant committed <= credit_limit among them). A write is counted only after run: answered,
- that is after its transaction committed; the block answers how many writes it made, and a retried block answers
- again, so a write is never counted twice.
+ that is after its transaction committed; the block answers how many writes it made, counted from what they answer
+ and leave (a version of acme.sales.Customer from the create, the new limit read back after the update), and a
+ retried block answers again, so a write is never counted twice.
 
  After the space is closed, the run opens it again (a new PBObjectSpace over the same files) and reads, in a
  snapshot of the last version, every acme.sales.Customer through the model view: how many there are and the exact
@@ -50,7 +51,11 @@ space := PBObjectSpace storage: (PBFileStorage path: dir).
        with: { 'name' -> ('Customer ' , i printString). 'credit_limit' -> (Decimal fromString: i printString).
                'company' -> company }.
      s update: c with: { 'credit_limit' -> (Decimal fromString: (i + 1) printString) }.
-     #(1 1)].
+     "The work is counted from what the writes answer and leave, never assumed: a create that answered a version
+      of the type, and an update whose new limit the transaction reads back."
+     { c typeName = 'acme.sales.Customer' ifTrue: [1] ifFalse: [0].
+       ((tr getMutable: c entity name) _state at: 'credit_limit') = (Decimal fromString: (i + 1) printString)
+         ifTrue: [1] ifFalse: [0] }].
    created := created + written first.
    updated := updated + written last.
    commits := commits + 1]]

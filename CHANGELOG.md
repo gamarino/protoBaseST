@@ -23,6 +23,13 @@ towards 0.7.0. Entries are per task, newest first.
 
 - **The phase-final fix wave** (phase 5, final review F1 to F13 and the deferred ledger items; report in the phase
   workspace). Entries per finding:
+  - F1: the write cost that grew with the database was traced (report `f1-runtime-report.md` in the phase
+    workspace): a commit's storage work grows with the logarithm of the extent, as rc6's, and the rest is allocation
+    that slows down with what a long process has allocated, reproduced in pure protoST (suspected in protoCore's
+    collector; not changed here). `tests/unit/commit_work_log_growth.st` counts the atoms a commit pushes at 100 to
+    6400 cells and pins the logarithmic shape. `bench/semantic_write.st` counts the writes from what they answer
+    (it assumed one create and one update per transaction). The docs no longer say that the work scales with the
+    extent.
   - F9: a bare `commit` whose semantic checks were left by an exit other than an `Error` (an `Exception` that is not
     an `Error`, a process terminated while they ran) kept the transaction active with the commit's `#ending` claim,
     so every later call, `abort` included, was refused; `_checkSemanticCommit` now aborts it on every unfinished

@@ -3931,9 +3931,29 @@ cycles. The mean cost of each further transaction (two writes and a commit, as c
 | 200 | 254 M / 272 M / 88 ms |
 | 500 | 317 M / 310 M / 104 ms |
 
-So the cost of a transaction grows with the number of customers the database already holds: a write's or a commit's
-work scales with the size of the extent. Why is not isolated; this is a finding for a follow-up task. The figures are
-one machine's and indicative only. No comparison with `proto_db` is made: `proto_db` reads the result, it is not timed.
+These are means over the n transactions of one process, so they mix two causes, isolated in the phase-final fix wave
+(final review F1; the probes and figures are in that wave's report). Neither is a cost linear in the extent that
+protoBaseST could remove, and neither lies in the semantic layer: the semantic commit checks cost about 1.7 ms and
+stay flat, and the same slope appears without semantics, on the code before phase 5.
+
+- **The storage work of a commit grows with the logarithm of the extent, as rc6's does.** A commit writes the path from
+  each changed leaf to the root of each persistent tree it changes (the cell map; here also the set the company record
+  holds). Counted, the atoms a commit pushes grow from 25 at 100 cells to 41 at 6400, about 5 more per fourfold growth
+  (`tests/unit/commit_work_log_growth.st` pins that shape without timing). rc6 writes the same nodes. Timed in a fresh
+  process over a database built beforehand, the bench's transaction costs 16 ms (create), 6 ms (update) and 34 ms
+  (commit) with no customer stored, 25, 6 and 54 ms with 1000, 29, 6 and 66 ms with 4000, and 30, 6 and 65 ms with
+  8000: beyond a few thousand records the cost no longer grows.
+- **In one long process, allocation slows down with what the process has allocated: a runtime cost.** The same commit
+  keeps slowing as one process runs on (a plain commit of the review's probe: 53 ms after 600 commits, 62 to 71 ms
+  after 3000, where a fresh process over a database four times larger takes 53 ms), and a fixed loop of 200 000
+  `Array new: 4` that does no database work slows with it (107 to about 160 ms; 55 ms in a bare protoST process). It
+  reproduces in pure protoST with nothing retained: after millions of writes into freshly created Arrays that are
+  dropped, the same allocations take 75 to 128 ms instead of 55, and the collector's sweep takes the extra time. The
+  cause is outside this repository (protoCore's collector, suspected; filed with the reproduction for the protoCore
+  and protoST maintainers, see [not-done.md](not-done.md)).
+
+The figures are one machine's and indicative only. No comparison with `proto_db` is made: `proto_db` reads the result,
+it is not timed.
 
 ## Known protoST limits
 
