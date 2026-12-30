@@ -46,11 +46,15 @@ STPATH="$repo/src" "$protost" count_births.st "$out/births" "$warm" "$n" >"$out/
 check_work "$out/count_births.txt" "count_births ok"
 
 echo "$work"
+total=0
 for phase in 1begin 2create 3update 4commit 5between; do
     raw="$(awk -v p="$phase" '$1 == "PHASE" && $2 == p { print $3 }' "$out/count_mutables.txt")"
     [[ -n "$raw" ]] || { echo "run_mutable_entries: no count for phase $phase in $out/count_mutables.txt" >&2; exit 1; }
+    total=$((total + raw))
     echo "PHASE $phase raw=$raw per_commit=$(LC_ALL=C awk -v r="$raw" -v n="$n" 'BEGIN { printf "%.1f", r / n }')"
 done
+# A phase may count 0; all of them at 0 means the breakpoint never counted.
+(( total > 0 )) || { echo "run_mutable_entries: no entry counted in any phase; see $out/count_mutables.txt" >&2; exit 1; }
 pushes="$(awk '$1 == "PUSHES" { print $2 }' "$out/count_births.txt")"
 [[ -n "$pushes" && "$pushes" != 0 ]] || { echo "run_mutable_entries: no pushes in $out/count_births.txt" >&2; exit 1; }
 echo "PUSHES raw=$pushes per_commit=$(LC_ALL=C awk -v r="$pushes" -v n="$n" 'BEGIN { printf "%.1f", r / n }')"

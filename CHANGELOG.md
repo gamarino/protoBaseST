@@ -18,7 +18,7 @@ Fewer entries in protoCore's global mutable table per commit, with the same stor
 Phase 5 of the [rc6 parity programme](docs/superpowers/specs/2026-12-18-rc6-parity-design.md): semantic writes,
 towards 0.7.0. Entries are per task, newest first.
 
-### Documentation
+#### Documentation
 
 - **Learner review of the write-side chapters** (phase 5, Task 22; decision P5-48). Two subagent personas read M7,
   M8, M9, M10 and M12; their reports and the disposition of every finding are in
@@ -32,7 +32,7 @@ towards 0.7.0. Entries are per task, newest first.
   and M8's examples 1 to 3 and exercises; the programs that write the model build their own databases. The S5-W
   spelling was accepted as drafted (G7), so nothing is renamed.
 
-### Fixed
+#### Fixed
 
 - **The phase-final fix wave** (phase 5, final review F1 to F13 and the deferred ledger items; report in the phase
   workspace). Entries per finding:
@@ -191,7 +191,7 @@ towards 0.7.0. Entries are per task, newest first.
   operation could refuse; a caller that retried the refused call created the entity twice. The version is read
   inside the operation (`PBEntityWriter >> createVersion:given:`).
 
-### Changed
+#### Changed
 
 - **The protoST floor is 0.19.3** (phase 5, fix wave F12; decision P5-50). protoST 0.19.1 runs an `ensure:` cleanup
   that returns or raises after a normal exit once (it ran twice; protoBaseST commits in `ensure:` blocks), pins the
@@ -429,7 +429,7 @@ towards 0.7.0. Entries are per task, newest first.
   plan is an error, and `phase-6` and `phase-7` rows stay. The rulings P5-1 to P5-12 are in
   `docs/decisions.md`, section 6.
 
-### Added
+#### Added
 
 - **Phase 5 verified, and a semantic write bench** (phase 5, Task 23). Step 1 passed: every checklist with
   PHASE5_FINAL=1, and only `phase-6` and `phase-7` rows remain deferred (P5-8). Step 2 passed: the whole

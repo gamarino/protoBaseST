@@ -7,7 +7,7 @@
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
-ceilings="${PB_CEILINGS:-$here/mutable_entries_ceilings.tsv}"
+ceilings="$here/mutable_entries_ceilings.tsv"
 protost="${PROTOST:-protost}"
 
 command -v gdb >/dev/null || { echo "SKIP: gdb is not installed"; exit 77; }

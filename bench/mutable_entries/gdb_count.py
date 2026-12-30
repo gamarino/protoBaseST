@@ -1,6 +1,7 @@
 # gdb -batch -x gdb_count.py --args protost count_mutables.st ...
 # Counts proto::generate_mutable_ref calls per phase; phases are announced by getenv("PBMARK_<phase>").
-# Prints one 'PHASE <name> <count>' line per phase with at least one call. Run gdb with LC_ALL=C.
+# Prints one 'PHASE <name> <count>' line per announced phase, a count of 0 included, so that a phase with no
+# line was never announced. Run gdb with LC_ALL=C.
 import gdb
 phase = [None]
 ref = [None]
@@ -15,6 +16,8 @@ class Mark(gdb.Breakpoint):
             phase[0] = s[7:]
             if phase[0] == "9end":
                 phase[0] = None
+            else:
+                counts.setdefault(phase[0], 0)
             ref[0].enabled = phase[0] is not None
         return False
 class Ref(gdb.Breakpoint):

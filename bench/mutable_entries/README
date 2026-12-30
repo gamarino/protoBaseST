@@ -4,12 +4,13 @@ Run everything through bench/run_mutable_entries.sh [warm] [n] (default 20 10). 
 PROTOST, checks each probe's WORK line and leaves the raw outputs in a new directory under bench/out/mutable_entries/.
 
 Files:
+  probe_common.st    imported by the three .st probes: the seeded oids and the workload's self-report.
   count_mutables.st  the bench transaction with its phases marked by getenv: 'PBMARK_<phase>', for gdb_count.py.
   count_births.st    the births of protoBaseST's own objects and the pushes, counted from Smalltalk.
   gdb_count.py       counts proto::generate_mutable_ref per phase. Run gdb with LC_ALL=C.
   sites.st           one section per site row of tests/unit/mutable_entries_sites.tsv: the site called 100 times.
 
-All three .st probes seed the oids by redefining _PBOidPool class >> _batch in the probe itself, never in src/.
+probe_common.st seeds the oids by redefining _PBOidPool class >> _batch, never in src/.
 The run directory holds the probe's spaces; nothing removes it.
 
 Tests: tests/unit/mutable_entries.sh (phase ceilings, mutable_entries_ceilings.tsv) and

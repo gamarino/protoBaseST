@@ -33,7 +33,7 @@ measure() {
         --args "$protost" sites.st "$1") >"$log" 2>&1
     grep -qxF "sites ok $1" "$log" || { tail -n 8 "$log"; echo "FAIL: site $1: the section did not run"; return 1; }
     raw="$(awk -v p="site-$1" '$1 == "PHASE" && $2 == p { print $3 }' "$log")"
-    raw="${raw:-0}"
+    [[ -n "$raw" ]] || { echo "FAIL: site $1: the section never marked 'PBMARK_site-$1'"; return 1; }
 }
 
 measure calibrate-brace || exit 1
@@ -41,7 +41,9 @@ measure calibrate-brace || exit 1
 
 fail=0
 seen=" "
-while IFS=$'\t' read -r site most task; do
+[[ -f "$sites" && -r "$sites" ]] || { echo "FAIL: cannot read the site rows: $sites"; exit 1; }
+# The last row counts even without its newline.
+while IFS=$'\t' read -r site most task || [[ -n "$site" ]]; do
     [[ -z "$site" || "$site" == '#'* ]] && continue
     seen+="$site "
     if [[ $# -gt 0 && " $* " != *" $site "* ]]; then continue; fi
