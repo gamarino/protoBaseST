@@ -1,8 +1,8 @@
 "-- _task15modes.st: Task 15's migration, promotion and backfill cases in the group and cluster modes (phase 5, Task 15) --
 
 The cases of tests/fixtures/migration_cases.json run through the same interpreter as in the standalone mode
-(_entitycases.st; migrations_write.st, backfill.st, promotion_write.st, concept_audit_write.st,
-data_modules_write.st, promotion_concurrency.st) over a space in the group mode (a filler commit first in every
+(_entitycases.st; migrations_write{,_2}.st, backfill.st, backfill_notes.st, promotion_write{,_2}.st,
+concept_audit_write{,_2}.st, data_modules_write.st, promotion_concurrency.st) over a space in the group mode (a filler commit first in every
 round, _group_mode.st: the round reapplies each commit and recomposes the catalog under the root over a root another
 commit changed) or over node n0 of a three-node in-process cluster (CommitKit of _cluster_commit.st, every
 transaction through n0, on the held node clock of CommitKit heldClockOptions, so no outcome depends on the machine's

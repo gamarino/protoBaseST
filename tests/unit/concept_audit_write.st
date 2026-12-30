@@ -1,4 +1,6 @@
-"EXPECT: ok 16"
+"EXPECT: ok 9"
+"Part 1 of 2 since the fix wave (final review F4: the file ran 306 s alone, over the 250 s a file may take);
+ part 2 is concept_audit_write_2.st, with the same comparison for the rest of the rc6 tests."
 "The audit of a statement change over the stored data (phase 5, Task 15): proto_db v2.0.0rc6
  semantic/migrations.py audit_transaction :2263 and rules_reaudited (a replacement, retraction or acceptance that
  changes what a structural rule evaluates, audited through the transaction's final composition), check_reaudited (the
@@ -20,7 +22,7 @@ c := Check new.
 "The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
  as a skip (semantic_write_gate.st)."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 16 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 9 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -36,9 +38,9 @@ check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].
 
 "=== the concept audit (crossed; group task15_concept_audit) ==="
-mine := EntityCases run: cases group: 'task15_concept_audit' in: tree.
-theirs := EntityCases rc6: cases group: 'task15_concept_audit'.
-c that: 'rc6 ran the cases of the group task15_concept_audit' is: (theirs notNil and: [theirs size = mine size]) equals: true.
+mine := EntityCases run: cases group: 'task15_concept_audit' in: tree only: #('a_replacement_that_breaks_a_structural_rule_over_stored_data_is_refused' 'a_replacement_the_stored_data_satisfies_is_accepted_and_the_rule_binds' 'fixing_the_violators_then_replacing_is_accepted' 'retracting_a_concept_a_structural_rule_reads_is_refused' 'accepting_a_conflicting_concept_a_structural_rule_reads_is_refused' 'a_replacement_over_an_operational_rule_is_accepted_and_reported' 'a_write_of_the_replacing_transaction_before_the_replacement_is_checked_at_commit' 'a_write_of_the_replacing_transaction_after_the_replacement_is_refused').
+theirs := EntityCases rc6: cases group: 'task15_concept_audit' only: #('a_replacement_that_breaks_a_structural_rule_over_stored_data_is_refused' 'a_replacement_the_stored_data_satisfies_is_accepted_and_the_rule_binds' 'fixing_the_violators_then_replacing_is_accepted' 'retracting_a_concept_a_structural_rule_reads_is_refused' 'accepting_a_conflicting_concept_a_structural_rule_reads_is_refused' 'a_replacement_over_an_operational_rule_is_accepted_and_reported' 'a_write_of_the_replacing_transaction_before_the_replacement_is_checked_at_commit' 'a_write_of_the_replacing_transaction_after_the_replacement_is_refused').
+c that: 'rc6 ran the cases of part 1 of 2 of the group task15_concept_audit' is: (theirs notNil and: [theirs size = mine size]) equals: true.
 check value: 'rc6 test_a_replacement_that_breaks_a_structural_rule_over_stored_data_is_refused: every step answers or refuses as rc6''s does'
   value: #('a_replacement_that_breaks_a_structural_rule_over_stored_data_is_refused').
 check value: 'rc6 test_a_replacement_the_stored_data_satisfies_is_accepted_and_the_rule_binds: every step answers or refuses as rc6''s does'
@@ -55,18 +57,4 @@ check value: 'rc6 test_a_write_of_the_replacing_transaction_before_the_replaceme
   value: #('a_write_of_the_replacing_transaction_before_the_replacement_is_checked_at_commit').
 check value: 'rc6 test_a_write_of_the_replacing_transaction_after_the_replacement_is_refused: every step answers or refuses as rc6''s does'
   value: #('a_write_of_the_replacing_transaction_after_the_replacement_is_refused').
-check value: 'rc6 test_a_change_no_structural_rule_reads_runs_no_audit: every step answers or refuses as rc6''s does'
-  value: #('a_change_no_structural_rule_reads_runs_no_audit').
-check value: 'rc6 test_a_promotion_and_a_concept_change_in_one_transaction_are_audited_together: every step answers or refuses as rc6''s does'
-  value: #('a_promotion_and_a_concept_change_in_one_transaction_are_audited_together_promote_first' 'a_promotion_and_a_concept_change_in_one_transaction_are_audited_together_replace_first').
-check value: 'rc6 test_a_promotion_and_a_concept_change_that_together_hold_are_accepted: every step answers or refuses as rc6''s does'
-  value: #('a_promotion_and_a_concept_change_that_together_hold_are_accepted_promote_first' 'a_promotion_and_a_concept_change_that_together_hold_are_accepted_replace_first').
-check value: 'rc6 test_a_replacement_that_fixes_the_concept_lets_a_promotion_through_in_one_transaction: every step answers or refuses as rc6''s does'
-  value: #('a_replacement_that_fixes_the_concept_lets_a_promotion_through_in_one_transaction').
-check value: 'rc6 test_retracting_a_concept_any_rule_reads_is_refused_naming_the_rule: every step answers or refuses as rc6''s does'
-  value: #('retracting_a_concept_any_rule_reads_is_refused_naming_the_rule').
-check value: 'rc6 test_a_violating_entity_reclassified_into_the_type_and_a_promotion_in_one_transaction_are_refused: every step answers or refuses as rc6''s does'
-  value: #('a_violating_entity_reclassified_into_the_type_and_a_promotion_in_one_transaction_are_refused_reclassify_first' 'a_violating_entity_reclassified_into_the_type_and_a_promotion_in_one_transaction_are_refused_promote_first').
-check value: 'rc6 test_an_install_adding_a_structural_rule_and_a_change_of_the_concept_it_reads_are_refused: every step answers or refuses as rc6''s does'
-  value: #('an_install_adding_a_structural_rule_and_a_change_of_the_concept_it_reads_are_refused_install_first' 'an_install_adding_a_structural_rule_and_a_change_of_the_concept_it_reads_are_refused_replace_first').
 c report displayNl.

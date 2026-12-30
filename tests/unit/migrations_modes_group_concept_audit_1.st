@@ -1,6 +1,6 @@
 "EXPECT: ok 1"
 "Task 15's cases (tests/fixtures/migration_cases.json, task15_concept_audit; part 1 of 2 (the cases at positions p with p \\ 2 = 1)) in the group mode, each step
- compared with rc6's (phase 5, Task 15; the standalone mode is concept_audit_write.st). See _task15modes.st."
+ compared with rc6's (phase 5, Task 15; the standalone mode is concept_audit_write.st and _2.st). See _task15modes.st."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_task15modes'.

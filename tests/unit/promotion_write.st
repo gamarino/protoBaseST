@@ -1,4 +1,6 @@
-"EXPECT: ok 36"
+"EXPECT: ok 24"
+"Part 1 of 2 since the fix wave (final review F4: the file ran 263 s alone, over the 250 s a file may take);
+ part 2 is promotion_write_2.st, with the same comparison for the rest of the rc6 tests."
 "Promotion (phase 5, Task 15): proto_db v2.0.0rc6 semantic/session.py promote :1203 (a tighten proposed and
  accepted in one transaction), semantic/migrations.py check_promotable and the commit's audit_transaction :2263 (the
  audit of each tighten over the stored data, outside the root; the report stored with the commit), check_tightened
@@ -23,7 +25,7 @@ c := Check new.
 "The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
  as a skip (semantic_write_gate.st)."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 36 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 24 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -39,9 +41,9 @@ check := [:aLabel :aNames | c that: aLabel
   is: (aNames inject: #() into: [:all :name | all , (caseOf value: name) asArray]) equals: #()].
 
 "=== promotion (crossed; group task15_promotion) ==="
-mine := EntityCases run: cases group: 'task15_promotion' in: tree.
-theirs := EntityCases rc6: cases group: 'task15_promotion'.
-c that: 'rc6 ran the cases of the group task15_promotion' is: (theirs notNil and: [theirs size = mine size]) equals: true.
+mine := EntityCases run: cases group: 'task15_promotion' in: tree only: #('promotion_is_refused_while_a_violation_exists' 'promotion_is_refused_while_an_exception_is_in_force' 'after_promotion_the_rule_refuses_commits' 'promotion_writes_a_proposal_and_its_acceptance' 'the_promoted_rule_is_structural_with_no_level' 'the_promotion_stores_its_audit_report_in_the_same_commit' 'a_structural_rule_admits_no_exception_after_promotion' 'a_structural_rule_is_not_promoted_again' 'an_agent_cannot_promote' 'accepting_a_declared_tighten_runs_the_audit' 'an_agent_proposes_a_tighten_and_a_person_accepts_it' 'a_tighten_only_tightens').
+theirs := EntityCases rc6: cases group: 'task15_promotion' only: #('promotion_is_refused_while_a_violation_exists' 'promotion_is_refused_while_an_exception_is_in_force' 'after_promotion_the_rule_refuses_commits' 'promotion_writes_a_proposal_and_its_acceptance' 'the_promoted_rule_is_structural_with_no_level' 'the_promotion_stores_its_audit_report_in_the_same_commit' 'a_structural_rule_admits_no_exception_after_promotion' 'a_structural_rule_is_not_promoted_again' 'an_agent_cannot_promote' 'accepting_a_declared_tighten_runs_the_audit' 'an_agent_proposes_a_tighten_and_a_person_accepts_it' 'a_tighten_only_tightens').
+c that: 'rc6 ran the cases of part 1 of 2 of the group task15_promotion' is: (theirs notNil and: [theirs size = mine size]) equals: true.
 check value: 'rc6 test_promotion_is_refused_while_a_violation_exists: every step answers or refuses as rc6''s does'
   value: #('promotion_is_refused_while_a_violation_exists').
 check value: 'rc6 test_promotion_is_refused_while_an_exception_is_in_force: every step answers or refuses as rc6''s does'
@@ -66,30 +68,6 @@ check value: 'rc6 test_an_agent_proposes_a_tighten_and_a_person_accepts_it: ever
   value: #('an_agent_proposes_a_tighten_and_a_person_accepts_it').
 check value: 'rc6 test_a_tighten_only_tightens: every step answers or refuses as rc6''s does'
   value: #('a_tighten_only_tightens').
-check value: 'rc6 test_retracting_the_only_exception_and_promoting_in_one_transaction_is_refused: every step answers or refuses as rc6''s does'
-  value: #('retracting_the_only_exception_and_promoting_in_one_transaction_is_refused').
-check value: 'rc6 test_accepting_a_tighten_while_retracting_the_only_exception_is_refused: every step answers or refuses as rc6''s does'
-  value: #('accepting_a_tighten_while_retracting_the_only_exception_is_refused').
-check value: 'rc6 test_an_exempted_entity_that_conforms_still_blocks_promotion_until_the_exception_is_retracted: every step answers or refuses as rc6''s does'
-  value: #('an_exempted_entity_that_conforms_still_blocks_promotion_until_the_exception_is_retracted').
-check value: 'rc6 test_a_violation_written_by_the_promoting_transaction_is_refused_at_commit: every step answers or refuses as rc6''s does'
-  value: #('a_violation_written_by_the_promoting_transaction_is_refused_at_commit').
-check value: 'rc6 test_a_violation_written_after_the_promotion_in_the_same_transaction_is_refused: every step answers or refuses as rc6''s does'
-  value: #('a_violation_written_after_the_promotion_in_the_same_transaction_is_refused').
-check value: 'rc6 test_a_promoted_rule_over_a_renamed_field_refuses_commits: every step answers or refuses as rc6''s does'
-  value: #('a_promoted_rule_over_a_renamed_field_refuses_commits').
-check value: 'rc6 test_promotion_needs_a_reason: every step answers or refuses as rc6''s does'
-  value: #('promotion_needs_a_reason').
-check value: 'rc6 test_an_unknown_rule_is_not_promoted: every step answers or refuses as rc6''s does'
-  value: #('an_unknown_rule_is_not_promoted').
-check value: 'rc6 test_a_field_promotion_is_refused_while_an_entity_lacks_it: every step answers or refuses as rc6''s does'
-  value: #('a_field_promotion_is_refused_while_an_entity_lacks_it').
-check value: 'rc6 test_a_field_promotion_makes_the_field_required: every step answers or refuses as rc6''s does'
-  value: #('a_field_promotion_makes_the_field_required').
-check value: 'rc6 test_a_field_promotion_sees_an_entity_reclassified_from_another_cell_type: every step answers or refuses as rc6''s does'
-  value: #('a_field_promotion_sees_an_entity_reclassified_from_another_cell_type').
-check value: 'rc6 test_a_field_written_without_value_by_the_promoting_transaction_is_refused_at_commit: every step answers or refuses as rc6''s does'
-  value: #('a_field_written_without_value_by_the_promoting_transaction_is_refused_at_commit').
 
 "=== value types (crossed; group task15_value_types) ==="
 mine := EntityCases run: cases group: 'task15_value_types' in: tree.

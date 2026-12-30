@@ -319,7 +319,7 @@ explicit.
   exception against a data write, two violating writes) use two transactions and are crossed as rc6's
   (`tests/unit/rules_reports.st`, and in group and cluster mode `rules_reports_group_*.st`,
   `rules_reports_cluster_*.st`). The four rows whose world accepts a data extension are crossed since Task 15
-  (`tests/unit/concept_audit_write.st`, `tests/unit/data_modules_write.st`).
+  (`tests/unit/concept_audit_write.st` and `concept_audit_write_2.st`, `tests/unit/data_modules_write.st`).
   *Entity types as data* (Task 14; decisions D110, P5-14 to P5-17, P5-24, P5-41): `proposeType:...`,
   `reclassify:as:` and the five statement operations of `data_type` pass, with rc6's checks and texts. They deviate
   from rc6 in three places. *No record class* (G3, P5-15): rc6 builds a Python class for a data type from the catalog

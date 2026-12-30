@@ -7,7 +7,9 @@
 #   n/a       <one of the caller's n/a reasons>  <reason of at least six words>
 # The check fails on a function without a row, a row for a function the tag does not have, a
 # duplicate row, a malformed row, a missing file or a label that is not a whole check label of its
-# file; it prints the counts and the deferred rows by task. CHECKLIST_FINAL=1 makes every deferred
+# file (a .st file's labels include those of the helpers it imports from its own directory, the
+# files `Import from: '_name'` names, whose rows it runs: registry_install_concurrency{,_cluster}.st
+# over _install_concurrency.st since the fix wave's split, final review F4); it prints the counts and the deferred rows by task. CHECKLIST_FINAL=1 makes every deferred
 # row an error, except a row deferred to one of the named tasks CHECKLIST_FINAL_EXEMPT lists (space
 # separated: a later phase of the programme, which the final check of this one leaves deferred). The
 # protoBase checkout is only read (git show, ls-tree).
@@ -162,7 +164,14 @@ else:
                 continue
             if path not in texts:
                 text = open(path, encoding="utf-8").read()
-                texts[path] = sh_labels_of(text) if a.endswith(".sh") else labels_of(text)
+                if a.endswith(".sh"):
+                    texts[path] = sh_labels_of(text)
+                else:
+                    texts[path] = labels_of(text)
+                    for helper in re.findall(r"^Import from: '(_[A-Za-z0-9_]+)'\.", text, re.M):
+                        hp = os.path.join(os.path.dirname(path), helper + ".st")
+                        if os.path.isfile(hp):
+                            texts[path] = texts[path] | labels_of(open(hp, encoding="utf-8").read())
             if b not in texts[path]:
                 errors.append("%s: %s: %r is not a check label of %s" % (where, key, b, a))
                 continue

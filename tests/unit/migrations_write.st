@@ -1,4 +1,6 @@
-"EXPECT: ok 42"
+"EXPECT: ok 22"
+"Part 1 of 2 since the fix wave (final review F4: the file ran 282 s alone, over the 250 s a file may take);
+ part 2 is migrations_write_2.st (the groups task15_names, task15_uml and task15_relationship_rules)."
 "Migrations, perennial names and the catalog changes a migration makes (phase 5, Task 15): proto_db v2.0.0rc6
  semantic/migrations.py declared :1004 with check_declarable :1086 and the op checks (relax, tighten,
  attribute_to_role, relation_to_relationship, promote_note), check_free_name :2141 (E3, perennial names), the closed
@@ -46,7 +48,7 @@ c that: 'the migration cases hold the pinned count and SHA-256'
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   c report = 'ok 1' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 41 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 21 checks not run' displayNl.
   Smalltalk exit: 0].
 caseOf := [:name | | a b |
   a := mine detect: [:each | each first = name] ifNone: [{ name. #() }].
@@ -88,55 +90,6 @@ check value: 'rc6 test_a_write_racing_the_acceptance_conflicts_and_its_retry_wri
   value: #('a_write_racing_the_acceptance_conflicts_and_its_retry_writes_the_new_shape').
 check value: 'rc6 test_a_renamed_indexed_field_is_read_by_its_new_name: every step answers or refuses as rc6''s does'
   value: #('a_renamed_indexed_field_is_read_by_its_new_name').
-
-"=== names, data types and kinds (crossed; group task15_names) ==="
-mine := EntityCases run: cases group: 'task15_names' in: tree.
-theirs := EntityCases rc6: cases group: 'task15_names'.
-c that: 'rc6 ran the cases of the group task15_names' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-check value: 'rc6 test_one_transaction_with_the_concept_and_a_data_extension_of_its_name_is_refused: every step answers or refuses as rc6''s does'
-  value: #('one_transaction_with_the_concept_and_a_data_extension_of_its_name_is_refused_concept_first' 'one_transaction_with_the_concept_and_a_data_extension_of_its_name_is_refused_extension_first').
-check value: 'rc6 test_a_data_extension_of_a_supertype_cannot_take_the_name_of_a_subtypes_concept: every step answers or refuses as rc6''s does'
-  value: #('a_data_extension_of_a_supertype_cannot_take_the_name_of_a_subtypes_concept').
-check value: 'rc6 test_a_later_data_extension_of_a_data_type_adds_no_required_field: every step answers or refuses as rc6''s does'
-  value: #('a_later_data_extension_of_a_data_type_adds_no_required_field').
-check value: 'rc6 test_a_retired_type_name_is_perennial_and_no_supertype: every step answers or refuses as rc6''s does'
-  value: #('a_retired_type_name_is_perennial_and_no_supertype').
-check value: 'a_space_view_gives_a_retired_data_type_its_supertypes, a case of protoBaseST''s own (Task 15 fix round 1: a space''s view of a data type retired after a version the process read): every step answers or refuses as rc6''s does'
-  value: #('a_space_view_gives_a_retired_data_type_its_supertypes').
-check value: 'rc6 test_a_data_module_computed_attribute_over_a_float_field_is_refused: every step answers or refuses as rc6''s does'
-  value: #('a_data_module_computed_attribute_over_a_float_field_is_refused').
-check value: 'E3 for a data type''s element and an attribute_to_role''s role named with the alias a rename left (rc6 check_declarable, a perennial name; fix wave, ledger line 238): every step answers or refuses as rc6''s does'
-  value: #('a_data_type_element_cannot_take_a_renamed_alias' 'an_attribute_to_role_cannot_take_a_renamed_alias').
-check value: 'rc6 test_a_relation_cannot_become_an_identified_relationship_by_migration: every step answers or refuses as rc6''s does'
-  value: #('a_relation_cannot_become_an_identified_relationship_by_migration').
-
-"=== UML additions (crossed; group task15_uml) ==="
-mine := EntityCases run: cases group: 'task15_uml' in: tree.
-theirs := EntityCases rc6: cases group: 'task15_uml'.
-c that: 'rc6 ran the cases of the group task15_uml' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-check value: 'rc6 test_the_audited_way_installs_the_rule_operational_fixes_the_data_and_promotes_it: every step answers or refuses as rc6''s does'
-  value: #('the_audited_way_installs_the_rule_operational_fixes_the_data_and_promotes_it').
-check value: 'rc6 test_a_data_module_cannot_add_the_additions: every step answers or refuses as rc6''s does'
-  value: #('a_data_module_cannot_add_the_additions').
-check value: 'rc6 test_a_data_module_cannot_declare_a_lifecycle: every step answers or refuses as rc6''s does'
-  value: #('a_data_module_cannot_declare_a_lifecycle').
-
-"=== relationship rules (crossed; group task15_relationship_rules) ==="
-mine := EntityCases run: cases group: 'task15_relationship_rules' in: tree.
-theirs := EntityCases rc6: cases group: 'task15_relationship_rules'.
-c that: 'rc6 ran the cases of the group task15_relationship_rules' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-check value: 'rc6 test_unrelate_by_version_after_a_rename_of_the_relationship: every step answers or refuses as rc6''s does'
-  value: #('unrelate_by_version_after_a_rename_of_the_relationship').
-check value: 'rc6 test_an_intent_unrelates_atoms_read_through_a_migration: every step answers or refuses as rc6''s does'
-  value: #('an_intent_unrelates_atoms_read_through_a_migration').
-check value: 'rc6 test_a_stored_relationship_invariant_is_enforced_by_an_audited_promotion: every step answers or refuses as rc6''s does'
-  value: #('a_stored_relationship_invariant_is_enforced_by_an_audited_promotion').
-check value: 'rc6 test_a_promotion_binds_the_atoms_its_own_transaction_relates: every step answers or refuses as rc6''s does'
-  value: #('a_promotion_binds_the_atoms_its_own_transaction_relates').
-check value: 'rc6 test_a_concurrent_violating_relate_conflicts_the_promotion: every step answers or refuses as rc6''s does'
-  value: #('a_concurrent_violating_relate_conflicts_the_promotion').
-check value: 'rc6 test_a_warned_relationship_rule_reads_as_described_and_a_promotion_audits_it: every step answers or refuses as rc6''s does'
-  value: #('a_warned_relationship_rule_reads_as_described_and_a_promotion_audits_it').
 
 "=== what protoBaseST checks alone ==="
 "rc6 test_a_conversion_never_runs_with_the_space_root_held, test_a_version_7_reader_refuses_a_space_with_a_migration

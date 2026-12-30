@@ -1,4 +1,4 @@
-"EXPECT: ok 15"
+"EXPECT: ok 16"
 "The statements a commit stores, stamped under the space root (phase 5, Task 13; Review Focus 5; proto_db v2.0.0rc6
  transactions.py _merged_semantic_catalog :4136-4185): each pending statement of a transaction becomes a Statement
  record of __semanticStatements with transaction the version the commit makes, sequence its position in the
@@ -46,12 +46,12 @@ StampCommitter >> commit: aTransaction
 "The group and cluster mode runners are _task13modes.st's."
 
 | c scratch tree cases json rc6Lines stampsOf recomposed write ann bea expected group kit space outcomes theirs mine
-  modes crossed |
+  modes crossed own ownDir |
 c := Check new.
 "Every check here crosses rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line
  'SKIP: ...' as a skip (the repository's convention, semantic_write_gate.st)."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 15 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 16 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -85,11 +85,19 @@ write := [:aSpace | | dbs proposals |
     s accept: (proposals at: i).
     s propose: 'example' about: 'acme.sales.Order' value: (PBItemMap new at: 'en' put: 'Order 7'; yourself).
     t] }].
-"rc6's stamps of a database the write made: [transaction, sequence, attribution, status] of its three statements."
-expected := [:aDatabase :anAttribution | {
-  { 2. 0. Dictionary new at: 'agent' put: 'ann'; yourself. 'proposed' }.
-  { 3. 0. anAttribution. 'accepted' }.
-  { 3. 1. anAttribution. 'proposed' } }].
+"rc6's stamps of a database the write made: [transaction, sequence, attribution, status] of its three statements,
+ as rc6's own commits of the same writes give them (tests/interop/py_rc6_statement_stamp_writes.py writes them into a
+ new space, which rc6 then reads as it reads protoBaseST's; ledger line 186: they were written here by hand)."
+ownDir := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/statement-stamping-rc6.XXXXXX' }) output trimSeparators.
+own := (OSProcess run: 'bash' arguments: { '-c'.
+    'source ../interop/env_rc6.sh && PYTHONPATH="$PYTHONPATH_RC6" PYTHONDONTWRITEBYTECODE=1 "$PY_RC6" ../interop/py_rc6_statement_stamp_writes.py ' , ownDir }) exitCode = 0
+  ifTrue: [stampsOf value: ownDir] ifFalse: [#()].
+c that: 'rc6 writes the same statements itself, into both databases, each with three statements'
+  is: (own collect: [:d | { d at: 'database' ifAbsent: [d]. (d at: 'statements' ifAbsent: [#()]) size }]) asArray
+  equals: #(#('d1' 3) #('d2' 3)).
+expected := [:aDatabase | | mine |
+  mine := own detect: [:d | (d at: 'database' ifAbsent: [nil]) = aDatabase] ifNone: [nil].
+  mine isNil ifTrue: [nil] ifFalse: [(mine at: 'statements') collect: [:st | { st at: 2. st at: 3. st at: 4. st at: 5 }]]].
 
 "=== the group mode: both transactions decided in one round ==="
 group := tree , '/group'.
@@ -113,8 +121,7 @@ space := StampSpace storage: (PBFileStorage path: group).
       equals: #('d1' 'd2').
     c that: 'group mode: rc6 reads each statement stamped with the version, the position and the attribution of its commit'
       is: (read collect: [:d | (d at: 'statements') collect: [:st | { st at: 2. st at: 3. st at: 4. st at: 5 }]]) asArray
-      equals: { expected value: 'd1' value: (Dictionary new at: 'agent' put: 'ann'; yourself).
-        expected value: 'd2' value: (Dictionary new at: 'activity' put: 'review'; at: 'agent' put: 'bea'; yourself) }.
+      equals: { expected value: 'd1'. expected value: 'd2' }.
     c that: 'group mode: the acceptance supersedes the proposal, and the version 3 commit carries its attribution'
       is: (read collect: [:d | { (((d at: 'statements') at: 2) at: 6) = (((d at: 'statements') at: 1) at: 1).
         ((d at: 'history') at: 4) at: 2 }]) asArray
@@ -149,8 +156,7 @@ kit openAll.
       equals: #('d1' 'd2').
     c that: 'cluster mode: rc6 reads each statement stamped with the version, the position and the attribution of its commit'
       is: (read collect: [:d | (d at: 'statements') collect: [:st | { st at: 2. st at: 3. st at: 4. st at: 5 }]]) asArray
-      equals: { expected value: 'd1' value: (Dictionary new at: 'agent' put: 'ann'; yourself).
-        expected value: 'd2' value: (Dictionary new at: 'activity' put: 'review'; at: 'agent' put: 'bea'; yourself) }.
+      equals: { expected value: 'd1'. expected value: 'd2' }.
     c that: 'cluster mode: rc6 recomposes every version''s catalog from its modules and statements to the stored bytes'
       is: (recomposed value: tree , '/cluster') first equals: 0] value.
 

@@ -53,9 +53,10 @@ towards 0.7.0. Entries are per task, newest first.
     says why that half has nothing to invalidate either.
   - F3: seven cluster-kit tests whose assertions are about results run on the held node clock
     (`CommitKit heldClockOptions`): `cluster_round_abandon.st`, `cluster_coordinator_public.st`,
-    `cluster_preconditions.st`, `linked_collections.st`, `purity_under_root.st`, `registry_install_concurrency.st` and
-    `idx_merge_extractor.st` (c). The others keep the real clock, each for a recorded reason (a lease that must end, a
-    restart, or an assertion about a permission's end); the audit is in the fix-wave report.
+    `cluster_preconditions.st`, `linked_collections.st`, `purity_under_root.st`, `registry_install_concurrency.st` (now
+    `_install_concurrency.st`) and `idx_merge_extractor.st` (c). The others keep the real clock, each for a recorded
+    reason (a lease that must end, a restart, or an assertion about a permission's end); the audit is in the fix-wave
+    report.
   - F6: the spaces of the model programs that declare their modules inside the program (m07_1, m07_x, m08_4) are
     answered on both sides. `_st_rc6_semantic_replay.st` takes extra module files (a fourth argument;
     `st_semantic_to_py.sh` passes `$ST_EXTRA_MODULES`), and `tests/interop/model_modules/` ships the Smalltalk
@@ -99,7 +100,16 @@ towards 0.7.0. Entries are per task, newest first.
     and the pins of `refusal_audit_cases.json` are new. `_semantic_serial_model.st` is `_credit_experiment.st`, the
     file's content; `pending_calls_{group,cluster}.st` are retired (the replays are the one run per mode). Docs:
     decisions P5-26, P5-41, P5-42, P5-43, P5-44, P5-45 and P5-46, not-done.md, reference.md, the glossary, G6.md and
-    the M2, M7, M9, M10 and M12 tutorial chapters corrected where they had drifted.
+    the M2, M7, M9, M10 and M12 tutorial chapters corrected where they had drifted. `statement_stamping.st` takes
+    the stamps it expects from rc6's own commits of the same writes (`tests/interop/py_rc6_statement_stamp_writes.py`).
+  - F4: every test file that ran over about 250 s alone is split, `RUN_TIMEOUT` unchanged (600 s). Alone, in runner
+    mode, on 0.19.3: `concept_audit_write.st` 306 s, now 134 s and `concept_audit_write_2.st` 167 s;
+    `serializability.st` 279 s, now 94 s and `serializability_delta.st` 166 s; `migrations_write.st` 282 s, now 151 s
+    and `migrations_write_2.st` 134 s; `promotion_write.st` 263 s, now 158 s and `promotion_write_2.st` 94 s;
+    `registry_install_concurrency.st` 276 s, now 136 s (standalone and group) and
+    `registry_install_concurrency_cluster.st` 87 s, both over the rows of `_install_concurrency.st`; `backfill.st`
+    269 s, now 187 s and `backfill_notes.st` 70 s; the refusal crossing runs in 20 parts (part 1: 162 s). The five
+    `rc6_semantic_replay_part*.sh` take 179, 184, 204, 197 and 195 s. The checklist rows follow their checks.
 
 - **Two cluster tests hung under machine load** (phase 5, Task 23; decision P5-49). Test code only, no change under
   `src/`. (a) `CommitKit heldClockOptions` (`tests/unit/_cluster_commit.st`), the held node clock of the cluster-mode

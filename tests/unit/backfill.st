@@ -1,9 +1,9 @@
-"EXPECT: ok 19"
+"EXPECT: ok 11"
 "Backfill and dry run (phase 5, Task 15): proto_db v2.0.0rc6 semantic/migrations.py backfill_batch :1812,
  backfill :1849 (one commit per batch, a cursor held by the call, the state replaced by the acceptance policy),
  check_nothing_left (complete only when nothing is left to convert), dry_run :1947 (writes nothing, records no
- precondition), and the fallible conversions audited at acceptance (audit_transaction :2263); notes promoted to a field
- (promote_note).
+ precondition), and the fallible conversions audited at acceptance (audit_transaction :2263). Notes promoted to a
+ field (promote_note) are backfill_notes.st since the fix wave (final review F4: this file ran 269 s alone).
  Each case of tests/fixtures/migration_cases.json runs on both sides (tests/unit/_entitycases.st and
  tests/interop/py_rc6_entity_writes.py) and every step's outcome (an answer, or a refusal's class and text) is
  compared exactly with rc6's; a check names the rc6 test the cases transcribe (a parametrized test is one case per
@@ -12,9 +12,7 @@
  The groups:
    task15_backfill     test_semantic_backfill.py, its first third (backfill_b.st and backfill_c.st the others): an interrupted
                        backfill resumes, idempotence, the acceptance policy, a batch conflicting with a concurrent
-                       change, a batch's reads, completion
-   task15_notes        test_semantic_notes.py rows: a perennial name is no note, a read converted by a note, a
-                       promote_note migration written, backfilled, refused and dry run"
+                       change, a batch's reads, completion"
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: '_entitycases'.
@@ -24,7 +22,7 @@ c := Check new.
 "The cases cross rc6's answers: without the rc6 venv nothing is run, and the runner counts the last line 'SKIP: ...'
  as a skip (semantic_write_gate.st)."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 19 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 11 checks not run' displayNl.
   Smalltalk exit: 0].
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -64,22 +62,4 @@ check value: 'rc6 test_a_dry_run_reports_the_failures: every step answers or ref
 check value: 'rc6 test_a_migration_whose_conversion_fails_is_not_accepted: every step answers or refuses as rc6''s does'
   value: #('a_migration_whose_conversion_fails_is_not_accepted').
 
-"=== notes promoted to fields (crossed; group task15_notes) ==="
-mine := EntityCases run: cases group: 'task15_notes' in: tree.
-theirs := EntityCases rc6: cases group: 'task15_notes'.
-c that: 'rc6 ran the cases of the group task15_notes' is: (theirs notNil and: [theirs size = mine size]) equals: true.
-check value: 'rc6 test_a_name_a_migration_made_perennial_is_no_note: every step answers or refuses as rc6''s does'
-  value: #('a_name_a_migration_made_perennial_is_no_note').
-check value: 'rc6 test_a_read_converted_by_a_note_conflicts_with_a_change_of_the_notes: every step answers or refuses as rc6''s does'
-  value: #('a_read_converted_by_a_note_conflicts_with_a_change_of_the_notes').
-check value: 'rc6 test_a_write_after_the_promotion_stores_the_field_and_keeps_the_note: every step answers or refuses as rc6''s does'
-  value: #('a_write_after_the_promotion_stores_the_field_and_keeps_the_note').
-check value: 'rc6 test_a_backfill_writes_the_field_leaves_the_note_and_completes: every step answers or refuses as rc6''s does'
-  value: #('a_backfill_writes_the_field_leaves_the_note_and_completes').
-check value: 'rc6 test_a_note_of_another_kind_is_refused_on_read_and_reported_by_a_dry_run: every step answers or refuses as rc6''s does'
-  value: #('a_note_of_another_kind_is_refused_on_read_and_reported_by_a_dry_run').
-check value: 'rc6 test_a_promotion_takes_a_stored_field: every step answers or refuses as rc6''s does'
-  value: #('a_promotion_takes_a_stored_field').
-check value: 'rc6 test_a_promotion_conversion_reads_the_note_and_constants_only: every step answers or refuses as rc6''s does'
-  value: #('a_promotion_conversion_reads_the_note_and_constants_only').
 c report displayNl.

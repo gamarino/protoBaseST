@@ -1,4 +1,6 @@
-"EXPECT: ok 14"
+"EXPECT: ok 9"
+"Part 1 of 2 since the fix wave (final review F4: the file ran 279 s alone, over the 250 s a file may take): the
+ delta-verification runs (rc6 test_serializability_with_delta_verification) are serializability_delta.st."
 "The serializability checker over the closed set of operations (phase 4, Task 16): the port of proto_db's
  tests/concurrency/test_serializability.py at v2.0.0rc6 (spec section 12 item 2), over the model of
  _serial_model.st and the runs of _serial_runs.st. Four actors run randomly generated programs (seed 20261124,
@@ -66,22 +68,6 @@ c that: 'rc6 test_serializability_over_the_closed_operation_set: range reads and
   equals: #(true true true true).
 c that: 'rc6 test_serializability_over_the_closed_operation_set: the index extractor ran, never with the space root held (P-C)'
   is: { (r at: #extractor) first > 0. (r at: #extractor) last } equals: #(true 0).
-
-"rc6 test_serializability_with_delta_verification[published]"
-r := run value: 'serializability with delta verification (published R0)' value: SerialRun mix value: true value: false.
-c that: 'rc6 test_serializability_with_delta_verification, published R0: serializable, the delta validation agreeing with the full one'
-  is: (r at: #failure) equals: nil.
-c that: 'rc6 test_serializability_with_delta_verification, published R0: the extractor never ran with the space root held (P-C)'
-  is: (r at: #extractor) last equals: 0.
-
-"rc6 test_serializability_with_delta_verification[stale]"
-r := run value: 'serializability with delta verification (stale R0)' value: SerialRun mix value: true value: true.
-c that: 'rc6 test_serializability_with_delta_verification, stale R0: serializable, the delta validation agreeing with the full one'
-  is: (r at: #failure) equals: nil.
-c that: 'rc6 test_serializability_with_delta_verification, stale R0: pre-passes forced onto their snapshot and delta validations under the root'
-  is: { (r at: #forced) > 0. (r at: #deltaChecks) > 0 } equals: #(true true).
-c that: 'rc6 test_serializability_with_delta_verification, stale R0: the extractor never ran with the space root held (P-C)'
-  is: (r at: #extractor) last equals: 0.
 
 "rc6 test_checker_rejects_a_lost_update: the checker itself; two increments of one cell that both read the same
  value (a lost update) are not serializable in any order."
