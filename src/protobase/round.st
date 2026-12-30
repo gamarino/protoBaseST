@@ -293,7 +293,7 @@ PBRoundRunner >> closeRound
 
 "The persister's write of aLabeledRoot (cluster/persister.st): the tier's persist: (true, false or
  #busy), made on this actor, the one that makes every other write of the node's storage (the
- round's pushAtom: and flushSegment), so the root lock persist: takes and releases never overlaps
+ round's pushes, PBFileStorage >> _pushAtom:saving:state:, and flushSegment), so the root lock persist: takes and releases never overlaps
  them (Task 21 review I1). PBValidationError without a coordinator."
 PBRoundRunner >> persist: aLabeledRoot
   cluster isNil ifTrue: [^ PBValidationError signal: 'PBRoundRunner persist: needs a space with a coordinator'].

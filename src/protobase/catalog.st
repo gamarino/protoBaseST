@@ -42,8 +42,8 @@ checks of IntentRecord, Statement, ValidationReport and Migration):
 new is withFields: #() (a type with required fields refuses it; PBModuleList new has no module). A
 record is immutable: with:value: is PBUserError, the text of rc6's _Immutable (<Name> is immutable;
 cannot set '<field>'). Saving one writes its record at its format (PBAtom >> _saveInto:,
-PBAtomEnvelope >> formatVersion), in a segment of that version or above (PBFileStorage >> pushAtom:,
-rc6 ruling R151).
+PBAtomEnvelope >> formatVersion), in a segment of that version or above (PBFileStorage >>
+_pushAtom:saving:state:, rc6 ruling R151).
 
 The registry roots are read as registry state (rc6 parity phase 2, Task 6; registry.py:1034-1138):
 PBModuleList >> entries and names, PBRegistryCatalog >> at: and names check what they answer, and

@@ -58,7 +58,12 @@ storage)'; ProtoBase FileStorage push_atom, flush and publish_root):
                                         refers to, dependents first (PBAtom >>
                                         _saveInto:), and answers its pointer
   aStorage pushAtom: aPBAtomEnvelope    appends one ATOM record to the owned
-                                        segment and answers its PBAtomPointer
+                                        segment and answers its PBAtomPointer;
+                                        a save pushes through
+                                        _pushAtom:saving:state:, which also
+                                        publishes the atom's place and caches
+                                        the record (a subclass that observes
+                                        or gates writes overrides that one)
   aStorage flushSegment                 makes the owned segments durable (sync)
   aStorage currentSegment               the 16 bytes of the segment receiving
                                         records, or nil
@@ -383,8 +388,9 @@ PBSegmentWriter >> printOn: aStream
  records; sealed over an Array of the segments rolled away from that are not
  synced yet; failed over nil or the text of the write failure that ended
  writing; rootLock over nil or the open BinaryFile of space.lock whose OS lock
- this storage holds."
-Object subclass: #PBFileStorage instanceVariableNames: 'directory segmentMax readers state writer sealed failed rootLock lastPush atomCache clusterMode writtenVersion'.
+ this storage holds; lastRootPush over nil or { pointer. payload } of the
+ SpaceRoot record this storage pushed last (_checkRootRecordAt:)."
+Object subclass: #PBFileStorage instanceVariableNames: 'directory segmentMax readers state writer sealed failed rootLock lastRootPush atomCache clusterMode writtenVersion'.
 
 PBFileStorage class >> rootFileName
   ^ 'space.root'.
@@ -498,7 +504,7 @@ PBFileStorage >> _setDirectory: aFileReference segmentMaxBytes: anInteger atomCa
   sealed := Atom on: #().
   failed := Atom on: nil.
   rootLock := Atom on: nil.
-  lastPush := Atom on: nil.
+  lastRootPush := Atom on: nil.
   writtenVersion := Atom on: PBFormat writeVersion.
   atomCache := _PBAtomCache entries: cacheEntries bytes: cacheBytes.
   ^ self.
@@ -775,10 +781,10 @@ PBFileStorage >> _pushAtom: anEnvelope saving: anAtomOrNil state: aStateOrNil
     self _stopIfCloseRequested: 'before appending a record'.
     offset := self _write: [w append: record] what: 'appending a record to the segment ' , w segmentHex.
     appended := PBAtomPointer segment: w segment offset: offset.
-    "What replaceRoot: needs of this push (_checkRootRecordAt:): the payload of a
-     SpaceRoot (kept for a SpaceRoot only)."
-    lastPush swap: [:previous | { appended.
-      (tag = self class _spaceRootWriterTag) ifTrue: [payload] ifFalse: [nil] }].
+    "What replaceRoot: needs of a SpaceRoot's push (_checkRootRecordAt:): its
+     pointer and payload. No other push keeps anything past this method."
+    tag = self class _spaceRootWriterTag ifTrue: [
+      lastRootPush swap: [:previous | { appended. payload }]].
     appended].
   anAtomOrNil isNil ifFalse: [
     (anAtomOrNil _publishPlaceAt: ptr in: self) ifTrue: [
@@ -988,10 +994,11 @@ PBFileStorage >> _clusterReasonAt: aRootRecord
   ^ 'its SpaceRoot at ' , aRootRecord pointer printString , ' carries the cluster_term ' , term printString.
 
 "Refuses (PBCorruptionError) a pointer that is not a valid SpaceRoot record
- (replaceRoot:). The SpaceRoot this storage pushed last is checked by reading
- it back, its framing and CRC verified (PBSegmentReader >> recordAt:, ProtoBase
- publish_root's _fetch_record), and comparing its payload with the bytes
- encoded from its envelope. Those bytes passed every check a decode makes
+ (replaceRoot:). The SpaceRoot this storage pushed last (lastRootPush, which
+ only the push of a SpaceRoot record swaps: a record pushed after it does not
+ change it) is checked by reading it back, its framing and CRC verified
+ (PBSegmentReader >> recordAt:, ProtoBase publish_root's _fetch_record), and
+ comparing its payload with the bytes encoded from its envelope. Those bytes passed every check a decode makes
  (PBAtomEnvelope >> encode: the attribute names, each value as a writer must
  write it, the tag in its canonical form, a 16-byte oid, the map t, oid, s),
  so a decode of them could only refuse what the disk changed, which the CRC
@@ -999,8 +1006,8 @@ PBFileStorage >> _clusterReasonAt: aRootRecord
  SpaceRoot (loadAt:expecting:)."
 PBFileStorage >> _checkRootRecordAt: aPointer
   | last record |
-  last := lastPush value.
-  ((last notNil and: [(last at: 2) notNil]) and: [(last at: 1) = aPointer])
+  last := lastRootPush value.
+  (last notNil and: [(last at: 1) = aPointer])
     ifFalse: [^ self loadAt: aPointer expecting: self class spaceRootTag].
   record := self recordAt: aPointer.
   ((record at: 1) isAtom and: [(record at: 2) = (last at: 2)]) ifFalse: [

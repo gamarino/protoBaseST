@@ -633,7 +633,7 @@ PBAtomEnvelope >> _pbFieldAt: anIndex over: aSlotArray
  (PBAtomEnvelope _nameProblem:, PBCodec wireOf:atomRef:for:): a name or a value that cannot be written is
  refused here, before anything is written, with the text of tag:oid:state:. Every format is written:
  the record's version is formatVersion, and the storage writes it into a segment of that version or
- above (PBFileStorage >> pushAtom:)."
+ above (PBFileStorage >> _pushAtom:saving:state:)."
 PBAtomEnvelope >> encode
   | writtenTag wireState ref ks |
   writtenTag := PBTypeRegistry writerTag: tag.

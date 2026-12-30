@@ -7,6 +7,15 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **The push facts stay in the save** (Task 5, sites S17 and S3). A save pushes through the storage-internal
+  `_pushAtom:saving:state:`, which appends the record, publishes the atom's place (`PBAtom >> _publishPlaceAt:in:`)
+  and, for the save that won, inserts the record into the atom cache (`_cacheSaved:state:at:tag:size:`, formerly
+  `_pbSaved:state:at:`) with the pointer, tag and size it holds; `pushAtom:` keeps its contract and runs through it.
+  Only a SpaceRoot's push is kept for `replaceRoot:` (`lastRootPush`, V-5, V-20). A storage subclass that counts,
+  traces or gates writes overrides `_pushAtom:saving:state:` (the test storages and the births probe moved to it).
+  S3 needs no change: the save and root-build path already builds one state per saved atom (V-19). From 41.00 to
+  40.00 entries per save of a fresh one-field atom; seeded bench `4commit` total over 10 commits: 24287 to 24071 (22
+  entries per commit); the other phases and the pushes (226) are unchanged.
 - **The record header is built by ByteArray concatenation** (Task 4, site S13). `PBRecordHeader
   encodeKind:payload:` and `PBRootRecord >> encode` write their u32 fields with the new `_PBFrame u32le:`, over one
   table of the 256 one-byte ByteArrays that `_PBOidPool` also reads; `_PBFrame u32:on:` is removed (V-18). Same

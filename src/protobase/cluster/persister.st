@@ -11,10 +11,10 @@ commit path, by one persister per space of a node.
                   double answering readPersisted and persist:). aWriter is the actor that makes
                   every storage write of the node (the space's round runner, round.st): the
                   persister never calls aTier persist: itself, it sends aWriter persist:, so the
-                  root lock taken and released by persist: never overlaps a pushAtom: or a
-                  flushSegment of the same storage (Task 21 review I1: the storage takes no lock
-                  to serialise its writes, and the root lock is per storage object and not
-                  re-entrant). Answers the persister: an object whose state is in Atoms, with a
+                  root lock taken and released by persist: never overlaps a push (pushAtom:, a
+                  save's _pushAtom:saving:state:) or a flushSegment of the same storage (Task 21
+                  review I1: the storage takes no lock to serialise its writes, and the root lock
+                  is per storage object and not re-entrant). Answers the persister: an object whose state is in Atoms, with a
                   low band actor (asLowPriorityActor) that runs every pass. The interval and the
                   lag are the coordinator's persistInterval and persistLag.
   aPersister start          posts the first pass (a Future)

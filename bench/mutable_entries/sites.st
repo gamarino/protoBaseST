@@ -77,6 +77,27 @@ Sites class >> recordHeader
     ifFalse: [^ Error signal: 'record-header: unexpected record'].
   ^ self.
 
+"A save of a fresh one-node atom (S17, the push facts kept in the save): 100 PBObjects of one field, built and
+ given their oids before the mark, each saved into a new PBFileStorage as a new record (walk, record, push, place
+ and cache insertion)."
+Sites class >> pushAndCache
+  | dir st atoms ptrs |
+  dir := (OSProcess run: 'mktemp' arguments: { '-d'. '../out/mutable_entries/push-and-cache.XXXXXX' }) output trimSeparators.
+  st := PBFileStorage path: dir , '/space'.
+  atoms := Array new: 100.
+  1 to: 100 do: [:k | atoms at: k put: (PBObject withAll: { 'n' -> k })].
+  1 to: 100 do: [:k | (atoms at: k) oid].
+  ptrs := Array new: 100.
+  st save: (PBObject withAll: { 'n' -> 0 }).
+  Smalltalk getenv: 'PBMARK_site-push-and-cache'.
+  1 to: 100 do: [:k | ptrs at: k put: (st save: (atoms at: k))].
+  Smalltalk getenv: 'PBMARK_9end'.
+  ((1 to: 100) allSatisfy: [:k | ((PBObject unloadedAt: (ptrs at: k) storage: st) stateAt: 'n') = k])
+    ifFalse: [^ Error signal: 'push-and-cache: a saved record does not load back'].
+  st atomCacheSize >= 100 ifFalse: [^ Error signal: 'push-and-cache: the saves were not cached'].
+  st close.
+  ^ self.
+
 args := Smalltalk arguments.
 name := args first.
 name = 'calibrate-brace'
@@ -90,5 +111,8 @@ name = 'calibrate-brace'
           ifFalse: [
             name = 'record-header'
               ifTrue: [Sites recordHeader]
-              ifFalse: [Error signal: 'sites.st: no section ' , name]]]].
+              ifFalse: [
+                name = 'push-and-cache'
+                  ifTrue: [Sites pushAndCache]
+                  ifFalse: [Error signal: 'sites.st: no section ' , name]]]]].
 ('sites ok ' , name) displayNl.
