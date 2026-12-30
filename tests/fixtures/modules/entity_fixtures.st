@@ -243,8 +243,10 @@ EwCodeBoxPlain class >> label_of ^ 'v2'.
  and the 65 chain modules, compiled once when it is made, so a lookup is a dictionary read (a directory over the
  image's classes scans them all at each lookup, which 64 import rounds of growing lists make too slow for a crossed
  part). Its lookup of ew_chain_<k> is the counterpart of the Python module's import: it then evaluates the hook a
- case set with k (EwChainDirectory hook:), unset while the hook runs, so that the install the hook makes looks the
- modules up without calling it again."
+ case set on this directory with k (hook:), unset while the hook runs, so that the install the hook makes looks the
+ modules up without calling it again. The hook is the directory's own (an Atom of the instance, re-review R5: it was
+ a class variable, process-wide state), and a lookup that evaluates it under the space root is an Error: rc6 imports
+ a module only outside its commit lock, so a hook run there would model nothing rc6 does."
 PBModule subclass: #EwChainModule.
 EwChainModule class >> chainIndex ^ (self name asString copyFrom: 8 to: self name size) asNumber.
 EwChainModule class >> moduleName
@@ -253,18 +255,22 @@ EwChainModule class >> moduleName
 EwChainModule class >> depends ^ #().
 EwChainModule class >> extensions ^ #().
 
-PBModuleDirectory subclass: #EwChainDirectory classVariableNames: 'Hook'.
-EwChainDirectory class >> hook: aBlockOrNil Hook := aBlockOrNil.
+PBModuleDirectory subclass: #EwChainDirectory instanceVariableNames: 'hook'.
 EwChainDirectory class >> fresh
-  ^ self withAll: (({ PBBaseModule. EwBaseModule. EwSelfModule } , ((1 to: 65) collect: [:k |
-      Smalltalk at: ('EwChain' , k printString) asSymbol])) collect: [:each | each declaration]).
+  ^ (self withAll: (({ PBBaseModule. EwBaseModule. EwSelfModule } , ((1 to: 65) collect: [:k |
+      Smalltalk at: ('EwChain' , k printString) asSymbol])) collect: [:each | each declaration])) _setHook.
+EwChainDirectory >> _setHook
+  hook := Atom on: nil.
+EwChainDirectory >> hook: aBlockOrNil
+  hook swap: [:old | aBlockOrNil].
 EwChainDirectory >> declarationNamed: aName
-  | found hook |
+  | found current |
   found := super declarationNamed: aName.
-  hook := Hook.
-  (hook notNil and: [found notNil and: [aName beginsWith: 'ew_chain_']]) ifTrue: [
-    Hook := nil.
-    [hook value: (aName copyFrom: 10 to: aName size) asNumber] ensure: [Hook := hook]].
+  current := hook value.
+  (current notNil and: [found notNil and: [aName beginsWith: 'ew_chain_']]) ifTrue: [
+    PBRootHeld isHeld ifTrue: [^ Error signal: 'EwChainDirectory: ' , aName , ' was looked up under the space root'].
+    (hook value: nil ifCurrent: current) ifTrue: [
+      [current value: (aName copyFrom: 10 to: aName size) asNumber] ensure: [hook value: current ifCurrent: nil]]].
   ^ found.
 EwChainModule subclass: #EwChain1.
 EwChainModule subclass: #EwChain2.

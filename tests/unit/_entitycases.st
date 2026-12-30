@@ -1095,7 +1095,7 @@ EntityCases >> step: aStep
   "each lookup of an ew_chain_<k> module in the case's EwChainDirectory has another writer install ew_chain_<k+1>
    (rc6: each import of its Python module)"
   op = 'arm-chain' ifTrue: [
-    EwChainDirectory hook: ((aStep at: 'off' ifAbsent: [false])
+    space moduleDirectory hook: ((aStep at: 'off' ifAbsent: [false])
       ifTrue: [nil]
       ifFalse: [[:k | self _otherWriterInstall: 'ew_chain_' , (k + 1) printString]]).
     ^ nil].

@@ -447,7 +447,11 @@ def read_selectors():
     agent_layer) lies in a cut function or in USER_PROTOCOL; a method is loaded only as x.name, not self.name of a
     class holding name as a data field, nor a DATA_LOADS field; a module function also as a bare name that is no
     local. So a write reaches a selector only through the agent layer, a user's read of a version, or a public
-    read no engine code calls."""
+    read no engine code calls. The premise of 'a user's read of a version' (re-review R5, the read premise), checked
+    in part by _no_engine_version_reads: no engine function (outside the agent layer and Version itself) loads a
+    name Version does not define (x.<role>, Version.__getattr__) nor subscripts (x[...], Version.__getitem__) a
+    value it holds as a Version: a parameter annotated Version, or a name assigned or annotated so. A version the
+    engine receives untyped (an intent's argument, say) is not seen by this check."""
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path.insert(0, here)
     from py_rc6_raise_sites import ENTRIES
@@ -496,6 +500,50 @@ def read_selectors():
                         continue
             open_refs.append(f"{parts[-1]} loaded in {path}:{where}")
     assert not open_refs, sorted(set(open_refs))
+    _no_engine_version_reads()
+
+
+def _no_engine_version_reads():
+    """read_selectors' partial check of the read premise: see its docstring."""
+    entities = "proto_db/semantic/entities.py"
+    version = [n for n in ast.walk(tree(entities)) if isinstance(n, ast.ClassDef) and n.name == "Version"]
+    assert len(version) == 1, "one class Version"
+    own = {f.name for f in version[0].body if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    slots = [n for n in version[0].body if isinstance(n, ast.Assign)
+             and any(isinstance(t, ast.Name) and t.id == "__slots__" for t in n.targets)]
+    assert len(slots) == 1, "Version has __slots__"
+    own |= set(ast.literal_eval(slots[0].value))
+    assert "__getattr__" in own and "__getitem__" in own, "Version reads through __getattr__ and __getitem__"
+
+    def typed(annotation):
+        return annotation is not None and "Version" in ast.unparse(annotation).strip("'\"").replace(" ", "").split("|")
+
+    reads, holders = [], 0
+    for path in proto_db_files():
+        if _agent(path):
+            continue
+        for qual, fn in functions(path):
+            if qual.split(".")[0] == "Version":
+                continue
+            args = fn.args.posonlyargs + fn.args.args + fn.args.kwonlyargs
+            names = {a.arg for a in args if typed(a.annotation)}
+            for n in ast.walk(fn):
+                if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) \
+                        and n.value.func.id == "Version":
+                    names |= {t.id for t in n.targets if isinstance(t, ast.Name)}
+                elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and typed(n.annotation):
+                    names.add(n.target.id)
+            if not names:
+                continue
+            holders += 1
+            for n in ast.walk(fn):
+                if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name) \
+                        and n.value.id in names and n.attr not in own:
+                    reads.append(f"{path}:{qual}: {ast.unparse(n)}")
+                elif isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id in names:
+                    reads.append(f"{path}:{qual}: {ast.unparse(n)}")
+    assert holders, "no engine function holds a Version: the check would be vacuous"
+    assert not reads, reads
 
 
 @probe
@@ -674,11 +722,27 @@ def types_stay():
     assert _callers("_checked_extensions") == [(STATEMENTS, "_check_data_statement"), (STATEMENTS, "_data_layer")]
     assert _callers("_check_new_type") == [(STATEMENTS, "_check_data_value")]
     assert _callers("_check_data_value") == [(STATEMENTS, "_checked_extensions")]
+    # No key removal in the composers, read structurally (re-review R5: no word filter over the unparsed text): the
+    # one function that removes keys, _compose_migration, pops only fields of the element maps it iterates from
+    # _targets (an attribute's or a role's own keys), never an entry of the entities, the modules or the items.
     for path, qual in (("proto_db/semantic/store.py", "merged_model"), (COMPOSE, "compose_modules"),
                        (STATEMENTS, "_composed"), (STATEMENTS, "_data_layer"), (STATEMENTS, "_compose_defined_concept"),
-                       (STATEMENTS, "_compose_migration"), (STATEMENTS, "_labelled"), (STATEMENTS, "_targets")):
-        removed = [r for r in _removes_keys(fn_node(path, qual)) if "entities" in r or "modules" in r or "items" in r]
-        assert not removed, (qual, removed)
+                       (STATEMENTS, "_labelled"), (STATEMENTS, "_targets")):
+        assert not _removes_keys(fn_node(path, qual)), (qual, _removes_keys(fn_node(path, qual)))
+    migration = fn_node(STATEMENTS, "_compose_migration")
+    loops = [n for n in ast.walk(migration) if isinstance(n, ast.For) and isinstance(n.target, ast.Name)
+             and isinstance(n.iter, ast.Call) and isinstance(n.iter.func, ast.Name) and n.iter.func.id == "_targets"]
+    element = {n.target.id for n in loops}
+    assert element, "_compose_migration iterates the elements _targets answers"
+    rebound = [n for n in ast.walk(migration) if isinstance(n, (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.NamedExpr))
+               and any(isinstance(t, ast.Name) and t.id in element
+                       for t in (n.targets if isinstance(n, ast.Assign) else [n.target]))]
+    assert not rebound, [ast.unparse(n) for n in rebound]
+    assert not [n for n in ast.walk(migration) if isinstance(n, ast.Delete)], "a del in _compose_migration"
+    removals = [n for n in ast.walk(migration) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                and n.func.attr in ("pop", "popitem", "clear", "remove_at")]
+    assert removals and all(n.func.attr == "pop" and isinstance(n.func.value, ast.Name) and n.func.value.id in element
+                            for n in removals), [ast.unparse(n) for n in removals]
     free = ast.unparse(fn_node(STATEMENTS, "_check_free"))
     assert "type_name not in entities" in free, "a defined concept names a type of the model"
     transactions = "proto_db/transactions.py"

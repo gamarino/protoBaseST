@@ -118,6 +118,14 @@ towards 0.7.0. Entries are per task, newest first.
     `registry_install_concurrency_cluster.st` 87 s, both over the rows of `_install_concurrency.st`; `backfill.st`
     269 s, now 187 s and `backfill_notes.st` 70 s; the refusal crossing runs in 20 parts (part 1: 162 s). The five
     `rc6_semantic_replay_part*.sh` take 179, 184, 204, 197 and 195 s. The checklist rows follow their checks.
+  - Closing round, the Task 19 audit's open sub-items (re-review R5): the read premise is probed in part
+    (`read_selectors` in `tests/interop/py_rc6_refusal_probes.py`: no engine function reads a value it holds as a
+    `Version` through `__getattr__` or `__getitem__`); `types_stay` reads the composers' key removals structurally
+    instead of filtering their text by words (the one function that removes keys pops only fields of the elements
+    `_targets` answers); `EwChainDirectory` keeps its hook in the directory instance, no class variable, and refuses
+    a lookup that runs it under the space root; `tests/unit/cluster_kept_permit.st` checks each of rc6's three tests
+    of the kept-permission wait on its own (EXPECT ok 5), one of them rc6's `transactions.py:1852` sentence up to its
+    reason.
 
 - **Two cluster tests hung under machine load** (phase 5, Task 23; decision P5-49). Test code only, no change under
   `src/`. (a) `CommitKit heldClockOptions` (`tests/unit/_cluster_commit.st`), the held node clock of the cluster-mode

@@ -1,4 +1,4 @@
-"EXPECT: ok 3"
+"EXPECT: ok 5"
 "The end of a node's write permission bounds the node's next runner (proto_db v2.0.0rc6
  tests/unit/test_kept_permit_window.py, rulings R148 and R82; phase 5, Task 19 fix round 1). rc6 ends a kept
  permission with coordinator.finish outside the group's lock, so a runner can find it being ended (the _Ending
@@ -12,10 +12,17 @@
  (1) A done that does not arrive bounds the next runner with the permit timeout
  (test_a_finish_that_hangs_bounds_the_next_runner_with_the_permit_timeout): the next run: (retries: 0) waits at the
  ownership and, once the clock passed its 500 ms (the space's lockTimeout, rc6's permit timeout), ends in
- PBTimeoutError naming that bound; the whole wait is counted against the one bound, and the error names it, never
- 0 ms (test_the_permit_gets_what_the_wait_for_an_ending_kept_permission_left,
- test_a_wait_that_leaves_no_budget_names_the_configured_bound); nothing of it is committed, and once the done is
- sent the node commits again.
+ PBTimeoutError naming that bound; nothing of it is committed, and once the done is sent the node commits again.
+ (1b) The wait is part of obtaining the permission (test_the_permit_gets_what_the_wait_for_an_ending_kept_permission_left:
+ rc6's permit() gets what the wait left, never the full timeout again): here the waiter queued at the ownership
+ holds one deadline, recorded when it asked, 500 ms after the clock then, and that bound; the permit is issued to
+ that waiter (no second wait with a budget of its own), so what the wait used is never given again.
+ (1c) The error names the configured bound, never what is left of it
+ (test_a_wait_that_leaves_no_budget_names_the_configured_bound: never 'within 0.0 s').
+ The 1852 mapping (re-review R5): the error of (1) is rc6's sentence of transactions.py:1852 (_take_kept), which rc6's
+ test (1) reaches, 'Node <id> could not obtain a write permission within <bound> s: <reason>', with the bound in
+ milliseconds and protoBaseST's reason in parentheses (docs/deviations.md, the R148 texts: no permission is ever met
+ while being ended, so rc6's reason clause has no counterpart); check (1) asserts that sentence up to the reason.
  (2) The same for a space opened without a lockTimeout: the bound is the coordinator's acquireTimeout, 400 ms
  (test_a_finish_that_hangs_bounds_a_runner_without_lock_timeout_by_acquire_timeout).
  (3) A commit asked while the done is held waits for it and commits once it is sent, with no retry
@@ -44,7 +51,7 @@ queued := [:aKit | | own |
  Answers { that run:'s answer. the counter then. a later run:'s answer (expire only). the counter at the end.
  whether the held done was sent. the tokens at the end. whether every wait met its condition (a wait that did not
  skips the later ones, so a broken premise fails the labels within one deadline) }."
-scenario := [:aDirectory :anAtom :someOptions :aBlock :expire | | k sp d sm gate wk res mid counterMid next out waited wait |
+scenario := [:aDirectory :anAtom :someOptions :aBlock :expire | | k sp d sm gate wk res mid counterMid next out waited wait asked |
   k := CommitKit ids: #('s0') dir: aDirectory options: someOptions.
   waited := true.
   wait := [:aCondition | waited := waited and: [k waitUntil: aCondition]].
@@ -64,6 +71,10 @@ scenario := [:aDirectory :anAtom :someOptions :aBlock :expire | | k sp d sm gate
   wk := Worker new asActor.
   res := wk once: d block: (CommitKit incr: 'waiting' tag: 's0') retries: 0.
   wait value: [queued value: k].
+  "The queued local waiter's { deadline - the clock (unchanged since it asked: only this test moves it). bound }."
+  asked := [| st own h w | st := (k node: 's0') nodeState. own := st ownership. h := st holder.
+    w := (own queue detect: [:e | (e at: 4) notNil]) at: 4.
+    { (h deadlineOf: w) - anAtom value. h boundOf: w }] value.
   expire ifTrue: [
     anAtom swap: [:t | t + 600000].
     mid := k settle: res.
@@ -75,7 +86,7 @@ scenario := [:aDirectory :anAtom :someOptions :aBlock :expire | | k sp d sm gate
     ifFalse: [mid := k settle: res. counterMid := nil].
   out := { mid. counterMid. next. d newTransaction getRootObject: 'counter'. sm trace value includes: 'done sent'.
     ((d newTransaction getRootObject: 'tokens') keys asArray collect: [:each | each asString])
-      sort: [:a :b | a <= b]. waited }.
+      sort: [:a :b | a <= b]. waited. asked }.
   k shutdown.
   out].
 
@@ -88,10 +99,17 @@ options := CommitKit heldClockOptions.
 options at: #clock put: [now value].
 r := scenario value: (tree , '/lock') asFileReference value: now value: options
   value: [:k | k open: 's0' lockTimeout: 500] value: true.
-c that: 'a done that does not arrive bounds the next runner with the permit timeout: PBTimeoutError naming the 500 ms lockTimeout, the whole wait counted once, nothing committed; the node commits once the done is sent'
-  is: { (r at: 1) first. ((r at: 1) at: 2) asString. ((texts value: (r at: 1)) ifNil: ['']) includesSubstring: 'within 500 ms'.
-    ((texts value: (r at: 1)) ifNil: ['']) includesSubstring: 'within 0 ms'. r at: 2. (r at: 3) first. r at: 4. r at: 5. r at: 6. r at: 7 }
-  equals: { #error. 'PBTimeoutError'. true. false. 1. #ok. 2. true. #('held' 'next'). true }.
+c that: 'test_a_finish_that_hangs_bounds_the_next_runner_with_the_permit_timeout: a done that does not arrive bounds the next runner with the permit timeout: PBTimeoutError with rc6''s sentence (transactions.py:1852) up to its reason, nothing committed; the node commits once the done is sent'
+  is: { (r at: 1) first. ((r at: 1) at: 2) asString.
+    ((texts value: (r at: 1)) ifNil: ['']) beginsWith: 'Node s0 could not obtain a write permission within 500 ms ('.
+    r at: 2. (r at: 3) first. r at: 4. r at: 5. r at: 6. r at: 7 }
+  equals: { #error. 'PBTimeoutError'. true. 1. #ok. 2. true. #('held' 'next'). true }.
+c that: 'test_the_permit_gets_what_the_wait_for_an_ending_kept_permission_left: the waiting runner holds one deadline, 500 ms after it asked, and that bound: the wait counts inside the permit''s bound, never a new budget'
+  is: (r at: 8) equals: #(500000 500000).
+c that: 'test_a_wait_that_leaves_no_budget_names_the_configured_bound: the error names the configured 500 ms, never 0 ms'
+  is: { ((texts value: (r at: 1)) ifNil: ['']) includesSubstring: 'within 500 ms'.
+    ((texts value: (r at: 1)) ifNil: ['']) includesSubstring: 'within 0 ms' }
+  equals: #(true false).
 
 "(2) no lockTimeout: the coordinator's acquireTimeout, 400 ms"
 now := Atom on: Time microsecondClockValue.

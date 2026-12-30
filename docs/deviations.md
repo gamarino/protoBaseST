@@ -1602,7 +1602,10 @@ The detail:
     bound in milliseconds ('within 8000 ms'), never what is left of it (rc4 C1). rc6's `test_kept_permit_window.py`
     is ported on this mapping (phase 5, Task 19 fix round 1; `tests/unit/cluster_kept_permit.st`): a seam of the test
     holds the done (`RoundSeam doneGate`), and a commit asked meanwhile waits for it, bounded by its permit timeout
-    once (`transactions.py:1852`'s refusal, with protoBaseST's text).
+    once (`transactions.py:1852`'s refusal: rc6's sentence 'Node <id> could not obtain a write permission within
+    <bound>', checked up to its reason, with the bound in milliseconds and protoBaseST's reason). Each of rc6's three
+    tests of that wait has its own check there: the timeout, the one deadline the waiting runner holds (500 ms after
+    it asked: the wait is never given a new budget), and the bound named, never 0 ms.
   - `'replication'` in `stats` `'critical'` runs from the send of the replicate to the settle of
     the commit on the runner (it includes the time the answer waits in the runner's mailbox);
     rc4 times the `replicate` call.
