@@ -165,7 +165,8 @@ towards 0.7.0. Entries are per task, newest first.
 - **The protoST floor is 0.19.3** (phase 5, fix wave F12; decision P5-50). protoST 0.19.1 runs an `ensure:` cleanup
   that returns or raises after a normal exit once (it ran twice; protoBaseST commits in `ensure:` blocks), pins the
   value of an `ensure:`'s receiver block, and makes `JSON parse:` answer correctly rounded `Float`s. The floor check
-  gains the probes `PBFloor class >> ensureRunsOnce` and `jsonFloatsRounded` (no signal, no file); on 0.19.0 the
+  gains the probes `PBFloor class >> ensureRunsOnce` and `jsonFloatsRounded` (no signal, no file; the JSON probe
+  imports the json module where it reads with it, no class variable holds it: re-review R4); on 0.19.0 the
   import refuses with both. The requirement reads "protoBaseST 0.7.0 requires protoST 0.19.3 or later (protoIO
   0.8.0)". P5-34's held-value pattern and its check stay. New test: `tests/unit/floor_refuses_without_ensure_once.st`.
   README, tutorials, examples and test comments state 0.19.3.

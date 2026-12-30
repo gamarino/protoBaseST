@@ -27,13 +27,8 @@ The class keeps no state."
 
 Import from: 'protobase/errors'.
 
-Object subclass: #PBFloor classVariableNames: 'JSONModule'.
-PBFloor comment: 'The protoST floor of protoBaseST (0.19.3, with protoIO 0.8.0), checked when the package loads (check). Class side only; no state but the json module the JSON probe reads with.'.
-
-PBFloor class >> _setJSON: aModule
-  JSONModule := aModule.
-
-PBFloor _setJSON: (Import from: 'json').
+Object subclass: #PBFloor.
+PBFloor comment: 'The protoST floor of protoBaseST (0.19.3, with protoIO 0.8.0), checked when the package loads (check). Class side only; no state.'.
 
 "The requirement the refusal states, word for word."
 PBFloor class >> requirement
@@ -54,8 +49,8 @@ PBFloor class >> ensureRunsOnce
  one the literal reads as in source and Python's json.loads answers: 1.5e300 and the subnormal 5e-324."
 PBFloor class >> jsonFloatsRounded
   | json |
-  JSONModule isNil ifTrue: [^ false].
-  json := JSONModule JSON.
+  "The json module is imported here, where the probe reads with it (re-review R4: no class variable holds it)."
+  json := (Import from: 'json') JSON.
   ^ (json parse: '1.5e300') = 1.5e300 and: [(json parse: '5e-324') = 5e-324].
 
 "The capabilities the floor guarantees, as an Array of { description. block answering whether
