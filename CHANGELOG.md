@@ -13,6 +13,8 @@ Fewer entries in protoCore's global mutable table per commit, with the same stor
   `protost --version` too. Two tests wrote into an `Association`, which is a value on 0.20.0
   (`registry_build.st`, `values_immutable.st`); they now write into the answered Array. The engine needed no change.
   Also fixed: three tests of phase 2 used the value of an `ensure:` (`ensure_values_held.sh`, P5-34).
+  `mutable_entries_sites.sh` fails on a malformed site row, on a version without ceilings and on a site with no
+  row for the installed version, where it used to skip such a row without a message.
 - **Phase 2 review fixes** (fix wave). The selectors that answer or keep the space memo's kept `{ key. model.
   schema }` entry are engine selectors (`PBSemanticStore class >> _verifiedEntryOf:`, `_entryIn:key:verify:`,
   `PBSpaceRegistries >> _verifiedEntryAt:`, `_keepVerified:schema:at:`), and `verifiedEntries` answers copies, the

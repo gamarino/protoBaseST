@@ -232,7 +232,8 @@ a row of their own.
   - prints each figure as a `NOTE:` line.
 - `mutable_entries_ceilings.tsv`: one row per (protost version, phase, raw total per 10 commits, task that pinned
   it), plus a `pushes` row.
-- `tests/unit/mutable_entries_sites.sh`: for each row of `mutable_entries_sites.tsv` (site, at most per call,
+- `tests/unit/mutable_entries_sites.sh`: for each row of `mutable_entries_sites.tsv` (since Task 13b, V-32: protoST
+  version first; then site, at most per call,
   task), runs `sites.st` with that section under gdb and fails when entries / 100 exceed the row's figure. It skips
   as `mutable_entries.sh` does.
 
@@ -876,7 +877,10 @@ the format'`).
 - [ ] **Step 1: Pin.** Add a check of the refusal of a name that is no feature (class and text) to
   `format_features_oracle.st`, and run it with the format version pins above. Expected: PASS.
 - [ ] **Step 2: Red count.** Add the section `version-of-features` to `bench/mutable_entries/sites.st` and its row at
-  target 0 to `mutable_entries_sites.tsv`. Expected: FAIL (about 4 per call).
+  target 0 to `mutable_entries_sites.tsv`. A row has four tab-separated columns, the first the version that
+  `protost --version` prints (decision V-32), for example `protoST 0.20.0<TAB>version-of-features<TAB>0<TAB>Task
+  19a`; a row of any other shape fails the test. This applies to the site rows of every task that runs after Task
+  13b. Expected: FAIL (about 4 per call).
 - [ ] **Step 3: Implement.** An index loop over the features, testing `FeatureVersions includesKey:` before `at:`, so
   no `ifAbsent:` block captures the name and no `^` leaves a block; the refusal text unchanged. Run the pin and the
   sites test. Expected: PASS.

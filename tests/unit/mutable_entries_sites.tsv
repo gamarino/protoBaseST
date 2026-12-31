@@ -1,6 +1,10 @@
 # Entries per call of one site, at most (decisions V-1, V-2, V-32). Tab-separated. Read by mutable_entries_sites.sh.
 # Each site is a section of bench/mutable_entries/sites.st. A row binds the protoST version in its first column; the
 # 0.19.3 rows are history. A new site, or a lowered figure, goes in the rows of the installed version.
+# Rule (mutable_entries_sites.sh fails otherwise, naming the line or the site): every line that is not empty and does
+# not start with '#' has exactly the four columns below, none empty, the figure a number, and a version that has rows
+# in mutable_entries_ceilings.tsv; and every site named here has a row for the installed version. Rows of another
+# version with ceilings are skipped without a message: that is how history is kept.
 # protost --version	site	at most per call	task
 protoST 0.19.3	calibrate-brace	1.0	Task 1
 protoST 0.19.3	writer-tag	0	Task 2

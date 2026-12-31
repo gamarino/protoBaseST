@@ -5,7 +5,8 @@
 # Usage: mutable_entries_sites.sh [site...]      (default: every row of the installed protoST version)
 #
 # A row is { protost --version, site, at most, task }, as in mutable_entries_ceilings.tsv: only the rows of the
-# installed version are read (V-32).
+# installed version are read (V-32). A malformed row, a version without ceilings and a site with no row for the
+# installed version fail the test (the rule is in the header of the TSV).
 # The calibration section (calibrate-brace) runs first whatever the filter, and must count at least one entry per
 # call: without that, a breakpoint that never resolved would pass every row with zero.
 # Skips (exit 77) without gdb, when gdb cannot run a child, or when this protoST version has no ceilings.
@@ -16,6 +17,21 @@ probes="$repo/bench/mutable_entries"
 sites="${PB_SITES:-$here/mutable_entries_sites.tsv}"
 ceilings="$here/mutable_entries_ceilings.tsv"
 protost="${PROTOST:-protost}"
+
+# Every line of the site rows is checked before anything can skip the test: a row that binds nothing must not pass
+# unseen. Only empty lines and '#' lines are ignored; see the rule in the header of the TSV.
+[[ -f "$sites" && -r "$sites" ]] || { echo "FAIL: cannot read the site rows: $sites"; exit 1; }
+awk -F'\t' -v name="$(basename "$sites")" '
+    FNR == NR { if ($0 != "" && $0 !~ /^#/) known[$1] = 1; next }
+    $0 == "" || /^#/ { next }
+    {
+        why = ""
+        if (NF != 4 || $1 == "" || $2 == "" || $3 == "" || $4 == "") why = "not four tab-separated columns"
+        else if (!($1 in known)) why = "no ceilings are recorded for this version"
+        else if ($3 !~ /^[0-9]+([.][0-9]+)?$/) why = "the figure is not a number"
+        if (why != "") { printf "FAIL: %s line %d: %s: %s\n", name, FNR, why, $0; bad = 1 }
+    }
+    END { exit bad }' "$ceilings" "$sites" || exit 1
 protost="$(command -v "$protost")" || { echo "FAIL: no protost binary"; exit 1; }
 
 command -v gdb >/dev/null || { echo "SKIP: gdb is not installed"; exit 77; }
@@ -24,6 +40,16 @@ LC_ALL=C gdb -batch -nx -return-child-result -ex 'python import gdb' -ex run --a
 version="$("$protost" --version)" || { echo "FAIL: $protost --version failed"; exit 1; }
 awk -F'\t' -v v="$version" '$1 == v { found = 1 } END { exit !found }' "$ceilings" \
     || { echo "SKIP: no ceilings for '$version' in $(basename "$ceilings")"; exit 77; }
+# Every site of the file has a row for the installed version: a row under another known version never stands in.
+awk -F'\t' -v v="$version" -v name="$(basename "$sites")" '
+    $0 == "" || /^#/ { next }
+    { named[$2] = 1; if ($1 == v) bound[$2] = 1 }
+    END {
+        for (site in named) if (!(site in bound)) {
+            printf "FAIL: %s: site %s has no row for %s\n", name, site, v; bad = 1
+        }
+        exit bad
+    }' "$sites" || exit 1
 
 mkdir -p "$repo/bench/out/mutable_entries"
 out="$(mktemp -d "$repo/bench/out/mutable_entries/sites.XXXXXX")"
@@ -43,7 +69,6 @@ measure calibrate-brace || exit 1
 
 fail=0
 seen=" "
-[[ -f "$sites" && -r "$sites" ]] || { echo "FAIL: cannot read the site rows: $sites"; exit 1; }
 # The last row counts even without its newline.
 rows=0
 while IFS=$'\t' read -r of site most task || [[ -n "$of" ]]; do
