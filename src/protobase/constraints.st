@@ -248,7 +248,10 @@ PBConstraints class >> pyNames: anArray
  relationship invariants, the tightens this transaction accepts on the touched entities (PBMigrations
  checkTightened:touched:), and after the installs, the rules and value types the audit re-audited
  (PBMigrations checkReaudited:reaudited:touched:reader:). It runs in the caller, before the commit enters its preparation and outside the space root, as rc6's
- _check_semantic_commit runs in commit() under the transaction's own lock before _end (decision P5-37)."
+ _check_semantic_commit runs in commit() under the transaction's own lock before _end (decision P5-37). Its session is
+ a new one over aTransaction; when the transaction stages no install and holds no statement of its own, its schema is
+ the one the space keeps for the version's verified key, which the transaction's first session (or any other over
+ that version) built, so the check builds none (PBSemanticSession >> _schema; values phases 1-3, Task 8, V-23)."
 PBConstraints class >> checkCommit: aTransaction
   | reaudited touched session model reader entities schema converted |
   reaudited := PBSemanticCommit auditTransaction: aTransaction.

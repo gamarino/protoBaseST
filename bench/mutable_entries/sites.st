@@ -145,6 +145,36 @@ Sites class >> traceOff
     ensure: [space close].
   ^ self.
 
+"The second session of a commit (M1, M2): PBConstraints checkCommit: makes a session over the transaction, reads its
+ verified model and its entity reader's schema. 100 such sessions over one transaction of a database that installed
+ acme_sales and holds one customer, after one warm-up session (the version's catalog verified, and, after Task 8,
+ the schema of its key built)."
+Sites class >> secondSession
+  | dir space db tr session model schema |
+  dir := (OSProcess run: 'mktemp' arguments: { '-d'. '../out/mutable_entries/second-session.XXXXXX' }) output trimSeparators.
+  space := PBObjectSpace storage: (PBFileStorage path: dir , '/space').
+  [db := space newDatabase: 'acme'.
+   db run: [:t | t installModule: 'acme_sales'].
+   db run: [:t | | company |
+     company := (t semanticSession create: 'acme.core.Company' with: { 'name' -> 'ACME' }) entity.
+     t semanticSession create: 'acme.sales.Customer' with: { 'name' -> 'Customer 1'.
+       'credit_limit' -> (Decimal fromString: '1'). 'company' -> company }].
+   tr := db newTransaction.
+   [session := tr semanticSession.
+    session _verified.
+    (PBEntityReader on: session) schema.
+    Smalltalk getenv: 'PBMARK_site-second-session'.
+    1 to: 100 do: [:k |
+      session := tr semanticSession.
+      model := session _verified.
+      schema := (PBEntityReader on: session) schema].
+    Smalltalk getenv: 'PBMARK_9end'.
+    ((schema has: 'acme.sales.Customer') and: [schema model == model])
+      ifFalse: [^ Error signal: 'second-session: the schema does not describe the model']]
+     ensure: [tr abort]]
+    ensure: [space close].
+  ^ self.
+
 args := Smalltalk arguments.
 name := args first.
 name = 'calibrate-brace'
@@ -167,5 +197,8 @@ name = 'calibrate-brace'
                       ifFalse: [
                         name = 'trace-off'
                           ifTrue: [Sites traceOff]
-                          ifFalse: [Error signal: 'sites.st: no section ' , name]]]]]]].
+                          ifFalse: [
+                            name = 'second-session'
+                              ifTrue: [Sites secondSession]
+                              ifFalse: [Error signal: 'sites.st: no section ' , name]]]]]]]].
 ('sites ok ' , name) displayNl.

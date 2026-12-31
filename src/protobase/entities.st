@@ -22,6 +22,13 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
       moved: answers { current name. storage key } when a record stores the element under another key than the
       name it is read by. retiredBy maps { owner. element name } to the op that retired it (a retire or an
       attribute_to_role migration: rc6's session _retirements)
+    _part: aKey ifAbsent: aBlock
+        the part of the schema kept under the String aKey ('<part> <type>[ <name>...]', built by concatenation),
+        else aBlock's value, computed outside any compare-and-swap and kept by one compare-and-swap into the
+        map current then (values phases 1-3, Task 8, decisions V-7, V-23). A schema of a stored version is shared
+        by every session over that version (PBSpaceRegistries, one per verified key), so its parts are too: a
+        lost swap keeps the winner's value and answers it, and every caller of one key sees one value. A block
+        that signals, or that answers nil, keeps nothing (P2-17); a part is never nil
   PBEntityReader on: aSession
       the entity operations of a semantic session (PBSemanticSession, a snapshot's): never refused when it is
       made; its first read verifies the session's catalog (PBSemanticStore's loading rule, decision P2-2)
@@ -88,7 +95,9 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
       traversal order (its own comment, below)
 
 Nothing else is cached (decision P3-13): every answer reads the session's verified model (PBSemanticStore's memo,
-P3-18), the schema and migration items the session keeps (P3-50) and the snapshot. The implicit parents of a record that is itself reached as a parent of another record are given
+P3-18), the schema the space keeps for that model's key and the sessions over it share (values phases 1-3, Task 8,
+V-23; a pending catalog or statements of the session's own build their own, as P3-50's session did), the migration
+items and the snapshot. The implicit parents of a record that is itself reached as a parent of another record are given
 too: the session's block is asked for every object node of the walk.
 
 What protoBaseST answers differently (docs/deviations.md): a bound intent runs only through a transaction's session; PBMembers answers
@@ -125,7 +134,7 @@ PBEntityRecord class >> _initializeFieldIndexes
 
 PBEntityRecord _initializeFieldIndexes.
 PBOpaqueAtom subclass: #PBStoredEntityRecord.
-Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy closed'.
+Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy closed parts'.
 Object subclass: #PBEntityReader instanceVariableNames: 'session'.
 
 "The entity reader of a session over a snapshot with another composition in place of the snapshot's (rc6
@@ -258,7 +267,24 @@ PBSchema >> _setModel: aModel registry: aRegistry retiredBy: aDictionary closed:
   registry := aRegistry.
   retiredBy := aDictionary.
   closed := anArray.
+  "The parts computed on first use (_part:ifAbsent:): an Atom over an immutable String -> part map, the one
+   mutable cell of a schema, born once per schema (a C site: the schema is shared across threads)."
+  parts := Atom on: _PBNameMap empty.
   ^ self.
+
+"The part kept under aKey, else aBlock's value, kept (see the class comment). The block runs outside the swap, so a
+ part that reads the catalog never holds anything while it computes; a lost swap re-reads the current map, and
+ answers the winner's value when the winner kept this key, else retries its own install over the new map."
+PBSchema >> _part: aKey ifAbsent: aBlock
+  | current value |
+  current := parts value.
+  (current includesKey: aKey) ifTrue: [^ current at: aKey].
+  value := aBlock value.
+  value isNil ifTrue: [^ nil].
+  [parts value: (current _with: aKey value: value) ifCurrent: current] whileFalse: [
+    current := parts value.
+    (current includesKey: aKey) ifTrue: [^ current at: aKey]].
+  ^ value.
 
 "The name a write by aName writes on aTypeName (rc6 Schema.written_name): the current name of an alias while its
  rename is not complete; PBValidationError for a retired element and for an alias whose rename is complete."
@@ -575,20 +601,27 @@ PBEntityReader >> printOn: aStream
   aStream nextPutAll: 'PBEntityReader('; print: session snapshot; nextPut: $).
 
 "The session's schema: its verified model, the snapshot's registry and the elements its migrations retired (rc6's
- _retirements: a retire, or the field an attribute_to_role replaced, by the element's name where it was declared)."
+ _retirements: a retire, or the field an attribute_to_role replaced, by the element's name where it was declared).
+ For a session that reads the stored catalog, the one schema of its verified key, shared by every session over it
+ (PBSemanticSession >> _schema; values phases 1-3, Task 8)."
 PBEntityReader >> schema
-  ^ session _schemaBuiltBy: [self _buildSchema].
+  ^ session _schema.
 
-"The schema built afresh (schema without the session's memo)."
+"The schema built afresh (schema without the space's shared one)."
 PBEntityReader >> _buildSchema
   ^ self class schemaOf: session model: session _verified.
 
 "The schema of aSession's records read as aModel describes them: aModel, the snapshot's registry, and the retirements
- and closed aliases of aSession's migrations (rc6 Schema(model, session._closed_aliases(), session._retirements()))."
+ and closed aliases of aSession's migrations (rc6 Schema(model, session._closed_aliases(), session._retirements())).
+ Read in that order (the registry first, then the verified model and the migration items, each once)."
 PBEntityReader class >> schemaOf: aSession model: aModel
-  ^ PBSchema on: aModel registry: aSession snapshot registry
-    retiredBy: (self retirements: aSession _verified items: aSession _migrationItems)
-    closed: (self closedAliases: aSession _verified items: aSession _migrationItems).
+  | registry verified items |
+  registry := aSession snapshot registry.
+  verified := aSession _verified.
+  items := aSession _migrationItems.
+  ^ PBSchema on: aModel registry: registry
+    retiredBy: (self retirements: verified items: items)
+    closed: (self closedAliases: verified items: items).
 
 "rc6 session._retirements: { type. name } -> op of every element a migration retired (a retire, or the field an
  attribute_to_role replaced), by the element's name where it was declared."

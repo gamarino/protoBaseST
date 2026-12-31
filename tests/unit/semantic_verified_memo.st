@@ -1,4 +1,4 @@
-"EXPECT: ok 26"
+"EXPECT: ok 32"
 "The space's memo of verified catalog models (decision P3-18, amending P3-13; semstore.st verifiedModelOf:,
  binding.st PBSpaceRegistries). proto_db memoizes a successful verification in _VERIFIED, keyed by the catalog
  record's pointer, the statements root's pointer and the registry (store.py verified_model, session.py _read); a
@@ -14,6 +14,12 @@
      fresh verification of that version without the memo; version 9 is verified and kept on its own;
    - a refusal is never kept: a verification that refuses runs again at the next read and leaves no entry, and a
      version without a catalog (version 0) is refused every time, with rc6's text;
+   - one schema per verified key, kept beside the model and shared by every session over the key (values phases
+     1-3, Task 8, M1, M2, V-23): two sessions over one version, and two sessions over two transactions of it, read
+     one schema (==); it equals the pre-change build (OracleSchemaBuild below: model, registry, retirements,
+     closed aliases, migration items and each type's migrations); a new statement commit (another statements
+     pointer) has another schema; a session over a transaction that stages an install, and one with statements
+     of its own, build a fresh schema at every call; a refused verification keeps nothing;
    - after reloadRegistry: the kept model still answers; keys that differ only in the catalog pointer are two;
      past memoSize (64) keys the oldest is dropped (finding L95).
  The session's edges over the same database, against what rc6 answered there (../interop/_rc6_session_edges.py, run
@@ -28,9 +34,23 @@ Import from: 'protobase/modules/erp_model'.
 Import from: 'protobase/modules/erp_sales'.
 Import from: 'protobase/modules/erp_unknown'.
 Import from: 'protobase/modules/erp_pricing'.
+Import from: 'protobase/modules/acme_sales'.
+
+"The oracle of the shared schema: the pre-change build (entities.st PBEntityReader class >> schemaOf:model: at
+ e91f771), with the migration items a session over a stored version read then (PBSemanticSession >> _migrationItems:
+ PBMigrations storedIn:), and the pre-change _migrationsOf:model: without its memo. Copies, never called by src/."
+Object subclass: #OracleSchemaBuild.
+OracleSchemaBuild class >> items: aSession
+  ^ PBMigrations storedIn: aSession snapshot.
+OracleSchemaBuild class >> schemaOf: aSession model: aModel
+  ^ PBSchema on: aModel registry: aSession snapshot registry
+    retiredBy: (PBEntityReader retirements: aSession _verified items: (self items: aSession))
+    closed: (PBEntityReader closedAliases: aSession _verified items: (self items: aSession)).
+OracleSchemaBuild class >> migrationsOf: aTypeName session: aSession model: aModel
+  ^ PBMigrations migrationsOf: aTypeName in: aModel migrationItems: (self items: aSession).
 
 | c tree made space db at s0 s5 s8 s9 k5 k8 k9 fresh5 fresh9 m5 m8 m9 registries runs refusal before refusalOf
-  outcome out compared memoSession memoReader |
+  outcome out compared memoSession memoReader shared oracle types other t1 t2 tr fresh |
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
   Smalltalk exit: 0].
@@ -93,23 +113,71 @@ c that: 'a version without a catalog is refused every time, with rc6''s text, an
   equals: { { PBNotSupportedError. 'The database lists no modules, so it has no semantic catalog' }.
     { PBNotSupportedError. 'The database lists no modules, so it has no semantic catalog' }. before }.
 
-"--- the session's schema and migration items, kept per session (findings 12a M6, L215, L249) ----------------"
-"A session keeps the schema it builds and the migration items it decodes: the second call answers the very object,
- and it equals a fresh build (the same verified model and registry, equal retirements; equal items)."
+"--- one schema per verified key, shared by the sessions over it (values phases 1-3, Task 8, M1, M2) ---------"
+"Before the schema of its key is built, a session decodes the migration items once and keeps them; the schema it
+ then builds is the space's, seeded with those very items, and every session over the key reads them from it."
 memoSession := s9 semanticSession.
 memoReader := PBEntityReader on: memoSession.
 c that: 'a session keeps its migration items, equal to a fresh decode'
   is: { memoSession _migrationItems == memoSession _migrationItems.
     memoSession _migrationItems = (PBMigrations storedIn: s9). memoSession _migrationItems notEmpty }
   equals: #(true true true).
-c that: 'a session keeps its schema, equal to a fresh build'
-  is: { memoReader schema == (PBEntityReader on: memoSession) schema.
-    memoReader schema model == memoReader _buildSchema model.
-    memoReader schema registry == memoReader _buildSchema registry.
-    (memoReader schema instVarAt: 3) = (memoReader _buildSchema instVarAt: 3) }
-  equals: #(true true true true).
-c that: 'another session over the same version builds its own schema'
-  is: memoReader schema == (PBEntityReader on: s9 semanticSession) schema equals: false.
+shared := memoReader schema.
+oracle := OracleSchemaBuild schemaOf: memoSession model: memoSession _verified.
+c that: 'the shared schema equals the pre-change build: model, registry, retirements, closed aliases, items; another session that read the model reads its items'
+  is: { shared model == oracle model. shared registry == oracle registry.
+    (shared instVarAt: 3) = (oracle instVarAt: 3). (shared instVarAt: 4) = (oracle instVarAt: 4).
+    (shared _part: 'migrationItems' ifAbsent: [nil]) = (OracleSchemaBuild items: memoSession).
+    ([:session | session _verified. session _migrationItems] value: s9 semanticSession)
+      == (shared _part: 'migrationItems' ifAbsent: [nil]).
+    registries schemaAt: k9 }
+  equals: { true. true. true. true. true. true. shared }.
+types := ((memoSession _verified at: 'entities') keys asArray) sorted: [:a :b | a <= b].
+"A session reads the migrations of a type after its verified model, as every caller does (convert:, the backfill)."
+other := s9 semanticSession.
+other _verified.
+c that: 'each type''s migrations equal the pre-change computation, and a second session reads the same values'
+  is: { types allSatisfy: [:t | (memoSession _migrationsOf: t model: shared model)
+      = (OracleSchemaBuild migrationsOf: t session: memoSession model: shared model)].
+    types allSatisfy: [:t | (other _migrationsOf: t model: shared model) == (memoSession _migrationsOf: t model: shared model)].
+    (memoSession _migrationsOf: 'erp.Product' model: shared model) notEmpty }
+  equals: #(true true true).
+c that: 'another session over the same version reads the same schema'
+  is: { memoReader schema == shared. (PBEntityReader on: s9 semanticSession) schema == shared } equals: #(true true).
+t1 := db newTransaction.
+t2 := db newTransaction.
+[c that: 'two sessions over two transactions of one version share one schema, the version''s'
+   is: { (PBEntityReader on: t1 semanticSession) schema == (PBEntityReader on: t2 semanticSession) schema.
+     (PBEntityReader on: t1 semanticSession) schema == shared }
+   equals: #(true true)]
+  ensure: [t1 abort. t2 abort].
+c that: 'a new statement commit (another statements pointer) has another schema; one key, one schema'
+  is: { (PBEntityReader on: s5 semanticSession) schema == (PBEntityReader on: s8 semanticSession) schema.
+    (PBEntityReader on: s5 semanticSession) schema == shared.
+    (PBEntityReader on: s5 semanticSession) schema model == m5.
+    (registries schemaAt: k5) == (PBEntityReader on: s8 semanticSession) schema }
+  equals: #(true false true true).
+tr := db newTransaction.
+[tr installModule: 'acme_sales'.
+ fresh := PBEntityReader on: tr semanticSession.
+ c that: 'a session over a transaction that stages an install builds a fresh schema at every call'
+   is: { fresh schema == shared. fresh schema == fresh schema. fresh schema has: 'acme.sales.Customer'.
+     shared has: 'acme.sales.Customer' }
+   equals: #(false false true false)]
+  ensure: [tr abort].
+tr := db newTransaction.
+[tr semanticSession propose: 'scope_note' about: 'erp.User' value: { 'en' -> 'People who sign in' }.
+ fresh := PBEntityReader on: tr semanticSession.
+ c that: 'a session over a transaction with statements of its own builds a fresh schema at every call'
+   is: { fresh schema == shared. fresh schema == fresh schema. fresh schema model == shared model }
+   equals: #(false false true)]
+  ensure: [tr abort].
+before := registries verifiedEntries size.
+c that: 'a refused verification keeps nothing: the schema refuses as the model does, every time'
+  is: { refusalOf value: [(PBEntityReader on: s0 semanticSession) schema].
+    refusalOf value: [(PBEntityReader on: s0 semanticSession) schema]. registries verifiedEntries size }
+  equals: { { PBNotSupportedError. 'The database lists no modules, so it has no semantic catalog' }.
+    { PBNotSupportedError. 'The database lists no modules, so it has no semantic catalog' }. before }.
 
 "--- reloadRegistry:, the catalog pointer and the bound (finding L95) ------------------------------------------"
 "reloadRegistry: builds a fresh registry of the same list from the same module directory: the key is unchanged,

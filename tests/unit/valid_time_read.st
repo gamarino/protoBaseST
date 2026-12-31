@@ -136,12 +136,14 @@ c that: 'validAt: answers a new session at that date; the receiver is unchanged;
     (base validAt: (dateOf value: '2026-07-01')) == base. base validAt. ((base validAt: (dateOf value: '2026-07-01'))
       validAt: nil) validAt. (base validAt: (dateOf value: '2026-07-01')) snapshot == base snapshot }
   equals: { nil. true. false. nil. nil. true }.
-"P3-50: a session keeps only its schema and migration items, each a function of its snapshot, and (fix wave F5) the
- migration values per type, kept for one model and one pending statement state (rc6 session._migrated)."
-c that: 'P3-22: the dated session shares the verified model its receiver verified, no other cache but P3-50''s and F5''s'
+"P3-50 as amended by values phases 1-3, Task 8 (V-23, V-24): a session keeps the space's verified entry (its model and
+ the schema its key shares), and, for the sessions no shared schema answers, its migration items and (fix wave F5)
+ the migration values per type, kept for one model and one pending statement state (rc6 session._migrated); its own
+ schema field is gone."
+c that: 'P3-22: the dated session shares the verified model its receiver verified, no other cache but the space''s entry, P3-50''s items and F5''s'
   is: { base _verified == (base validAt: (dateOf value: '2026-07-01')) _verified.
     (base validAt: (dateOf value: '2026-07-01')) class allInstVarNames asArray }
-  equals: { true. #('snapshot' 'verified' 'validAt' 'migrationItems' 'schema' 'migrated') }.
+  equals: { true. #('snapshot' 'verified' 'validAt' 'migrationItems' 'migrated') }.
 
 "--- an ordered end whose members have periods (acme_t13) ---------------------------------------------------------"
 

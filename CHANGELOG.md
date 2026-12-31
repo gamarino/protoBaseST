@@ -7,6 +7,16 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **One schema per verified key, held by the session** (Task 8, sites M1 and M2). The space's verified memo keeps,
+  beside each verified model, the `PBSchema` every session over that key reads (`PBSpaceRegistries
+  keepVerified:schema:at:`, `schemaAt:`); a session keeps the space's entry and reads the shared schema
+  (`PBSemanticSession >> _schema`, used by `PBEntityReader >> schema`) unless it stages an install, holds statements
+  of its own, or reads a version without a key, which build afresh as before. `PBSchema` gains parts computed on
+  first use and kept by compare-and-swap (`_part:ifAbsent:`): the stored migration items and each type's migrations
+  (V-23). The session's `schema` field is removed; `migrated` and `migrationItems` stay for the sessions no shared
+  schema answers (V-24). `PBConstraints checkCommit:`'s session reads the schema the transaction's first session
+  built. Seeded bench totals over 10 commits: `2create` 17061 to 16671 (39 per commit), `4commit` 23851 to 23411 (44
+  per commit); `3update` and the pushes (226) unchanged; the second session of a commit from 59 to 35 entries.
 - **Phase 1 re-measured** (Task 7). Seeded bench, entries per commit: from 6,000.2 to 5,016.8 at 20 + 10 commits
   (about 30 customers) and from 7,401.0 to 6,000.1 at 200 + 10 (about 210); the pushes (22.6 and 31.1) and the births
   of protoBaseST's own objects are unchanged. The per-site table is in

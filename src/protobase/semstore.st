@@ -31,6 +31,10 @@ the statements in force. Before a reader trusts it, the loading rule checks it w
       answer is the model PBCatalogModel fromAtoms: read: shared, the caller must not change it. A verified model
       is kept in the space, keyed by verifiedKeyOf: (decision P3-18, amending P3-13; proto_db's _VERIFIED), and
       a version of the same key answers it without reading the catalog again; a refusal is never kept (P2-17)
+  PBSemanticStore verifiedEntryOf: aSnapshot
+      the same, as the memo's entry { key. model. schema or nil } (PBSpaceRegistries; values phases 1-3, Task 8):
+      what a session keeps (PBSemanticSession >> _verified), so that it reads the schema shared by its key. A
+      version without a key, and a transaction's pending model, answer { nil. model. nil }: nothing is shared
   PBSemanticStore freshVerifiedModelOf: aSnapshot
       the same verification without the memo
   PBSemanticStore verifiedKeyOf: aSnapshot
@@ -39,6 +43,8 @@ the statements in force. Before a reader trusts it, the loading rule checks it w
       true when both keys name one verification
   PBSemanticStore memoIn: aSpaceRegistries key: aKey verify: aBlock
       the kept model of aKey, else aBlock's, kept when it answers
+  PBSemanticStore entryIn: aSpaceRegistries key: aKey verify: aBlock
+      the same, as the entry kept
   PBSemanticStore verified: aStoredModelOrNil listed: aNames code: aBlock statements: items
       steps 4 to 7 over data: aStoredModelOrNil the model a version stores (nil: none), aNames the installed list
       (an Array of module names, as the version lists them), aBlock answers the code's Module item of a module
@@ -85,10 +91,16 @@ PBSemanticStore class >> levelOrder
  installed modules, phase 5 Task 8), verified and never memoized (it is the transaction's own); every other version
  reads its stored catalog through the space's memo."
 PBSemanticStore class >> verifiedModelOf: aSnapshot
+  ^ (self verifiedEntryOf: aSnapshot) at: 2.
+
+"verifiedModelOf: answered through the memo's entry: { key. model. schema or nil }, the entry the space keeps for
+ the version's key; { nil. model. nil } for a transaction's pending model and for a version without a key, which
+ the space does not keep (values phases 1-3, Task 8)."
+PBSemanticStore class >> verifiedEntryOf: aSnapshot
   | merged |
   merged := self _pendingVerifiedModelOf: aSnapshot.
-  merged isNil ifFalse: [^ merged].
-  ^ self memoIn: aSnapshot database space registries key: (self verifiedKeyOf: aSnapshot)
+  merged isNil ifFalse: [^ { nil. merged. nil }].
+  ^ self entryIn: aSnapshot database space registries key: (self verifiedKeyOf: aSnapshot)
     verify: [self freshVerifiedModelOf: aSnapshot].
 
 "The verified model the commit of aSnapshot's transaction would write, or nil (a snapshot, a transaction whose
@@ -199,11 +211,18 @@ PBSemanticStore class >> key: aKey matches: anotherKey
 "The model kept in aSpaceRegistries for aKey, else aBlock's verification, kept there when it answers (a refusal
  propagates and keeps nothing, P2-17). A nil key keeps nothing: aBlock runs at every read."
 PBSemanticStore class >> memoIn: aSpaceRegistries key: aKey verify: aBlock
-  | found |
   aKey isNil ifTrue: [^ aBlock value].
-  found := aSpaceRegistries verifiedAt: aKey.
+  ^ (self entryIn: aSpaceRegistries key: aKey verify: aBlock) at: 2.
+
+"The entry { key. model. schema or nil } kept in aSpaceRegistries for aKey, else the entry of aBlock's
+ verification, kept there when it answers (a refusal propagates and keeps nothing, P2-17). A nil key keeps
+ nothing: aBlock runs at every read, and the answer is { nil. model. nil }."
+PBSemanticStore class >> entryIn: aSpaceRegistries key: aKey verify: aBlock
+  | found |
+  aKey isNil ifTrue: [^ { nil. aBlock value. nil }].
+  found := aSpaceRegistries verifiedEntryAt: aKey.
   found isNil ifFalse: [^ found].
-  ^ aSpaceRegistries keepVerified: aBlock value at: aKey.
+  ^ aSpaceRegistries keepVerified: aBlock value schema: nil at: aKey.
 
 "=== the loading rule (verified_model) ==============================================================="
 

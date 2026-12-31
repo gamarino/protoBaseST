@@ -19,8 +19,10 @@ installs (committing, committed, rebind; phase 5, Task 7, decision P5-28).
   PBSpaceRegistries
                    the bindings of one PBObjectSpace (made by its constructor: aSpace registries).
                    listedIn:database: (the list a version lists; a start reads it once per version),
-                   verifiedAt:, keepVerified:at:, verifiedEntries (the verified catalog models the space
-                   keeps, decision P3-18; semstore.st's PBSemanticStore memoIn:key:verify: uses them),
+                   verifiedEntryAt:, schemaAt:, keepVerified:schema:at:, verifiedEntries (the verified
+                   catalog models the space keeps, decision P3-18, each with the one schema shared by the
+                   sessions over its key, values phases 1-3 Task 8, V-23; semstore.st's PBSemanticStore
+                   entryIn:key:verify: and PBSemanticSession >> _schema use them),
                    started:names:key:origin: (a transaction starts), registryOf:database: (a binding's
                    registry, built on first need), boundFor:names:key:origin: (the registry of a
                    transaction that kept no binding, or the mismatch), fallback (the registry of a view
@@ -384,27 +386,67 @@ PBSpaceRegistries >> _listedIn: aDatabaseRoot database: aName
   lists value: updated ifCurrent: current.
   ^ listed.
 
-"--- the verified catalog models (decision P3-18) ---"
+"--- the verified catalog models (decision P3-18) and their schemas (values phases 1-3, Task 8) ---"
 
-"The catalog model the space verified for the key aKey (PBSemanticStore verifiedKeyOf:), or nil. Keys are compared by
- PBSemanticStore key:matches:."
-PBSpaceRegistries >> verifiedAt: aKey
-  ^ (verified value detect: [:entry | PBSemanticStore key: entry first matches: aKey] ifNone: [nil])
-    ifNotNil: [:entry | entry last].
+"The memo is an Array of entries, newest first, each an immutable { key. model. schema }: the key
+ (PBSemanticStore verifiedKeyOf:), the catalog model verified for it, and the PBSchema the sessions over that key
+ share (PBSemanticSession >> _schema), nil until a session first builds it. Keys are compared by PBSemanticStore
+ key:matches:, in an index loop (idiom rules: no capture)."
 
-"Keeps aModel, verified for the key aKey, by one compare-and-swap whose loss keeps nothing (decision P3-18): the
- newest first, at most PBSemanticStore memoSize entries, the oldest dropped (store.py _VERIFIED_SIZE). Only a
- verified model is ever kept: a refusal is derived again at every read (P2-17)."
-PBSpaceRegistries >> keepVerified: aModel at: aKey
-  | current kept |
+"The index of the entry for aKey in anArray of entries, 0 when it has none."
+PBSpaceRegistries >> _indexOfVerified: aKey in: anArray
+  1 to: anArray size do: [:i | (PBSemanticStore key: ((anArray at: i) at: 1) matches: aKey) ifTrue: [^ i]].
+  ^ 0.
+
+"The entry { key. model. schema or nil } the space keeps for the key aKey, or nil."
+PBSpaceRegistries >> verifiedEntryAt: aKey
+  | current i |
   current := verified value.
-  kept := current reject: [:entry | PBSemanticStore key: entry first matches: aKey].
-  kept := { { aKey. aModel } } , kept.
-  kept size > PBSemanticStore memoSize ifTrue: [kept := kept copyFrom: 1 to: PBSemanticStore memoSize].
-  verified value: kept ifCurrent: current.
-  ^ aModel.
+  i := self _indexOfVerified: aKey in: current.
+  ^ i = 0 ifTrue: [nil] ifFalse: [current at: i].
 
-"The memo's entries, newest first: an Array of { key. model }, a copy (for tests and inspection)."
+"The schema the space keeps for the key aKey, or nil (no entry, or none built yet)."
+PBSpaceRegistries >> schemaAt: aKey
+  | entry |
+  entry := self verifiedEntryAt: aKey.
+  ^ entry isNil ifTrue: [nil] ifFalse: [entry at: 3].
+
+"Keeps aModel, verified for the key aKey, with aSchemaOrNil, the schema built from it, as the entry
+ { aKey. aModel. aSchemaOrNil }, newest first, at most PBSemanticStore memoSize entries, the oldest dropped
+ (store.py _VERIFIED_SIZE); answers the entry kept for the key. Only what was verified or built is ever kept: a
+ refusal is derived again at every read (P2-17). What is kept first for a key stays: a second verification of a
+ kept key (two threads that missed together) answers the kept entry, and so does a second schema, so every
+ session over the key reads one model and one schema (V-23). A schema is added to the kept entry of its model,
+ never to an entry of another model: when the entry for aKey holds another model (the key was dropped and verified
+ again since aModel was), the answer is { aKey. aModel. aSchema }, not kept. The entry is replaced by
+ compare-and-swap; a lost swap re-reads the memo and decides again over it."
+PBSpaceRegistries >> keepVerified: aModel schema: aSchemaOrNil at: aKey
+  | current i existing entry kept |
+  [current := verified value.
+   i := self _indexOfVerified: aKey in: current.
+   existing := i = 0 ifTrue: [nil] ifFalse: [current at: i].
+   existing notNil ifTrue: [
+     (aSchemaOrNil notNil and: [(existing at: 2) ~~ aModel]) ifTrue: [^ { aKey. aModel. aSchemaOrNil }].
+     (aSchemaOrNil isNil or: [(existing at: 3) notNil]) ifTrue: [^ existing]].
+   entry := { aKey. aModel. aSchemaOrNil }.
+   kept := Array new: ((i = 0 ifTrue: [current size + 1] ifFalse: [current size]) min: PBSemanticStore memoSize).
+   kept at: 1 put: entry.
+   self _copyVerified: current without: i into: kept.
+   verified value: kept ifCurrent: current] whileFalse.
+  ^ entry.
+
+"Fills anArray from its second slot with the entries of aCurrent, in order, less the one at anIndex (0: none), as
+ many as fit (the oldest are dropped)."
+PBSpaceRegistries >> _copyVerified: aCurrent without: anIndex into: anArray
+  | at |
+  at := 1.
+  1 to: aCurrent size do: [:k |
+    (k ~= anIndex and: [at < anArray size]) ifTrue: [
+      at := at + 1.
+      anArray at: at put: (aCurrent at: k)]].
+  ^ anArray.
+
+"The memo's entries, newest first: an Array of { key. model. schema or nil }, a copy (for tests and inspection)."
 PBSpaceRegistries >> verifiedEntries
   ^ verified value copy.
 

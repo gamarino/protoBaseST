@@ -6,10 +6,14 @@
 # field (slots, oid, saved, memo, an unsaved atom's storage (Task 8 fix round 1), a keyed node's order key, an index's key spec object, a snapshot's
 # registry and its directory, rc6 parity phase 2 Task 6; a space binding's registry and a
 # transaction's resolved registry, Task 9a; PBSpaceRegistries>>_committedOrigin:, a test hook; a semantic
-# session's verified model, PBSemanticSession>>_publishVerified:, rc6 parity phase 3 Task 11; its migration
-# items and schema, PBSemanticSession>>_migrationItems and _schemaBuiltBy:, final fix wave) once, by
+# session's verified entry, PBSemanticSession>>_publishVerified:, rc6 parity phase 3 Task 11, the space's
+# { key. model. schema } since values phases 1-3 Task 8; its migration items, PBSemanticSession>>_migrationItems,
+# final fix wave, kept for the sessions no shared schema answers, V-24) once, by
 # compare-and-swap from nil on the instance variable (compareAndSet:from:to:); the loser of a race
 # answers the winner's value (Task 16b; Task 11, spec 4.1 decision 3 as amended 2026-11-19).
+# PBSemanticSession>>_adoptVerified:over: replaces the session's verified entry by the space's entry of the same
+# model with its shared schema (values phases 1-3, Task 8, V-23), by compare-and-swap from the entry it read: the
+# model the session answers is the same object before and after.
 # PBSemanticSession>>_migrationsOf:model: replaces its memo (rc6 session._migrated, phase 5 fix wave F5) by
 # compare-and-swap from the value it read: an immutable value whose loser computed the same function.
 # PBObjectView>>_publishReturned marks a method frame returned, once, by a compare-and-swap from #active
@@ -251,7 +255,7 @@ PBConversionReader>>_setMoved:entity:model:exists:notes:records:
 PBSemanticSession>>_setSnapshot:validAt:verified:
 PBSemanticSession>>_publishVerified:
 PBSemanticSession>>_migrationItems
-PBSemanticSession>>_schemaBuiltBy:
+PBSemanticSession>>_adoptVerified:over:
 PBSemanticSession>>_migrationsOf:model:
 _PBTransactionVersion>>_setTransaction:
 PBPeriods>>_setInstant:periods:recomputed:seen:
