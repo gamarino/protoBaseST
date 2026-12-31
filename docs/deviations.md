@@ -4087,6 +4087,41 @@ phase 1 site covers it.
 Also still on the commit path, on every `_prepass:`: `PBReadLog >> preconditions` and `ranges` make a brace per
 read unit and sort the result to build the delta plan's input. Not measured separately; no phase 1 site covers it.
 
+**After phase 2** (the schema value: sites M1, M2, M3, M4, M5, M7, M13 (memo half), M15, M21, M22), the same
+method, binary and seed, at `658d2f7`, 2026-12-31. Per commit, raw totals of the 10 counted commits in parentheses;
+"before" is the end of phase 1:
+
+| Phase of the transaction | 20 + 10, before | 20 + 10, after | 200 + 10, before | 200 + 10, after |
+|---|---|---|---|---|
+| `tr semanticSession` | 2.0 (20) | 2.0 (20) | 2.0 (20) | 2.0 (20) |
+| create | 1,706.1 (17,061) | 1,037.1 (10,371) | 1,873.8 (18,738) | 1,204.8 (12,048) |
+| update | 794.0 (7,940) | 242.0 (2,420) | 794.0 (7,940) | 242.0 (2,420) |
+| commit | 2,385.1 (23,851) | 2,329.1 (23,291) | 3,200.7 (32,007) | 3,144.7 (31,447) |
+| between transactions | 129.6 (1,296) | 129.6 (1,296) | 129.6 (1,296) | 129.6 (1,296) |
+| **total** | **5,016.8** | **3,739.8** | **6,000.1** | **4,723.1** |
+| pushes | 22.6 (226) | 22.6 (226) | 31.1 (311) | 31.1 (311) |
+
+Phase 2 removes 1,277.0 entries per commit at both sizes. From the seeded baseline, phases 1 and 2 together go from
+6,000.2 to 3,739.8 (20 + 10) and from 7,401.0 to 4,723.1 (200 + 10). The births per commit (`count_births.st`) are
+identical to phase 1's at both sizes (the table above).
+
+Per site, at 20 + 10. "Measured" is the change of the seeded end-to-end totals in the commit of the task that
+changed the sites; sites that landed in one commit have one row. The rows add up to 1,277.0:
+
+| Site | Estimate, removed per commit | Measured | Where |
+|---|---|---|---|
+| M1, M2, one schema per verified key (Task 8) | part of ~100 | 83.0 | create 39.0, commit 44.0 |
+| M5, the element map (Task 9) | part of ~100 | 476.0 | create 295.0, update 181.0 |
+| M3, M4, end indexes and keyed ends (Task 10) | ~590 (~470 and ~120) | 340.0 | create 188.0, update 152.0 |
+| M13 (memo half), M21, M22, the rules of a type (Task 11) | part of ~100 | 249.0 | create 83.0, update 155.0, commit 11.0 |
+| M15, the gate (Task 12) | ~110 | ~128 | create and update, 64 per operation |
+| M7, the concept cycle stack (Task 12) | part of ~100 | ~1 | commit |
+| **Phase 2** | **~700 to 900** | **1,277.0** | |
+
+Task 12 removed 129.0 in one commit (create 64.0, update 64.0, commit 1.0); the split between M15 and M7 is an
+attribution, which gives the gate the 64 entries per operation that the stack attribution of the design measured in
+it. The figures that fall more than 20 % outside their estimate are explained in decision V-29.
+
 #### Maintainer report: values, not mutables
 
 Changes of phase 1 that the maintainer should know of; none changes stored bytes.

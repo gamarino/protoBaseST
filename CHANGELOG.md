@@ -7,6 +7,10 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **Phase 2 re-measured** (Task 13). The seeded end-to-end probe goes from 5,016.8 to 3,739.8 entries per commit at
+  about 30 customers, and from 6,000.1 to 4,723.1 at about 210 (6,000.2 and 7,401.0 before phase 1). Pushes and the
+  objects born per commit are unchanged, and the bytes, interop and semantic suites pass. The figures per site are
+  in `docs/deviations.md`; V-29 says why several of them differ from the design's estimates.
 - **The gate's answer as a constant, the concept cycle stack as a ScopedValue** (Task 12, sites M15 and M7).
   `PBSemanticWriteGate check:` answers a passing operation from a Set made when `semgate.st` loads, and walks the
   table for every other argument, so refusals are unchanged (V-9). `PBEntityConceptReader` has no `active` field: the
