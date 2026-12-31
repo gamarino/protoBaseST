@@ -7,6 +7,11 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **Phase 1 re-measured** (Task 7). Seeded bench, entries per commit: from 6,000.2 to 5,016.8 at 20 + 10 commits
+  (about 30 customers) and from 7,401.0 to 6,000.1 at 200 + 10 (about 210); the pushes (22.6 and 31.1) and the births
+  of protoBaseST's own objects are unchanged. The per-site table is in
+  [deviations.md](docs/deviations.md#mutable-table-entries-per-commit); the sites outside their estimate are in
+  decision V-22.
 - **Trace events are built only when tracing; a cheaper delta plan** (Task 6, sites T13 and P1). `PBObjectSpace >>
   isTracingCommits` is asked before every commit-trace event is built, so a commit with the trace off makes no event
   and does not ask `PBRootHeld isHeld`; with it on, the events are the same. `PBDeltaPlan` is still built in the

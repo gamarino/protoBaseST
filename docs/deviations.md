@@ -4034,6 +4034,53 @@ The 20 + 10 column is asserted, as ceilings, by `tests/unit/mutable_entries.sh`
 (`mutable_entries_ceilings.tsv`); single sites have their own ceilings in `tests/unit/mutable_entries_sites.sh`.
 Both tests skip without gdb or on a protoST version that has no ceilings. The 200 + 10 column is recorded only.
 
+**After phase 1** (the save path: sites S10, S12, S13, S17, S3, P1, T13), the same method, binary and seed, at
+`29bd574`, 2026-12-30. Per commit, raw totals of the 10 counted commits in parentheses; the baseline is above:
+
+| Phase of the transaction | 20 + 10, before | 20 + 10, after | 200 + 10, before | 200 + 10, after |
+|---|---|---|---|---|
+| `tr semanticSession` | 2.0 (20) | 2.0 (20) | 2.0 (20) | 2.0 (20) |
+| create | 1,789.4 (17,894) | 1,706.1 (17,061) | 1,994.2 (19,942) | 1,873.8 (18,738) |
+| update | 801.0 (8,010) | 794.0 (7,940) | 801.0 (8,010) | 794.0 (7,940) |
+| commit | 3,278.2 (32,782) | 2,385.1 (23,851) | 4,474.2 (44,742) | 3,200.7 (32,007) |
+| between transactions | 129.6 (1,296) | 129.6 (1,296) | 129.6 (1,296) | 129.6 (1,296) |
+| **total** | **6,000.2** | **5,016.8** | **7,401.0** | **6,000.1** |
+| pushes | 22.6 (226) | 22.6 (226) | 31.1 (311) | 31.1 (311) |
+
+The births of protoBaseST's own objects (`count_births.st`) are unchanged at both sizes: phase 1 removes entries
+made by protoST around them, not the objects. Per commit, for the whole transaction and the step after it:
+
+| Births per commit | 20 + 10 | 200 + 10 |
+|---|---|---|
+| `PBFrozenDict` | 94.9 | 132.4 |
+| `PBAtomEnvelope` | 69.5 | 95.3 |
+| atoms of all classes | 29.1 | 37.0 |
+| atoms pushed | 22.6 | 31.1 |
+
+Per site, at 20 + 10. "Measured" is the change of the seeded end-to-end totals in the commit of the task that
+changed the site; the rows add up to the difference of the totals (983.4). The estimates are those of the
+[design](superpowers/specs/2026-12-30-values-phase-1-3-design.md#9-expected-results):
+
+| Site | Estimate, removed per commit | Measured | Where |
+|---|---|---|---|
+| S10, writer tag | ~190 | 386.8 | create 83.3, update 7.0, commit 296.5 |
+| S12, format features | ~300 | 323.0 | commit |
+| S13, record header | ~220 | 230.0 | commit |
+| S17, push facts | ~25 to 45 | 21.6 | commit |
+| S3, extra states | ~10 to 15 | 0 | no redundant state build on the save path (V-19) |
+| P1, delta plan | ~15 to 25 | 20.0 | commit |
+| T13, trace braces | ~9 | 2.0 | commit |
+| **Phase 1** | **~750 to 900** | **983.4** | |
+
+P1 and T13 landed in one commit (22.0 together); the split takes the two events the bench commit traces
+(`#prepass`, `#candidate`) as T13's share. The figures that fall more than 20 % outside their estimate are
+explained in decision V-22.
+
+Still on the commit path: `PBFormat class >> versionOfFeatures:`, sent once by `PBAtomEnvelope >> formatVersion`
+for every pushed record (22.6 per commit at 20 + 10). It was measured at 4.00 entries per call on a
+three-feature answer (not separately on the bench's records), which would be about 90 entries per commit. No
+phase 1 site covers it.
+
 ## Known protoST limits
 
 Defects found in protoST while building this were fixed in protoST, with a test, and are recorded
