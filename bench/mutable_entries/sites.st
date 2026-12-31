@@ -198,6 +198,47 @@ Sites class >> elementLookup
     ensure: [space close].
   ^ self.
 
+"The end index of a many end (M3): PBEntityWriter _endIndex:end: of acme.sales.Order's lines, 100 calls, on the
+ writer of a database that installed acme_sales, after one warm-up (the part built)."
+Sites class >> endIndex
+  | dir space db tr writer info |
+  dir := (OSProcess run: 'mktemp' arguments: { '-d'. '../out/mutable_entries/end-index.XXXXXX' }) output trimSeparators.
+  space := PBObjectSpace storage: (PBFileStorage path: dir , '/space').
+  [db := space newDatabase: 'acme'.
+   db run: [:t | t installModule: 'acme_sales'].
+   tr := db newTransaction.
+   [writer := PBEntityWriter on: tr semanticSession.
+    writer _endIndex: 'acme.sales.Order' end: 'lines'.
+    Smalltalk getenv: 'PBMARK_site-end-index'.
+    1 to: 100 do: [:k | info := writer _endIndex: 'acme.sales.Order' end: 'lines'].
+    Smalltalk getenv: 'PBMARK_9end'.
+    (info memberType = 'acme.sales.OrderLine' and: [info ordered and: [info refusal isNil]])
+      ifFalse: [^ Error signal: 'end-index: unexpected end index ' , info printString]]
+     ensure: [tr abort]]
+    ensure: [space close].
+  ^ self.
+
+"The maintained-key ends a write of an attribute re-keys (M4): PBEntityWriter _keyedEnds:attribute:role: for
+ acme.sales.Order's date (acme.catalog.Product's order_lines, keyed by order.date), 100 calls, on the writer of a
+ database that installed acme_sales, after one warm-up (the part built)."
+Sites class >> keyedEnds
+  | dir space db tr writer ends |
+  dir := (OSProcess run: 'mktemp' arguments: { '-d'. '../out/mutable_entries/keyed-ends.XXXXXX' }) output trimSeparators.
+  space := PBObjectSpace storage: (PBFileStorage path: dir , '/space').
+  [db := space newDatabase: 'acme'.
+   db run: [:t | t installModule: 'acme_sales'].
+   tr := db newTransaction.
+   [writer := PBEntityWriter on: tr semanticSession.
+    writer _keyedEnds: 'acme.sales.Order' attribute: 'date' role: nil.
+    Smalltalk getenv: 'PBMARK_site-keyed-ends'.
+    1 to: 100 do: [:k | ends := writer _keyedEnds: 'acme.sales.Order' attribute: 'date' role: nil].
+    Smalltalk getenv: 'PBMARK_9end'.
+    (ends size = 1 and: [ends first owner = 'acme.catalog.Product' and: [ends first end = 'order_lines']])
+      ifFalse: [^ Error signal: 'keyed-ends: unexpected ends ' , ends printString]]
+     ensure: [tr abort]]
+    ensure: [space close].
+  ^ self.
+
 args := Smalltalk arguments.
 name := args first.
 name = 'calibrate-brace'
@@ -226,5 +267,11 @@ name = 'calibrate-brace'
                               ifFalse: [
                                 name = 'element-lookup'
                                   ifTrue: [Sites elementLookup]
-                                  ifFalse: [Error signal: 'sites.st: no section ' , name]]]]]]]]].
+                                  ifFalse: [
+                                    name = 'end-index'
+                                      ifTrue: [Sites endIndex]
+                                      ifFalse: [
+                                        name = 'keyed-ends'
+                                          ifTrue: [Sites keyedEnds]
+                                          ifFalse: [Error signal: 'sites.st: no section ' , name]]]]]]]]]]].
 ('sites ok ' , name) displayNl.

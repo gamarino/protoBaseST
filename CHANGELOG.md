@@ -7,6 +7,13 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **End indexes and keyed ends computed once per schema** (Task 10, sites M3 and M4). The end index of a many end
+  (`PBEndIndex`, `PBSchema >> endIndexOf:end:`) and the maintained-key ends a write re-keys (`PBSchema >>
+  keyedEndsOf:attribute:role:`) are parts of the schema, built at their first question, which
+  `PBEntityWriter >> _endIndex:end:` and `_keyedEnds:attribute:role:` read; `PBEndIndex` holds only what the catalog
+  declares and is not split (V-26). The end index goes from 18 entries per call to 0 and the keyed ends from 172 to
+  0; over the bench's 10 commits the create phase goes from 13721 to 11841 entries and the update phase from 6130 to
+  4610. Answers and refusal texts are unchanged (`schema_ends_oracle.st`).
 - **The element map per type** (Task 9, site M5). `PBSchema`'s element questions (`element:name:`,
   `currentName:name:`, `lookup:name:`, `checkNotRetired:name:where:`, `moved:name:`, and the members they walked)
   read one immutable `_PBElementMap` per type, a part of the schema built at the type's first question, instead of

@@ -19,7 +19,9 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
   PBSchema on: aVerifiedModel registry: aRegistry [retiredBy: aDictionary]
       rc6's Schema: the composed catalog of a session, read for its operations. Nothing is indexed when it is
       made; its element questions read one map per type (_PBElementMap), a part of the schema built at the type's
-      first question (values phases 1-3, Task 9). A retired element is not an element; an alias reads its element's current name;
+      first question (values phases 1-3, Task 9), and the end index of a many end (endIndexOf:end:) and the
+      maintained-key ends a write re-keys (keyedEndsOf:attribute:role:) are parts too (Task 10). A retired
+      element is not an element; an alias reads its element's current name;
       moved: answers { current name. storage key } when a record stores the element under another key than the
       name it is read by. retiredBy maps { owner. element name } to the op that retired it (a retire or an
       attribute_to_role migration: rc6's session _retirements)
@@ -289,6 +291,10 @@ _PBElementMap >> retiredNamed: aName
 _PBElementMap >> movedNamed: aName
   ^ moved at: aName ifAbsent: [nil].
 
+"Whether aName is the name or an alias of an element of the type, current or retired."
+_PBElementMap >> includesName: aName
+  ^ (named includesKey: aName) or: [(aliased includesKey: aName) or: [retired includesKey: aName]].
+
 "=== PBSchema (entities.py Schema, :437) ============================================================="
 
 PBSchema class >> on: aVerifiedModel registry: aRegistry
@@ -457,6 +463,88 @@ PBSchema >> moved: aTypeName name: aName
   name := element at: 'name'.
   "A new pair at every call: the kept map is shared and never answers a mutable value."
   ^ { name. (element includesKey: 'storage') ifTrue: [element at: 'storage'] ifFalse: [name] }.
+
+"Whether aTypeName is aSupertype or one of its subtypes (rc6 is_a, R280)."
+PBSchema >> is: aTypeName a: aSupertype
+  ^ (self has: aSupertype) and: [PBComposition is: aTypeName a: aSupertype in: model].
+
+"=== the many ends, parts of the schema (values phases 1-3, Task 10, M3, M4, decision V-26) ==="
+
+"The end index of the many end anEnd of anOwner (PBEndIndex, entitywrites.st; rc6 Schema.end_index), a part of the
+ schema: built once per (owner, end), the part 'end <owner> <end>'. Its fields read the schema alone, so every
+ session over the schema reads one value; its Arrays (indexes, key) are read and never changed by its readers. An
+ end that is no current element of anOwner is built and not kept, and refuses as before (a caller's text never
+ grows a shared schema), as is a name the part key could not tell apart (_isPartName:). The kept part is found
+ without making the block that builds it: a block over a method's arguments costs a mutable-table entry."
+PBSchema >> endIndexOf: anOwner end: anEnd
+  | element key kept |
+  element := self element: anOwner name: anEnd.
+  (element isNil or: [(self _isPartName: anOwner) not or: [(self _isPartName: anEnd) not]]) ifTrue: [
+    ^ PBEndIndex schema: self owner: anOwner end: anEnd element: element].
+  key := 'end ' , anOwner , ' ' , anEnd.
+  kept := parts value.
+  (kept includesKey: key) ifTrue: [^ kept at: key].
+  ^ self _keepEndIndexOf: anOwner end: anEnd element: element key: key.
+
+PBSchema >> _keepEndIndexOf: anOwner end: anEnd element: anElement key: aKey
+  ^ self _part: aKey ifAbsent: [PBEndIndex schema: self owner: anOwner end: anEnd element: anElement].
+
+"The maintained-key ends (PBEndIndex) whose key reads the attribute anAttributeOrNil of an entity of aTypeName (the
+ key's target), or whose key goes through the role aRoleOrNil of a member of aTypeName (rc6 Schema.keyed_ends,
+ kept as rc6's _keyed): the current many ends of the current types of the catalog, in its order. A part of the
+ schema, 'keyed <type> <attribute|-> <role|->', built once for a type the catalog describes and names of its
+ elements (or nil); any other question is computed and not kept. The Array is the part's own: its readers walk it
+ and never change it."
+PBSchema >> keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
+  | map key kept |
+  ((self _entity: aTypeName) isNil or: [(self _isPartName: aTypeName) not]) ifTrue: [
+    ^ self _computeKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil].
+  map := self _elementsOf: aTypeName.
+  ((self _isKeyedName: anAttributeOrNil in: map) and: [self _isKeyedName: aRoleOrNil in: map]) ifFalse: [
+    ^ self _computeKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil].
+  key := 'keyed ' , aTypeName , ' ' , (anAttributeOrNil isNil ifTrue: ['-'] ifFalse: [anAttributeOrNil]) , ' '
+    , (aRoleOrNil isNil ifTrue: ['-'] ifFalse: [aRoleOrNil]).
+  kept := parts value.
+  (kept includesKey: key) ifTrue: [^ kept at: key].
+  ^ self _keepKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil key: key.
+
+PBSchema >> _keepKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil key: aKey
+  ^ self _part: aKey ifAbsent: [self _computeKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil].
+
+PBSchema >> _computeKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
+  | out |
+  out := OrderedCollection new.
+  (PBCatalogModel _keysOf: self entities) do: [:ownerName |
+    (self has: ownerName) ifTrue: [
+      (self _members: ownerName) do: [:element |
+        ((self _isRetired: element) not and: [(element includesKey: 'target')
+            and: [(PBEntityReader isSingleEnd: element) not]]) ifTrue: [| info |
+          info := self endIndexOf: ownerName end: (element at: 'name').
+          (info refusal isNil and: [info key notNil]) ifTrue: [
+            ((anAttributeOrNil notNil and: [(info key at: 2) = anAttributeOrNil
+                and: [self is: aTypeName a: (info key at: 5)]])
+              or: [aRoleOrNil notNil and: [(info key at: 1) = aRoleOrNil and: [self is: aTypeName a: info memberType]]])
+              ifTrue: [out addLast: info]]]]]].
+  ^ out asArray.
+
+"Whether aName can be one word of a part key: a String (not a long Symbol, whose repr differs from its String's),
+ neither '-' (the key's nil) nor holding a space (the key's separator), so that the key tells its words apart."
+PBSchema >> _isPartName: aName
+  | i n |
+  (aName isString and: [aName isSymbol not]) ifFalse: [^ false].
+  aName = '-' ifTrue: [^ false].
+  i := 1.
+  n := aName size.
+  [i <= n] whileTrue: [
+    (aName at: i) = $  ifTrue: [^ false].
+    i := i + 1].
+  ^ true.
+
+"Whether aNameOrNil may key a keyed-ends part of a type whose element map is aMap: nil, or a part name that names
+ an element of the type."
+PBSchema >> _isKeyedName: aNameOrNil in: aMap
+  aNameOrNil isNil ifTrue: [^ true].
+  ^ (self _isPartName: aNameOrNil) and: [aMap includesName: aNameOrNil].
 
 "Whether aName is a name of aTypeName's catalog an entity version answers as a message (S3-A, P3-9, P3-27): an
  attribute's or a role's name or alias, a retired one included (its read is refused as rc6 refuses it), or an

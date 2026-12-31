@@ -154,9 +154,9 @@ PBEntityWriter >> _isRelationship: aTypeName
   entity := self schema _entity: aTypeName.
   ^ entity notNil and: [entity includesKey: 'roles'].
 
-"Whether aTypeName is aSupertype or one of its subtypes (rc6 is_a, R280)."
+"Whether aTypeName is aSupertype or one of its subtypes (rc6 is_a, R280; PBSchema is:a:)."
 PBEntityWriter >> _is: aTypeName a: aSupertype
-  ^ (self schema has: aSupertype) and: [(PBComposition subtypesOf: aSupertype in: self model) includes: aTypeName].
+  ^ self schema is: aTypeName a: aSupertype.
 
 "The name a write by aName writes on aTypeName (rc6 written_name): a retired name is refused; an alias names its
  element while its rename is not complete, and is refused after (PBSchema writtenName:name:where:)."
@@ -314,27 +314,17 @@ PBEntityWriter >> _propagate: anOld new: aNew
 
 "=== the many ends and their indexes ==="
 
-"How the many end anEnd of aTypeName stores its members (rc6 Schema.end_index)."
+"How the many end anEnd of aTypeName stores its members (rc6 Schema.end_index): the schema's part, built once per
+ (owner, end) (PBSchema endIndexOf:end:, values phases 1-3, Task 10)."
 PBEntityWriter >> _endIndex: aTypeName end: anEnd
-  ^ PBEndIndex schema: self schema owner: aTypeName end: anEnd element: (self _element: aTypeName name: anEnd).
+  ^ self schema endIndexOf: aTypeName end: anEnd.
 
 "The maintained-key ends (PBEndIndex) whose key reads the attribute anAttributeOrNil of an entity of aTypeName (the
  key's target), or whose key goes through the role aRoleOrNil of a member of aTypeName (rc6 Schema.keyed_ends); the
- types of the catalog in its order."
+ types of the catalog in its order. The schema's part, built once per question (PBSchema
+ keyedEndsOf:attribute:role:, values phases 1-3, Task 10): an Array its readers walk and never change."
 PBEntityWriter >> _keyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
-  | out |
-  out := OrderedCollection new.
-  (PBCatalogModel _keysOf: self schema entities) do: [:ownerName |
-    (self schema has: ownerName) ifTrue: [
-      (self _elementsOf: ownerName) do: [:element |
-        ((element includesKey: 'target') and: [(PBEntityReader isSingleEnd: element) not]) ifTrue: [| info |
-          info := self _endIndex: ownerName end: (element at: 'name').
-          (info refusal isNil and: [info key notNil]) ifTrue: [
-            ((anAttributeOrNil notNil and: [(info key at: 2) = anAttributeOrNil
-                and: [self _is: aTypeName a: (info key at: 5)]])
-              or: [aRoleOrNil notNil and: [(info key at: 1) = aRoleOrNil and: [self _is: aTypeName a: info memberType]]])
-              ifTrue: [out addLast: info]]]]]].
-  ^ out asArray.
+  ^ self schema keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil.
 
 "A new collection for the end anInfo: a List when it is ordered, else a Set, with its indexes (rc6 _new_collection:
  a RangeIndex each)."
@@ -1276,7 +1266,9 @@ How the many end anEnd of anOwner stores its members: the member type, its inver
 it holds relationship atoms (records), the indexes its new collection gets ({ name. key } pairs: a RangeIndex each),
 its maintained key (R262: { role. attribute. path. index name. target }, nil when it declares none) and the refusal of
 a shape this release does not write (rc6's texts; nil when it writes it). The query engine reads the same declaration
-for its plans (PBQueryEnd, semquery.st), which never refuses."
+for its plans (PBQueryEnd, semquery.st), which never refuses. Its fields are the catalog's alone (no session, no
+transaction, no version): it is a part of the schema (PBSchema endIndexOf:end:, values phases 1-3, Task 10, V-26),
+shared by every session over that schema, so the Arrays it answers (indexes, key) are read, never changed."
 Object subclass: #PBEndIndex instanceVariableNames: 'owner end memberType inverse ordered records indexes key refusal'.
 
 PBEndIndex class >> new
