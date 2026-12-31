@@ -143,7 +143,8 @@ PBEntityRecord class >> _initializeFieldIndexes
 
 PBEntityRecord _initializeFieldIndexes.
 PBOpaqueAtom subclass: #PBStoredEntityRecord.
-Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy closed parts'.
+Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy closed parts'
+  classVariableNames: 'NoPairs'.
 Object subclass: #_PBElementMap instanceVariableNames: 'members named aliased retired moved'.
 Object subclass: #PBEntityReader instanceVariableNames: 'session'.
 
@@ -302,6 +303,13 @@ _PBElementMap >> includesName: aName
   ^ (named includesKey: aName) or: [(aliased includesKey: aName) or: [retired includesKey: aName]].
 
 "=== PBSchema (entities.py Schema, :437) ============================================================="
+
+"NoPairs: the empty Array _aggregatesOf:over: answers for an end with no aggregate, made once when the module loads.
+ An empty Array has no index to write, so every reader may hold it."
+PBSchema class >> _initializeConstants
+  NoPairs := Array new: 0.
+
+PBSchema _initializeConstants.
 
 PBSchema class >> on: aVerifiedModel registry: aRegistry
   ^ self on: aVerifiedModel registry: aRegistry retiredBy: Dictionary new.
@@ -508,13 +516,16 @@ PBSchema >> _computeSubtypes: aTypeName
 
 "The maintained aggregates of aTypeName over its end anEnd, { name. tree } pairs in the catalog's order (rc6
  aggregates_over), an Array. The part 'aggregates <type>' holds them for every end of the type, by end, so that the
- key holds all the answer depends on; an end with none reads the empty Array kept under '', which is no end's
- name."
+ key holds all the answer depends on. An end with none is absent from the part and answers NoPairs: whatever a
+ model names as an end is a key of the part, so no value of it can stand for 'no end'. A value that is no String
+ is no key to look up: protoST's empty String answers '' = 7 (and = nil, = false) with true, so which ends match
+ such a value is decided end by end, stored end first, and nothing is kept for it (no write asks one)."
 PBSchema >> _aggregatesOf: aTypeName over: anEnd
   | byEnd |
+  anEnd isString ifFalse: [^ self _computeAggregates: aTypeName matching: anEnd].
   byEnd := self _aggregatesByEnd: aTypeName.
-  (anEnd isString and: [byEnd includesKey: anEnd]) ifTrue: [^ byEnd at: anEnd].
-  ^ byEnd at: ''.
+  (byEnd includesKey: anEnd) ifTrue: [^ byEnd at: anEnd].
+  ^ NoPairs.
 
 PBSchema >> _aggregatesByEnd: aTypeName
   | key kept |
@@ -527,23 +538,33 @@ PBSchema >> _aggregatesByEnd: aTypeName
 PBSchema >> _keepAggregates: aTypeName key: aKey
   ^ self _part: aKey ifAbsent: [self _computeAggregates: aTypeName].
 
-"end -> the { name. tree } pairs of the current computed_stored attributes of aTypeName over that end; '' -> an
- empty Array."
+"The pairs over an end that = anEnd, the stored end asked first. A method of its own: the block in the caller
+ would cost a mutable-table entry at every question."
+PBSchema >> _computeAggregates: aTypeName matching: anEnd
+  ^ self _aggregatePairs: ((self _maintainedAggregates: aTypeName) select: [:element |
+    (((element at: 'expression') at: 'ast') at: 2) = anEnd]).
+
+"end -> the { name. tree } pairs of the current computed_stored attributes of aTypeName over that end."
 PBSchema >> _computeAggregates: aTypeName
-  | members byEnd |
-  members := self _members: aTypeName.
+  | elements byEnd |
+  elements := self _maintainedAggregates: aTypeName.
   byEnd := Dictionary new.
-  byEnd at: '' put: (Array new: 0).
-  1 to: members size do: [:i |
-    | element tree end |
-    element := members at: i.
-    ((self _isRetired: element) not and: [(element at: 'kind' ifAbsent: [nil]) = 'computed_stored']) ifTrue: [
-      tree := (element at: 'expression') at: 'ast'.
-      end := tree at: 2.
-      end isString ifTrue: [
-        (byEnd includesKey: end) ifFalse: [byEnd at: end put: (Array new: 0)].
-        byEnd at: end put: (byEnd at: end) , { { element at: 'name'. tree } }]]].
+  1 to: elements size do: [:i |
+    | element end |
+    element := elements at: i.
+    end := ((element at: 'expression') at: 'ast') at: 2.
+    (byEnd includesKey: end) ifFalse: [byEnd at: end put: (Array new: 0)].
+    byEnd at: end put: (byEnd at: end) , (self _aggregatePairs: { element })].
   ^ byEnd.
+
+"The current computed_stored attributes of aTypeName, in the catalog's order."
+PBSchema >> _maintainedAggregates: aTypeName
+  ^ (self _members: aTypeName) select: [:element |
+    (self _isRetired: element) not and: [(element at: 'kind' ifAbsent: [nil]) = 'computed_stored']].
+
+"The { name. tree } pair of each of aElements."
+PBSchema >> _aggregatePairs: aElements
+  ^ aElements collect: [:element | { element at: 'name'. (element at: 'expression') at: 'ast' }].
 
 "The one ends of aTypeName that have an inverse, its elements in the catalog's order (rc6 single_ends), an Array:
  the part 'singleEnds <type>'."

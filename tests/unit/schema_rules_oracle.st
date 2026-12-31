@@ -9,7 +9,7 @@
  invariants, the inherited invariant (acme_rush) and the relationship invariants and keys; and 60 models generated
  from a fixed seed, with supertype chains and diamonds, aggregates over several ends, retired elements, enforced,
  not enforced and unenforceable invariants, validity periods, computed operands, moved and aliased keys and
- relationship keys. The work directory is a new mktemp -d under $WORK/scratch when WORK is set, else under
+ relationship keys, some aggregates over an end '' or over one that is no String. The work directory is a new mktemp -d under $WORK/scratch when WORK is set, else under
  ../interop/out; it is left in place."
 Import from: 'protobase'.
 Import from: '_check'.
@@ -132,7 +132,9 @@ Compare class >> schema: aSchema counts: aCounts
       mine := Outcome answer: [writer _aggregatesOf: type over: end].
       theirs := Outcome answer: [OracleRules aggregatesOf: aSchema type: type over: end].
       mine = theirs ifFalse: [wrong add: '_aggregatesOf: ' , type printString , ' ' , end printString].
-      (theirs isString not) ifTrue: [self count: #aggregates in: aCounts by: theirs first size].
+      (theirs isString not) ifTrue: [
+        self count: #aggregates in: aCounts by: theirs first size.
+        (end = '' or: [end = 7]) ifTrue: [self count: #oddEnds in: aCounts by: theirs first size]].
       mine := Outcome answer: [writer _hasAggregates: type over: end].
       theirs := Outcome answer: [OracleRules hasAggregates: aSchema type: type over: end].
       mine = theirs ifFalse: [wrong add: '_hasAggregates: ' , type printString , ' ' , end printString].
@@ -251,6 +253,12 @@ Gen >> tree
   kind = 3 ifTrue: [^ { '+'. left. right }].
   kind = 4 ifTrue: [left := { 'attr'. 'old1' }].
   ^ { #('<=' '>=' '==' '!=') at: (self next: 4). left. right }.
+"The end of a maintained aggregate: mostly a role's name, sometimes one no declaration writes and the catalog model
+ does not refuse as such, '' or a value that is no String."
+Gen >> aggregateEnd
+  (self chance: 10) ifTrue: [^ ''].
+  (self chance: 8) ifTrue: [^ 7].
+  ^ #('r0' 'r1' 'm') at: (self next: 3).
 Gen >> entity: i of: n
   | supers attributes roles constraints pairs |
   supers := OrderedCollection new.
@@ -270,7 +278,7 @@ Gen >> entity: i of: n
     | s |
     s := self map: { 'name' -> ('s' , j printString). 'kind' -> 'computed_stored'.
       'expression' -> (self map: { 'ast' -> { #('sum' 'count' 'max') at: (self next: 3).
-        #('r0' 'r1' 'm') at: (self next: 3). 'a1' } }) }.
+        self aggregateEnd. 'a1' } }) }.
     (self chance: 10) ifTrue: [s at: 'retired' put: true].
     attributes add: s].
   roles := OrderedCollection new.
@@ -350,7 +358,7 @@ generated := OrderedCollection new.
 c that: '60 generated models: every part and check is the pre-change one' is: generated asArray equals: #().
 c that: 'no check fails for want of a part of the reader' is: (counts at: #broken ifAbsent: [0]) equals: 0.
 c that: 'the comparisons met what they compare'
-  is: (#(#singleEnds #aggregates #has #isA #rules #operands #keyed #checks #refused #passedChanged #atoms #violations)
+  is: (#(#singleEnds #aggregates #has #isA #rules #operands #keyed #checks #refused #passedChanged #atoms #violations #oddEnds)
     select: [:k | (counts at: k ifAbsent: [0]) < 20]) equals: #().
 
 "A part is built once: the same value on the second question."
