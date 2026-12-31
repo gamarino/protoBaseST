@@ -290,7 +290,7 @@ c that: 'base named among an extension''s parents is placed last, R204'
 r := build value: #('reg_base').
 link := (r chainOf: 'reg.Partner') first.
 defs := link definitions.
-defs first value: (PBDefinition data: 'changed').
+defs at: 1 put: defs first key -> (PBDefinition data: 'changed').
 (r key) at: 1 put: 'changed'.
 (r chainOf: 'reg.Partner') at: 1 put: nil.
 c that: 'PBRegistry and PBChainLink are immutable objects built once by class-side constructors'

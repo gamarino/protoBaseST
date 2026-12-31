@@ -107,12 +107,13 @@ space := PBObjectSpace storage: (PBFileStorage path: scratch , '/space').
    customer := s create: 'acme.sales.Customer' with: { 'name' -> 'C'. 'company' -> company. 'credit_limit' -> (Decimal fromString: '1.00') }.
    (s create: 'acme.sales.Order' with: { 'number' -> 1. 'company' -> company. 'customer' -> customer }) entity]
    attributedTo: (PBAttribution agent: 'ann').
- outcome := [:aName | refused value: [| tr |
+ outcome := [:aName | refused value: [| tr held |
    tr := db newTransaction.
    [| session entities |
      session := tr semanticSession.
      entities := PBEntityReader on: session.
-     entities attribute: aName of: (entities versionAt: order name)] ensure: [tr abort]]].
+     held := entities attribute: aName of: (entities versionAt: order name)] ensure: [tr abort].
+   held]].
  db run: [:t | | s p |
    s := t semanticSession.
    p := s propose: 'defined_concept' about: 'acme.sales.Order.big' value: #('attr' 'big').

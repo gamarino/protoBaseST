@@ -202,7 +202,7 @@ scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scra
 tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/schema-ends.XXXXXX' }) output trimSeparators.
 typesOf := [:schema | ((schema entities keys asArray) sorted: [:a :b | a <= b]) , { 'no.such.Type'. nil. 7 }].
 "A space with aModules installed: its writer's answers against the oracle's, then the part kept once."
-installed := [:label :aModules :aBlock |
+installed := [:label :aModules :aBlock | | held |
   space := PBObjectSpace storage: (PBFileStorage path: tree , '/' , label).
   [| db writer |
    db := space newDatabase: 'db'.
@@ -210,8 +210,9 @@ installed := [:label :aModules :aBlock |
    writer := PBEntityWriter on: db newTransaction semanticSession.
    result := Compare writer: writer types: (typesOf value: writer schema).
    ('note ' , label , ': ends asked, refused, keyed asked, found, signalled ' , (result allButFirst) printString) displayNl.
-   aBlock value: writer value: result]
-    ensure: [space close]].
+   held := aBlock value: writer value: result]
+    ensure: [space close].
+  held].
 
 installed value: 'erp' value: #('erp_model' 'erp_sales' 'erp_pricing' 'erp_labels' 'erp_crm' 'erp_forecast'
     'erp_regions' 'erp_rules' 'acme_sales' 'acme_delivery')

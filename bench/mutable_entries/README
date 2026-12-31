@@ -15,7 +15,8 @@ The run directory holds the probe's spaces; nothing removes it.
 
 Tests: tests/unit/mutable_entries.sh (phase ceilings, mutable_entries_ceilings.tsv) and
 tests/unit/mutable_entries_sites.sh [site...] (site ceilings, mutable_entries_sites.tsv). A task that lowers a count
-lowers its ceiling to the new measurement; raising one needs a V row with the reason.
+lowers its ceiling to the new measurement; raising one needs a V row with the reason. Rows of both files are keyed
+by what protost --version prints (V-32): only the installed version's rows are read, the others are history.
 
 To add a site: a class method on Sites in sites.st that marks 'PBMARK_site-<name>', calls the site 100 times,
-marks 'PBMARK_9end' and checks what the calls answered; its dispatch line; and its row in the TSV.
+marks 'PBMARK_9end' and checks what the calls answered; its dispatch line; and its row, under the installed protoST version, in the TSV.

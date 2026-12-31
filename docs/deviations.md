@@ -4123,6 +4123,53 @@ Task 12 removed 129.0 in one commit (create 64.0, update 64.0, commit 1.0); the 
 attribution, which gives the gate the 64 entries per operation that the stack attribution of the design measured in
 it. The figures that fall more than 20 % outside their estimate are explained in decision V-29.
 
+**Re-keyed to protoST 0.20.0** (decision V-32), the same method and seed, `src` at `ca7e576` (no engine change),
+`libprotoCore.so.5` from protocore 3.7.2, 2026-12-31. protoST 0.20.0 makes fewer mutable objects for the same
+program, so this is a new baseline for the same code, not work of these phases. Per commit, raw totals of the 10
+counted commits in parentheses:
+
+| Phase of the transaction | 20 + 10, 0.19.3 | 20 + 10, 0.20.0 | 200 + 10, 0.19.3 | 200 + 10, 0.20.0 |
+|---|---|---|---|---|
+| `tr semanticSession` | 2.0 (20) | 2.0 (20) | 2.0 (20) | 2.0 (20) |
+| create | 1,037.1 (10,371) | 612.9 (6,129) | 1,204.8 (12,048) | 717.0 (7,170) |
+| update | 242.0 (2,420) | 133.0 (1,330) | 242.0 (2,420) | 133.0 (1,330) |
+| commit | 2,329.1 (23,291) | 1,504.6 (15,046) | 3,144.7 (31,447) | 2,070.2 (20,702) |
+| between transactions | 129.6 (1,296) | 76.5 (765) | 129.6 (1,296) | 76.5 (765) |
+| **total** | **3,739.8** | **2,329.0** | **4,723.1** | **2,998.7** |
+| pushes | 22.6 (226) | 22.6 (226) | 31.1 (311) | 31.1 (311) |
+
+The births per commit (`count_births.st`) are line for line those of the 0.19.3 runs at both sizes, and so are the
+pushes: protoBaseST builds and pushes the same objects, and the difference is what the runtime makes around them.
+Entries per evaluation on 0.20.0 (`gdb_count.py` over 1,000 evaluations of each idiom; the 0.19.3 figures are the
+design's [calibration](superpowers/specs/2026-12-30-values-phase-1-3-design.md#3-baseline-and-how-it-is-measured)
+and its section 1):
+
+| Idiom | 0.19.3 | 0.20.0 |
+|---|---|---|
+| literal Array `#(1 2 3)` | 1 | 0 |
+| Association `k -> k` | 1 | 0 |
+| a block's captured variables, never assigned after the capture | 1 | 0 |
+| exception handler `on:do:` whose blocks assign no captured variable | 1 | 0 |
+| a captured variable that is assigned after the capture | 1 | 1 |
+| brace, `copy`, `collect:` result, `Object new` | 1 | 1 |
+| integer Interval `1 to: k` | not measured | 0 |
+
+How much of each phase's difference each idiom accounts for was not measured.
+
+Per site, entries per call (`tests/unit/mutable_entries_sites.sh`; the other sites are the same on both versions:
+`calibrate-brace` 1, `concept-reader` 2, `delta-plan` 75, and 0 for `writer-tag`, `format-features`,
+`record-header`, `element-lookup`, `end-index`, `keyed-ends`, `subtypes-aggregates`, `invariants-operands` and
+`gate`):
+
+| Site | 0.19.3 | 0.20.0 |
+|---|---|---|
+| `push-and-cache` | 40 | 28 |
+| `trace-off` | 722.18 | 418.18 |
+| `second-session` | 35 | 22 |
+
+The ceilings of both files are keyed by `protost --version`. The 0.19.3 rows stay as history; from here on a count
+is lowered against the 0.20.0 rows.
+
 #### Maintainer report: values, not mutables
 
 Changes of phase 1 that the maintainer should know of; none changes stored bytes.

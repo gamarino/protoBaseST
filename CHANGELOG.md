@@ -7,6 +7,12 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **Re-keyed to protoST 0.20.0** (Task 13b, V-32). The same engine code counts 2,329.0 entries per commit at about
+  30 customers against 3,739.8 on 0.19.3, and 2,998.7 against 4,723.1 at about 210; pushes and births are unchanged.
+  Ceilings are added under `protoST 0.20.0`, the 0.19.3 rows kept; `mutable_entries_sites.tsv` is now keyed by
+  `protost --version` too. Two tests wrote into an `Association`, which is a value on 0.20.0
+  (`registry_build.st`, `values_immutable.st`); they now write into the answered Array. The engine needed no change.
+  Also fixed: three tests of phase 2 used the value of an `ensure:` (`ensure_values_held.sh`, P5-34).
 - **Phase 2 review fixes** (fix wave). The selectors that answer or keep the space memo's kept `{ key. model.
   schema }` entry are engine selectors (`PBSemanticStore class >> _verifiedEntryOf:`, `_entryIn:key:verify:`,
   `PBSpaceRegistries >> _verifiedEntryAt:`, `_keepVerified:schema:at:`), and `verifiedEntries` answers copies, the

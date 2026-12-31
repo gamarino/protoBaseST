@@ -321,9 +321,9 @@ scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
 tree := (OSProcess run: 'mktemp' arguments: { '-d'. scratch , '/schema-rules.XXXXXX' }) output trimSeparators.
 counts := Dictionary new.
-installed := [:label :aModules |
+installed := [:label :aModules | | held |
   space := PBObjectSpace storage: (PBFileStorage path: tree , '/' , label).
-  [| db tr session entities found |
+  [| db tr session entities |
    db := space newDatabase: 'db'.
    aModules do: [:name | db run: [:t | t installModule: name]].
    tr := db newTransaction.
@@ -331,11 +331,11 @@ installed := [:label :aModules |
    entities := PBEntityReader on: session.
    schema := entities schema.
    reader := entities conceptReader: schema.
-   found := { Compare schema: schema counts: counts. Compare checks: schema reader: reader counts: counts.
+   held := { Compare schema: schema counts: counts. Compare checks: schema reader: reader counts: counts.
      (reader _schemaFor: session _verified) == schema }.
-   tr abort.
-   found]
-    ensure: [space close]].
+   tr abort]
+    ensure: [space close].
+  held].
 
 wrong := installed value: 'erp' value: #('erp_model' 'erp_sales' 'erp_pricing' 'erp_labels' 'erp_crm' 'erp_forecast'
   'erp_regions' 'erp_rules' 'acme_sales' 'acme_delivery').

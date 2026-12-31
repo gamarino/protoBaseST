@@ -11,7 +11,7 @@
  compareAndSet: in code writes a field. A stale allowlist entry fails too. The values
  themselves answer no mutator and keep no reference to their arguments."
 Import from: 'protobase'.
-| failures grep allow used scans methodOf list dict frozen map handle |
+| failures grep allow used scans methodOf list dict frozen map assocs handle |
 failures := OrderedCollection new.
 
 "The (line -> target) assignments in the code of aText, skipping comments, strings and
@@ -116,7 +116,8 @@ frozen asArray at: 1 put: 7.
   { PBFrozenList withAll: #(1). PBTuple withAll: #(1). PBFrozenDict withAssociations: { 1 -> 2 } } do: [:v |
     (v respondsTo: sel) ifTrue: [failures add: v class name , ' answers ' , sel]]].
 map := PBFrozenDict withAssociations: { 'k' -> 1 }.
-map associations first value: 5.
+assocs := map associations.
+assocs at: 1 put: assocs first key -> 5.
 (map at: 'k') = 1 ifFalse: [failures add: 'PBFrozenDict associations expose the entries'].
 handle := PBMutableObject name: 'a'.
 [handle _setCellName: 'b'] on: PBUserError do: [:e | nil].

@@ -2,8 +2,10 @@
 # The per-site mutable-entry ceilings (decisions V-1, V-2). For each row of mutable_entries_sites.tsv, runs the
 # section of bench/mutable_entries/sites.st under gdb and fails when its entries / 100 calls exceed the row's figure.
 #
-# Usage: mutable_entries_sites.sh [site...]      (default: every row)
+# Usage: mutable_entries_sites.sh [site...]      (default: every row of the installed protoST version)
 #
+# A row is { protost --version, site, at most, task }, as in mutable_entries_ceilings.tsv: only the rows of the
+# installed version are read (V-32).
 # The calibration section (calibrate-brace) runs first whatever the filter, and must count at least one entry per
 # call: without that, a breakpoint that never resolved would pass every row with zero.
 # Skips (exit 77) without gdb, when gdb cannot run a child, or when this protoST version has no ceilings.
@@ -43,8 +45,10 @@ fail=0
 seen=" "
 [[ -f "$sites" && -r "$sites" ]] || { echo "FAIL: cannot read the site rows: $sites"; exit 1; }
 # The last row counts even without its newline.
-while IFS=$'\t' read -r site most task || [[ -n "$site" ]]; do
-    [[ -z "$site" || "$site" == '#'* ]] && continue
+rows=0
+while IFS=$'\t' read -r of site most task || [[ -n "$of" ]]; do
+    [[ "$of" == "$version" ]] || continue
+    rows=$((rows + 1))
     seen+="$site "
     if [[ $# -gt 0 && " $* " != *" $site "* ]]; then continue; fi
     if ! measure "$site"; then fail=1; continue; fi
@@ -54,6 +58,7 @@ while IFS=$'\t' read -r site most task || [[ -n "$site" ]]; do
         echo "FAIL: site $site: $per entries per call exceed $most"; fail=1
     fi
 done <"$sites"
+(( rows > 0 )) || { echo "FAIL: no site row for '$version' in $(basename "$sites")"; exit 1; }
 for name in "$@"; do
     [[ "$seen" == *" $name "* ]] || { echo "FAIL: no row for site $name"; fail=1; }
 done
