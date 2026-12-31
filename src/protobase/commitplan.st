@@ -131,17 +131,20 @@ PBCandidate >> printOn: aStream
 
 "=== PBDeltaPlan ================================================================"
 
-"expected: unit -> token; rank: unit -> { 0 (a root unit) or 2 (a cell unit). its recording position };
+"expected: unit -> token; rank: unit -> its rank, one SmallInteger tier * 2^32 + its recording position (tier 0 a
+ root unit, 2 a cell unit; _rankOfTier:position:);
  byRoot: root -> its units in recording order; rootLevel: root -> its #root #whole #rootPresence
  #indexDefs units; keyed: { kind. root. index. key id } -> units; fineRoots: the roots with a fine unit
  (every fine kind is a diffed kind: a plan meeting another is an engine defect, PBUnexpectedError); groupIndexes: root -> the names of the
  indexes its #indexGroup units and its ranges name (rc6 group_indexes); rootNames, cellNames: the name units or
  nil; cells: cell name -> its #cell unit; rangesBySource: { root. index or nil } -> its ranges, rangesByRoot:
- root -> its ranges, each range as { its rank { 1. its recording position }. the range } (rc6 ranges,
- ranges_by_root: a range ranks after every root unit and before every cell, as the full validation checks
- them)."
+ root -> its ranges, each range as { its rank (tier 1). the range } (rc6 ranges, ranges_by_root: a range ranks
+ after every root unit and before every cell, as the full validation checks them). A map the log gives no
+ entry is the shared empty Dictionary Empty, made once at load and never written (P1, V-4): the plan is built in
+ the pre-pass, outside the space root, and its readers only look up."
 Object subclass: #PBDeltaPlan
-  instanceVariableNames: 'preconditions ranges expected rank byRoot rootLevel keyed fineRoots groupIndexes rootNames cellNames cells rangesBySource rangesByRoot'.
+  instanceVariableNames: 'preconditions ranges expected rank byRoot rootLevel keyed fineRoots groupIndexes rootNames cellNames cells rangesBySource rangesByRoot'
+  classVariableNames: 'DiffedKinds RootLevelKinds Empty'.
 
 "The fine kinds a structural diff answers: the units of a Dictionary, a HashDictionary, a Set, a CountedSet
  and a RepeatedKeysDictionary (Tasks 10 and 11), and a List's positions (Task 12), by changedUnitsTo:root:;
@@ -153,57 +156,92 @@ PBDeltaPlan class >> diffedKinds
 PBDeltaPlan class >> rootLevelKinds
   ^ #(#root #whole #rootPresence #indexDefs).
 
+"The plan's constants, made once when the module loads: the two kind tables as Sets (from diffedKinds and
+ rootLevelKinds, their one source) and the shared empty map of the kinds a log does not use. None of them is
+ ever written, and none is answered to a caller."
+PBDeltaPlan class >> _initializeTables
+  DiffedKinds := self diffedKinds asSet.
+  RootLevelKinds := self rootLevelKinds asSet.
+  Empty := Dictionary new.
+
+"The rank of the entry at aPosition (1-based, its recording position) of the tier aTier (0 the root units, 1 the
+ ranges, 2 the cells): one SmallInteger, aTier * 2^32 + aPosition, so that ranks compare as integers, by tier and
+ then by position. A position at or above 2^32 would wrap into the next tier: an engine defect, refused."
+PBDeltaPlan class >> _rankOfTier: aTier position: aPosition
+  aPosition >= 4294967296 ifTrue: [
+    ^ PBUnexpectedError signal: 'PBDeltaPlan: the recording position ' , aPosition printString
+      , ' is beyond the rank''s 32 bits; this is a defect of protoBaseST'].
+  ^ aTier * 4294967296 + aPosition.
+
 PBDeltaPlan class >> preconditions: anArray ranges: aRanges
   ^ self basicNew _setPreconditions: anArray ranges: aRanges.
 
 PBDeltaPlan >> _setPreconditions: anArray ranges: aRanges
-  "Runs once, on a fresh instance."
-  | e r br rl k fr cl gi |
+  "Runs once, on a fresh instance. Each map is made at its first entry; a map left without one is Empty."
+  | e r br rl k fr cl gi bs bt |
   expected isNil ifFalse: [^ PBUserError signal: 'PBDeltaPlan is immutable'].
-  e := Dictionary new. r := Dictionary new. br := Dictionary new. rl := Dictionary new.
-  k := Dictionary new. fr := Set new. cl := Dictionary new. gi := Dictionary new.
-  anArray doWithIndex: [:assoc :i | | unit kind |
+  anArray isEmpty ifFalse: [e := Dictionary new. r := Dictionary new].
+  1 to: anArray size do: [:i | | assoc unit kind |
+    assoc := anArray at: i.
     unit := assoc key.
     kind := unit kind.
     e at: unit put: assoc value.
     (kind == #cell or: [kind == #cellNames])
       ifTrue: [
-        r at: unit put: { 2. i }.
-        kind == #cell ifTrue: [cl at: unit key put: unit] ifFalse: [cellNames := unit]]
+        r at: unit put: (PBDeltaPlan _rankOfTier: 2 position: i).
+        kind == #cell
+          ifTrue: [
+            cl isNil ifTrue: [cl := Dictionary new].
+            cl at: unit key put: unit]
+          ifFalse: [cellNames := unit]]
       ifFalse: [
-        r at: unit put: { 0. i }.
+        r at: unit put: (PBDeltaPlan _rankOfTier: 0 position: i).
         kind == #rootNames
           ifTrue: [rootNames := unit]
           ifFalse: [
+            br isNil ifTrue: [br := Dictionary new].
             (br at: unit root ifAbsentPut: [OrderedCollection new]) addLast: unit.
-            (PBDeltaPlan rootLevelKinds includes: kind)
-              ifTrue: [(rl at: unit root ifAbsentPut: [OrderedCollection new]) addLast: unit]
+            (RootLevelKinds includes: kind)
+              ifTrue: [
+                rl isNil ifTrue: [rl := Dictionary new].
+                (rl at: unit root ifAbsentPut: [OrderedCollection new]) addLast: unit]
               ifFalse: [
+                fr isNil ifTrue: [fr := Set new].
                 fr add: unit root.
-                (PBDeltaPlan diffedKinds includes: kind) ifFalse: [
+                (DiffedKinds includes: kind) ifFalse: [
                   ^ PBUnexpectedError signal: 'PBDeltaPlan: the fine unit kind ' , unit kindName
                     , ' has no structural diff; this is a defect of protoBaseST'].
-                kind == #indexGroup ifTrue: [(gi at: unit root ifAbsentPut: [Set new]) add: unit index].
+                kind == #indexGroup ifTrue: [
+                  gi isNil ifTrue: [gi := Dictionary new].
+                  (gi at: unit root ifAbsentPut: [Set new]) add: unit index].
+                k isNil ifTrue: [k := Dictionary new].
                 (k at: { kind. unit root. unit index. unit _keyId } ifAbsentPut: [OrderedCollection new])
                   addLast: unit]]]].
-  rangesBySource := Dictionary new.
-  rangesByRoot := Dictionary new.
-  aRanges doWithIndex: [:range :j | | entry |
-    entry := { { 1. j }. range }.
-    (rangesBySource at: { range root. range index } ifAbsentPut: [OrderedCollection new]) addLast: entry.
-    (rangesByRoot at: range root ifAbsentPut: [OrderedCollection new]) addLast: entry.
+  aRanges isEmpty ifFalse: [
+    bs := Dictionary new.
+    bt := Dictionary new.
+    fr isNil ifTrue: [fr := Set new]].
+  1 to: aRanges size do: [:j | | range entry |
+    range := aRanges at: j.
+    entry := { PBDeltaPlan _rankOfTier: 1 position: j. range }.
+    (bs at: { range root. range index } ifAbsentPut: [OrderedCollection new]) addLast: entry.
+    (bt at: range root ifAbsentPut: [OrderedCollection new]) addLast: entry.
     fr add: range root.
-    range index isNil ifFalse: [(gi at: range root ifAbsentPut: [Set new]) add: range index]].
+    range index isNil ifFalse: [
+      gi isNil ifTrue: [gi := Dictionary new].
+      (gi at: range root ifAbsentPut: [Set new]) add: range index]].
   preconditions := anArray.
   ranges := aRanges.
-  expected := e.
-  rank := r.
-  byRoot := br.
-  rootLevel := rl.
-  keyed := k.
-  fineRoots := fr.
-  groupIndexes := gi.
-  cells := cl.
+  expected := e ifNil: [Empty].
+  rank := r ifNil: [Empty].
+  byRoot := br ifNil: [Empty].
+  rootLevel := rl ifNil: [Empty].
+  keyed := k ifNil: [Empty].
+  fineRoots := fr ifNil: [Empty].
+  groupIndexes := gi ifNil: [Empty].
+  cells := cl ifNil: [Empty].
+  rangesBySource := bs ifNil: [Empty].
+  rangesByRoot := bt ifNil: [Empty].
   ^ self.
 
 PBDeltaPlan >> preconditions
@@ -215,19 +253,22 @@ PBDeltaPlan >> ranges
 "The PBConflictError of the violated precondition of lowest rank that the diff of the PBDatabaseRoots
  r0 -> r1 covers, or nil (module comment)."
 PBDeltaPlan >> checkFrom: r0 to: r1 for: aTransaction
-  | seen best check checkRange missing |
+  | seen bestRank best check checkRange missing |
   seen := Set new.
+  bestRank := nil.
   best := nil.
   missing := PBTokens missing.
+  "A unit's rank is tier * 2^32 + position (_rankOfTier:position:): tier 2, a cell, is a rank at or above 2 * 2^32."
   check := [:unit | | position error |
     (seen includes: unit) ifFalse: [
       seen add: unit.
       position := rank at: unit.
-      error := position first = 2
+      error := position >= 8589934592
         ifTrue: [aTransaction _cellViolation: unit expected: (expected at: unit) in: r1 mutables]
         ifFalse: [aTransaction _rootViolation: unit expected: (expected at: unit) in: r1 objects].
-      (error notNil and: [best isNil or: [self _rank: position before: best first]]) ifTrue: [
-        best := { position. error }]]].
+      (error notNil and: [bestRank isNil or: [position < bestRank]]) ifTrue: [
+        bestRank := position.
+        best := error]]].
   "A range entry { rank. range } against aKeys, exactly the keys (or index keys) whose entry differs between R0
    and R1, or nil when the source could not be diffed: then the range is validated fully against R1 (rc6
    check_range)."
@@ -235,8 +276,9 @@ PBDeltaPlan >> checkFrom: r0 to: r1 for: aTransaction
     error := aKeys isNil
       ifTrue: [aTransaction _rangeViolation: (entry at: 2) in: r1 objects]
       ifFalse: [aTransaction _rangeViolation: (entry at: 2) changedKeys: aKeys].
-    (error notNil and: [best isNil or: [self _rank: (entry at: 1) before: best first]]) ifTrue: [
-      best := { entry at: 1. error }]].
+    (error notNil and: [bestRank isNil or: [(entry at: 1) < bestRank]]) ifTrue: [
+      bestRank := entry at: 1.
+      best := error]].
   (PBTreeDiff changedEntriesFrom: (r0 objects _stateAt: 'root') to: (r1 objects _stateAt: 'root')) do: [:entry |
     | name |
     name := entry at: 1.
@@ -249,7 +291,7 @@ PBDeltaPlan >> checkFrom: r0 to: r1 for: aTransaction
     (cells at: (entry at: 1) ifAbsent: [nil]) ifNotNil: [:unit | check value: unit].
     (cellNames notNil and: [((entry at: 2) == missing) ~~ ((entry at: 3) == missing)]) ifTrue: [
       check value: cellNames]].
-  ^ best isNil ifTrue: [nil] ifFalse: [best last].
+  ^ best.
 
 "The fine units and ranges of the changed root aName that the diff of its two collections covers (rc6
  _delta_check_collection), the stored entries anOld and aNew (PBTokens missing for an absent side): the units
@@ -293,13 +335,10 @@ PBDeltaPlan >> _checkCollection: aName from: anOld to: aNew with: aCheck ranges:
           (keyed at: { #indexGroup. aName. index. PBUnit _idOf: k } ifAbsent: [#()]) do: aCheck].
         (rangesBySource at: { aName. index } ifAbsent: [#()]) do: [:entry | aRangeCheck value: entry value: groups]]].
 
-"Whether the rank aPosition comes before anOther: the class (roots 0, cells 2), then the position."
-PBDeltaPlan >> _rank: aPosition before: anOther
-  aPosition first = anOther first ifFalse: [^ aPosition first < anOther first].
-  ^ aPosition last < anOther last.
-
 PBDeltaPlan >> printOn: aStream
   aStream nextPutAll: 'PBDeltaPlan('; print: preconditions size; nextPutAll: ' preconditions)'.
+
+PBDeltaPlan _initializeTables.
 
 "=== changedUnitsTo:root: ======================================================"
 

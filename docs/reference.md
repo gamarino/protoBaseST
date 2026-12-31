@@ -82,6 +82,7 @@ no other lock exists in the protoST layer.
 | `reloadRegistry: aName` | Rebuilds the registry of the list the database lists now and binds the database to it (`proto_db`'s `ObjectSpace.reload_registry`): the one recovery from the mismatch. Answers the registry, `nil` when the database lists no modules. `PBValidationError` "Database 'nope' does not exist", or for a name that is not a non-empty String; `PBNotSupportedError` "Database '<db>' lists modules this process cannot load: …" when a listed module has no Smalltalk version (nothing is rebound). |
 | `fallbackRegistry` | The registry of a view that names no database: the one distinct non-empty module set the space's databases are bound to, `nil` for none (see below). |
 | `view: aRecord` | A `PBObjectView` of aRecord read through `fallbackRegistry`: `proto_db`'s loaded object resolved outside any reader block. |
+| `_traceCommits: aBoolean`, `_commitTrace`, `isTracingCommits` | The commit trace, a test seam (P4-50): `_traceCommits: true` starts it empty, `false` stops it; `_commitTrace` answers the events traced since, in order (an Array of tuples: `#prepass`, `#candidate`, `#full`, `#delta`, `#verified`, `#catchUp`, `#reapplied`, `#compared`, `#attribution`, `#semanticCatalog`, `#unavailable`, `#attempt`), `nil` while it is off; `isTracingCommits` answers whether it is on. The engine asks `isTracingCommits` before it builds an event, so a commit with the trace off builds none (V-21). |
 
 ### PBDatabase
 

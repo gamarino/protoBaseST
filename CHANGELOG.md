@@ -7,6 +7,13 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **Trace events are built only when tracing; a cheaper delta plan** (Task 6, sites T13 and P1). `PBObjectSpace >>
+  isTracingCommits` is asked before every commit-trace event is built, so a commit with the trace off makes no event
+  and does not ask `PBRootHeld isHeld`; with it on, the events are the same. `PBDeltaPlan` is still built in the
+  pre-pass (V-4): its ranks are one SmallInteger each, its kind tables Sets made at load, and the maps a log does not
+  use one shared empty map (V-21). From 108 to 75 entries per plan of a 12-unit log, and from 737.18 to 722.18 per
+  commit with the trace off; seeded bench `4commit` total over 10 commits: 24071 to 23851 (22 entries per commit); the
+  other phases and the pushes (226) are unchanged.
 - **The push facts stay in the save** (Task 5, sites S17 and S3). A save pushes through the storage-internal
   `_pushAtom:saving:state:`, which appends the record, publishes the atom's place (`PBAtom >> _publishPlaceAt:in:`)
   and, for the save that won, inserts the record into the atom cache (`_cacheSaved:state:at:tag:size:`, formerly

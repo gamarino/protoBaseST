@@ -511,6 +511,13 @@ PBObjectSpace >> _traceCommits: aBoolean
 PBObjectSpace >> _commitTrace
   ^ commitTrace value.
 
+"Whether the commit trace is on (_traceCommits: true). Every engine site that traces an event asks it first,
+ so that with the trace off no event is built and PBRootHeld isHeld is not evaluated (T13)."
+PBObjectSpace >> isTracingCommits
+  ^ commitTrace value notNil.
+
+"Appends anEvent to the trace, when the trace is on. The engine's sites send it only when isTracingCommits
+ answers true; the test here covers a trace stopped between the two."
 PBObjectSpace >> _traceCommit: anEvent
   commitTrace value isNil ifTrue: [^ self].
   commitTrace swap: [:events | events isNil ifTrue: [nil] ifFalse: [events copyWith: anEvent]].
@@ -518,13 +525,13 @@ PBObjectSpace >> _traceCommit: anEvent
 "Traces a reapplication by aTransaction, with whether the space root was held (rc6 test_prepass counts
  the reapplications made with and without it)."
 PBObjectSpace >> _traceReapplication: aTransaction
-  commitTrace value isNil ifTrue: [^ self].
+  self isTracingCommits ifFalse: [^ self].
   self _traceCommit: { #reapplied. aTransaction. PBRootHeld isHeld }.
 
 "Traces the comparison of aUnit under the root (rc6 test_delta_validation_cost_independent_of_read_set
  counts the violation calls made while the root is held)."
 PBObjectSpace >> _traceComparison: aUnit
-  commitTrace value isNil ifTrue: [^ self].
+  self isTracingCommits ifFalse: [^ self].
   PBRootHeld isHeld ifTrue: [self _traceCommit: { #compared. aUnit }].
 
 PBObjectSpace >> _checkOpen

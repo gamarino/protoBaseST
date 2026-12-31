@@ -85,6 +85,9 @@ PBPublisher>>_setSpace:
 PBCommitEntry>>_setTransaction:name:willRetry:caller:deadline:candidate:
 PBCandidate>>_setPointer:space:root:objects:mutables:plan:
 PBDeltaPlan>>_setPreconditions:ranges:
+# The delta plan's constants (values phase 1, Task 6, P1): its two kind Sets and the shared empty map, made once
+# when commitplan.st loads, never assigned again and never answered to a caller.
+PBDeltaPlan class>>_initializeTables
 PBRoundRunner>>_setSpace:publisher:queue:scheduled:delay:proxy:cluster:
 PBClusterRound>>_setSpace:publisher:proxy:
 PBLogScan>>_setPayloads:validEnd:torn:version:

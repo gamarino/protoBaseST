@@ -1886,7 +1886,7 @@ PBTransaction >> _prepass: aCatchUps
   record isNil ifTrue: [^ nil].
   ^ [self _prepass: aCatchUps on: record] on: PBUnexpectedError do: [:e |
     (self _prepassUnavailable: e) ifFalse: [e pass].
-    database space _traceCommit: { #unavailable. self. e messageText }.
+    database space isTracingCommits ifTrue: [database space _traceCommit: { #unavailable. self. e messageText }].
     database space _inform: 'The pre-pass of a commit to database ' , (PBCodec repr: database name)
       , ' could not read the last published root (' , (e messageText ifNil: ['(no message)'])
       , '); validating under the write permission only'.
@@ -1918,7 +1918,7 @@ PBTransaction >> _prepass: aCatchUps on: aRecord
     self _checkPreconditions: st log roots: r0root objects cells: r0root mutables].
   maps := self _appliedOn: r0root log: st log.
   self _preloadForCandidate: r0space.
-  space _traceCommit: { #prepass. self. record pointer }.
+  space isTracingCommits ifTrue: [space _traceCommit: { #prepass. self. record pointer }].
   ^ PBCandidate pointer: record pointer space: r0space root: r0root objects: maps first mutables: maps last
     plan: (PBDeltaPlan preconditions: st log preconditions ranges: st log ranges).
 
@@ -2004,7 +2004,7 @@ PBTransaction >> _catchUpRound: aNames states: aCatchUps root: aRoot
     token := PBTokens of: current.
     aCatchUps at: name put: (state previous: current version: version).
     bookkeeping swap: [:st | (st withWrite: name value: version) withLog: (st log caughtUp: unit expected: token)]].
-  database space _traceCommit: { #catchUp. self. aNames. PBRootHeld isHeld }.
+  database space isTracingCommits ifTrue: [database space _traceCommit: { #catchUp. self. aNames. PBRootHeld isHeld }].
 
 "The commit's preparation, in the caller, before the commit is queued (rc6 _prepare_writes and
  _record_linked_values; the state is #preparing, so nothing else changes the transaction):
@@ -2130,7 +2130,7 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateO
   pointer := aRootRecord isNil ifTrue: [nil] ifFalse: [aRootRecord pointer].
   (aCandidateOrNil notNil and: [pointer = aCandidateOrNil pointer])
     ifTrue: [
-      space _traceCommit: { #candidate. self }.
+      space isTracingCommits ifTrue: [space _traceCommit: { #candidate. self }].
       current := aCandidateOrNil space.
       root := aCandidateOrNil root.
       newObjects := aCandidateOrNil objects.
@@ -2148,7 +2148,7 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateO
             unit: nil database: database name) signal].
           aCandidateOrNil isNil
             ifTrue: [
-              space _traceCommit: { #full. self. PBRootHeld isHeld }.
+              space isTracingCommits ifTrue: [space _traceCommit: { #full. self. PBRootHeld isHeld }].
               self _checkPreconditions: st log roots: root objects cells: root mutables]
             ifFalse: [self _deltaCheck: aCandidateOrNil on: root]].
       maps := self _appliedOn: root log: st log.
@@ -2168,7 +2168,7 @@ PBTransaction >> _buildOn: aRootRecord stamp: aStampOrNil candidate: aCandidateO
  the space root is held }."
 PBTransaction >> _attributionRecord
   attribution isNil ifTrue: [^ nil].
-  database space _traceCommit: { #attribution. self. PBRootHeld isHeld }.
+  database space isTracingCommits ifTrue: [database space _traceCommit: { #attribution. self. PBRootHeld isHeld }].
   ^ PBAttribution withFields: (Dictionary new addAll: attribution associations; yourself).
 
 "{ the root map. the cell map } of the PBDatabaseRoot aRoot with this transaction's writes applied as aLog
@@ -2253,7 +2253,7 @@ PBTransaction >> _mergedRegistryInto: anObjects current: aCurrentObjects
 PBTransaction >> _mergedSemanticCatalogInto: anObjects current: aCurrentObjects names: aNames
   | state written |
   state := installs value.
-  database space _traceCommit: { #semanticCatalog. self. PBRootHeld isHeld }.
+  database space isTracingCommits ifTrue: [database space _traceCommit: { #semanticCatalog. self. PBRootHeld isHeld }].
   aNames isNil ifTrue: [
     "A commit that installs nothing and changes the statements in force: its catalog recomposed (rc6
      recomposed_semantic_catalog); a refusal is the composition's own."
@@ -2331,7 +2331,7 @@ PBTransaction >> _recordCommitting: anObjects version: aVersion stamp: aStampOrN
 PBTransaction >> _deltaCheck: aCandidate on: aRoot
   | space delta full |
   space := database space.
-  space _traceCommit: { #delta. self. aCandidate pointer. aRoot version. PBRootHeld isHeld }.
+  space isTracingCommits ifTrue: [space _traceCommit: { #delta. self. aCandidate pointer. aRoot version. PBRootHeld isHeld }].
   delta := aCandidate plan checkFrom: aCandidate root to: aRoot for: self.
   (delta notNil and: [self _plants: #deltaBlind kind: (delta unit isNil ifTrue: [nil] ifFalse: [delta unit kind])])
     ifTrue: [delta := nil].
@@ -2342,7 +2342,7 @@ PBTransaction >> _deltaCheck: aCandidate on: aRoot
       ifFalse: [
         ^ PBUnexpectedError signal: 'Delta validation gave ' , (self _describe: delta) , ' where full validation gives '
           , (self _describe: full)].
-    space _traceCommit: { #verified. self }].
+    space isTracingCommits ifTrue: [space _traceCommit: { #verified. self }]].
   delta isNil ifFalse: [^ delta signal].
 
 "Whether the defect planted in this transaction's space (PBObjectSpace >> _plant:, a test seam of phase 4
@@ -2775,7 +2775,7 @@ PBDatabase >> run: aBlock retries: aCount backoff: aBackoff attributedTo: anAttr
     failed := false.
     held := false.
     [value := [self _transactionDo: aBlock caller: caller willRetry: attempt < aCount attribution: fields] on: PBConflictError do: [:conflict |
-        space _traceCommit: { #attempt. self name. attempt. conflict permitHeld. conflict unit. conflict messageText }.
+        space isTracingCommits ifTrue: [space _traceCommit: { #attempt. self name. attempt. conflict permitHeld. conflict unit. conflict messageText }].
         attempt = aCount ifTrue: [conflict pass].
         failed := true.
         held := conflict permitHeld.

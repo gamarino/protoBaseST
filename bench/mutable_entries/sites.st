@@ -98,6 +98,53 @@ Sites class >> pushAndCache
   st close.
   ^ self.
 
+"PBDeltaPlan preconditions:ranges: (P1) over a fixed log of 12 units, 100 plans: 2 root units ('d', 'e'), 3 keys and
+ 1 index group of 'd', 4 cells, and 2 ranges of 'd' (its own keys, and the index 'r')."
+Sites class >> deltaPlan
+  | unit log ranges plan |
+  unit := [:kind :root :key :index | (PBUnit kind: kind root: root key: key index: index) -> key printString].
+  log := {
+    unit value: #root value: 'd' value: nil value: nil.
+    unit value: #key value: 'd' value: 'k1' value: nil.
+    unit value: #key value: 'd' value: 'k2' value: nil.
+    unit value: #indexGroup value: 'd' value: 'g' value: 'r'.
+    unit value: #root value: 'e' value: nil value: nil.
+    unit value: #key value: 'd' value: 'k3' value: nil.
+    unit value: #cell value: nil value: 'c1' value: nil.
+    unit value: #cell value: nil value: 'c2' value: nil.
+    unit value: #cell value: nil value: 'c3' value: nil.
+    unit value: #cell value: nil value: 'c4' value: nil }.
+  ranges := {
+    PBKeyRange root: 'd' index: nil low: (PBKeys orderKey: 'a') high: (PBKeys orderKey: 'm')
+      lowInclusive: true highInclusive: false.
+    PBKeyRange root: 'd' index: 'r' low: (PBKeys orderKey: 1) high: nil lowInclusive: true highInclusive: false }.
+  Smalltalk getenv: 'PBMARK_site-delta-plan'.
+  1 to: 100 do: [:k | plan := PBDeltaPlan preconditions: log ranges: ranges].
+  Smalltalk getenv: 'PBMARK_9end'.
+  (plan preconditions == log and: [plan ranges == ranges]) ifFalse: [^ Error signal: 'delta-plan: unexpected plan'].
+  ^ self.
+
+"A commit with the commit trace off (T13): 100 transactions, each writing the root 'r' of a database of a new
+ space, committed on the root they began on (the pre-pass, then the round's candidate path). The mark covers the
+ commit only; the space's last version holds the last value."
+Sites class >> traceOff
+  | dir space db x |
+  dir := (OSProcess run: 'mktemp' arguments: { '-d'. '../out/mutable_entries/trace-off.XXXXXX' }) output trimSeparators.
+  space := PBObjectSpace storage: (PBFileStorage path: dir , '/space').
+  [db := space newDatabase: 'db'.
+   db newTransactionDo: [:t | t setRootObject: 'r' value: 0].
+   space _commitTrace isNil ifFalse: [^ Error signal: 'trace-off: the trace is on'].
+   1 to: 100 do: [:k |
+     x := db newTransaction.
+     x setRootObject: 'r' value: k.
+     Smalltalk getenv: 'PBMARK_site-trace-off'.
+     x commit.
+     Smalltalk getenv: 'PBMARK_9end'].
+   (db newTransactionDo: [:t | t getRootObject: 'r']) = 100 ifFalse: [^ Error signal: 'trace-off: the commits were lost'].
+   space _commitTrace isNil ifFalse: [^ Error signal: 'trace-off: events were traced']]
+    ensure: [space close].
+  ^ self.
+
 args := Smalltalk arguments.
 name := args first.
 name = 'calibrate-brace'
@@ -114,5 +161,11 @@ name = 'calibrate-brace'
               ifFalse: [
                 name = 'push-and-cache'
                   ifTrue: [Sites pushAndCache]
-                  ifFalse: [Error signal: 'sites.st: no section ' , name]]]]].
+                  ifFalse: [
+                    name = 'delta-plan'
+                      ifTrue: [Sites deltaPlan]
+                      ifFalse: [
+                        name = 'trace-off'
+                          ifTrue: [Sites traceOff]
+                          ifFalse: [Error signal: 'sites.st: no section ' , name]]]]]]].
 ('sites ok ' , name) displayNl.
