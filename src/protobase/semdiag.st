@@ -700,7 +700,7 @@ PBSemanticDiagnosis >> wrongKinds
 "=== types ===="
 
 PBSemanticDiagnosis >> _isA: aTypeName of: aSupertype
-  ^ (schema has: aSupertype) and: [PBComposition is: aTypeName a: aSupertype in: schema model].
+  ^ schema is: aTypeName a: aSupertype.
 
 "{ owner type. element } of the attribute or role aStep of aTypeName, or of one of its subtypes when the type itself
  does not declare it; nil when nobody does."

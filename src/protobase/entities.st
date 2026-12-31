@@ -19,8 +19,9 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
   PBSchema on: aVerifiedModel registry: aRegistry [retiredBy: aDictionary]
       rc6's Schema: the composed catalog of a session, read for its operations. Nothing is indexed when it is
       made; its element questions read one map per type (_PBElementMap), a part of the schema built at the type's
-      first question (values phases 1-3, Task 9), and the end index of a many end (endIndexOf:end:) and the
-      maintained-key ends a write re-keys (keyedEndsOf:attribute:role:) are parts too (Task 10). A retired
+      first question (values phases 1-3, Task 9), and the end index of a many end (_endIndexOf:end:) and the
+      maintained-key ends a write re-keys (_keyedEndsOf:attribute:role:) are parts too (Task 10), read by the
+      entity writer only (engine selectors: they answer the shared part's own Arrays, V-26). A retired
       element is not an element; an alias reads its element's current name;
       moved: answers { current name. storage key } when a record stores the element under another key than the
       name it is read by. retiredBy maps { owner. element name } to the op that retired it (a retire or an
@@ -472,11 +473,12 @@ PBSchema >> is: aTypeName a: aSupertype
 
 "The end index of the many end anEnd of anOwner (PBEndIndex, entitywrites.st; rc6 Schema.end_index), a part of the
  schema: built once per (owner, end), the part 'end <owner> <end>'. Its fields read the schema alone, so every
- session over the schema reads one value; its Arrays (indexes, key) are read and never changed by its readers. An
+ session over the schema reads one value. An engine selector (V-26): it answers the shared part itself, whose
+ Arrays (indexes, key) its readers, the entity writer's, read and never change; no public selector answers it. An
  end that is no current element of anOwner is built and not kept, and refuses as before (a caller's text never
  grows a shared schema), as is a name the part key could not tell apart (_isPartName:). The kept part is found
  without making the block that builds it: a block over a method's arguments costs a mutable-table entry."
-PBSchema >> endIndexOf: anOwner end: anEnd
+PBSchema >> _endIndexOf: anOwner end: anEnd
   | element key kept |
   element := self element: anOwner name: anEnd.
   (element isNil or: [(self _isPartName: anOwner) not or: [(self _isPartName: anEnd) not]]) ifTrue: [
@@ -493,9 +495,9 @@ PBSchema >> _keepEndIndexOf: anOwner end: anEnd element: anElement key: aKey
  key's target), or whose key goes through the role aRoleOrNil of a member of aTypeName (rc6 Schema.keyed_ends,
  kept as rc6's _keyed): the current many ends of the current types of the catalog, in its order. A part of the
  schema, 'keyed <type> <attribute|-> <role|->', built once for a type the catalog describes and names of its
- elements (or nil); any other question is computed and not kept. The Array is the part's own: its readers walk it
- and never change it."
-PBSchema >> keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
+ elements (or nil); any other question is computed and not kept. An engine selector (V-26): the Array is the
+ part's own, and its readers, the entity writer's, walk it and never change it."
+PBSchema >> _keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
   | map key kept |
   ((self _entity: aTypeName) isNil or: [(self _isPartName: aTypeName) not]) ifTrue: [
     ^ self _computeKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil].
@@ -519,7 +521,7 @@ PBSchema >> _computeKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRole
       (self _members: ownerName) do: [:element |
         ((self _isRetired: element) not and: [(element includesKey: 'target')
             and: [(PBEntityReader isSingleEnd: element) not]]) ifTrue: [| info |
-          info := self endIndexOf: ownerName end: (element at: 'name').
+          info := self _endIndexOf: ownerName end: (element at: 'name').
           (info refusal isNil and: [info key notNil]) ifTrue: [
             ((anAttributeOrNil notNil and: [(info key at: 2) = anAttributeOrNil
                 and: [self is: aTypeName a: (info key at: 5)]])

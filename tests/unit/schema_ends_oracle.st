@@ -1,7 +1,7 @@
-"EXPECT: ok 9"
+"EXPECT: ok 10"
 "End indexes and keyed ends computed once per schema (values phases 1-3, Task 10, M3, M4, decision V-26). The end
- index of a many end (PBEntityWriter _endIndex:end:, PBSchema endIndexOf:end:) and the maintained-key ends a write
- re-keys (PBEntityWriter _keyedEnds:attribute:role:, PBSchema keyedEndsOf:attribute:role:) are parts of the schema.
+ index of a many end (PBEntityWriter _endIndex:end:, PBSchema _endIndexOf:end:) and the maintained-key ends a write
+ re-keys (PBEntityWriter _keyedEnds:attribute:role:, PBSchema _keyedEndsOf:attribute:role:) are parts of the schema.
  They are compared with the pre-change methods (OracleEnds and OracleEndIndex below) field by field: every
  (owner, end) of a catalog, each member's name and alias, plus absent names and values that are no name; and every
  (type, attribute, role) a write asks, each attribute and each role of each type, plus nil and absent names.
@@ -152,7 +152,10 @@ Compare class >> namesOf: aMembers
   | names |
   names := #().
   aMembers do: [:each | names := names , { each at: 'name' } , ((each at: 'aliases' ifAbsent: [nil]) ifNil: [#()]) asArray].
-  ^ names , { 'no_such_end'. ''. nil. 7 }.
+  "The words a part key could not tell apart: a long Symbol of each long name (its repr differs from its String's),
+   '-' (the key's nil) and a name holding a space (the key's separator)."
+  names := names , ((names select: [:each | each size > 6]) collect: [:each | each asSymbol]) asArray.
+  ^ names , { 'no_such_end'. ''. nil. 7. '-'. 'b c'. 'a b' }.
 Compare class >> writer: aWriter types: aTypeNames
   | schema wrong ends refused keyed found signals |
   schema := aWriter schema.
@@ -161,7 +164,7 @@ Compare class >> writer: aWriter types: aTypeNames
   aTypeNames do: [:type |
     | members attributes roles |
     members := OracleSchemaMembers of: schema type: type.
-    attributes := (self namesOf: (members reject: [:each | each includesKey: 'target'])) allButLast: 4.
+    attributes := (self namesOf: (members reject: [:each | each includesKey: 'target'])) allButLast: 7.
     roles := (members select: [:each | each includesKey: 'target']) collect: [:each | each at: 'name'].
     (self namesOf: members) do: [:name |
       | mine theirs |
@@ -219,9 +222,9 @@ installed value: 'erp' value: #('erp_model' 'erp_sales' 'erp_pricing' 'erp_label
       is: { (r at: 2) > 200. (r at: 4) > 200. (r at: 5) > 0 } equals: #(true true true).
     c that: 'an end index and a keyed-ends answer are parts of the schema, built once'
       is: ([{ (writer _endIndex: 'acme.sales.Order' end: 'lines') == (writer _endIndex: 'acme.sales.Order' end: 'lines').
-        (writer schema endIndexOf: 'acme.sales.Order' end: 'lines') == (writer _endIndex: 'acme.sales.Order' end: 'lines').
+        (writer schema _endIndexOf: 'acme.sales.Order' end: 'lines') == (writer _endIndex: 'acme.sales.Order' end: 'lines').
         (writer _keyedEnds: 'acme.sales.Order' attribute: 'date' role: nil)
-          == (writer schema keyedEndsOf: 'acme.sales.Order' attribute: 'date' role: nil).
+          == (writer schema _keyedEndsOf: 'acme.sales.Order' attribute: 'date' role: nil).
         (writer _keyedEnds: 'acme.sales.Order' attribute: 'date' role: nil) size }]
           on: Error do: [:e | e return: e messageText])
       equals: #(true true true 1)].
@@ -275,12 +278,17 @@ entities at: 'X' put: (el value: {
   'roles' -> {
     el value: { 'name' -> 'ms'. 'target' -> 'M'. 'inverse' -> 'm' }.
     el value: { 'name' -> 'rs'. 'target' -> 'R'. 'inverse' -> 'm' } } }).
+entities at: 'a' put: (el value: {
+  'roles' -> { el value: { 'name' -> 'b c'. 'target' -> 'R'. 'ordered' -> true } } }).
+entities at: 'a b' put: (el value: {
+  'attributes' -> { el value: { 'name' -> '-' } }.
+  'roles' -> { el value: { 'name' -> 'c'. 'target' -> 'M'. 'binding' -> 'version' } } }).
 entities at: 'P' put: (el value: { 'attributes' -> { el value: { 'name' -> 'w' } } }).
 entities at: 'SubX' put: (el value: { 'supertypes' -> #('X'). 'attributes' -> { el value: { 'name' -> 'x' } } }).
 entities at: 'Old' put: (el value: { 'retired' -> true.
   'roles' -> { el value: { 'name' -> 'ms'. 'target' -> 'M'. 'inverse' -> 'm'. 'index_by' -> #('m.x') } } }).
 hand := PBSchema on: (el value: { 'entities' -> entities }) registry: nil.
-result := Compare writer: (HandWriter on: hand) types: #('H' 'M' 'R' 'X' 'P' 'SubX' 'Old' 'Missing').
+result := Compare writer: (HandWriter on: hand) types: #('H' 'M' 'R' 'X' 'P' 'SubX' 'Old' 'a' 'a b' 'Missing').
 ('note hand: ends asked, refused, keyed asked, found, signalled ' , (result allButFirst) printString) displayNl.
 c that: 'the hand-made model: every end index and keyed-ends answer and refusal is the pre-change one'
   is: (result at: 1) equals: #().
@@ -291,6 +299,14 @@ c that: 'the hand-made model: every refusal of an end index is met, and keys are
     ((HandWriter on: hand) _keyedEnds: 'M' attribute: nil role: 'm') collect: [:i | i end].
     ((HandWriter on: hand) _endIndex: 'H' end: 'byWeight') indexes }
   equals: #(true true #('keyed') 0 #('keyed') #(#('by_w' 'w_key'))).
+
+c that: 'questions whose key words would collide are answered apart, warm after each other'
+  is: ([:w | { (w _endIndex: 'a' end: 'b c') memberType. (w _endIndex: 'a b' end: 'c') refusal notNil.
+      (w _endIndex: 'a' end: 'b c') memberType. (w _endIndex: 'a b' end: 'c') refusal notNil.
+      (w _keyedEnds: 'a b' attribute: '-' role: nil) = (w _keyedEnds: 'a b' attribute: nil role: nil).
+      (w _keyedEnds: 'X' attribute: 'why' role: nil) size. (w _keyedEnds: 'X' attribute: #why role: nil) size }]
+    value: (HandWriter on: hand))
+  equals: #('R' true 'R' true true 1 1).
 
 entities := PBItemMap new.
 entities at: 'D' put: (el value: {

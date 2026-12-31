@@ -315,16 +315,16 @@ PBEntityWriter >> _propagate: anOld new: aNew
 "=== the many ends and their indexes ==="
 
 "How the many end anEnd of aTypeName stores its members (rc6 Schema.end_index): the schema's part, built once per
- (owner, end) (PBSchema endIndexOf:end:, values phases 1-3, Task 10)."
+ (owner, end) (PBSchema _endIndexOf:end:, values phases 1-3, Task 10)."
 PBEntityWriter >> _endIndex: aTypeName end: anEnd
-  ^ self schema endIndexOf: aTypeName end: anEnd.
+  ^ self schema _endIndexOf: aTypeName end: anEnd.
 
 "The maintained-key ends (PBEndIndex) whose key reads the attribute anAttributeOrNil of an entity of aTypeName (the
  key's target), or whose key goes through the role aRoleOrNil of a member of aTypeName (rc6 Schema.keyed_ends); the
  types of the catalog in its order. The schema's part, built once per question (PBSchema
- keyedEndsOf:attribute:role:, values phases 1-3, Task 10): an Array its readers walk and never change."
+ _keyedEndsOf:attribute:role:, values phases 1-3, Task 10): an Array its readers walk and never change."
 PBEntityWriter >> _keyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
-  ^ self schema keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil.
+  ^ self schema _keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil.
 
 "A new collection for the end anInfo: a List when it is ordered, else a Set, with its indexes (rc6 _new_collection:
  a RangeIndex each)."
@@ -1267,7 +1267,7 @@ it holds relationship atoms (records), the indexes its new collection gets ({ na
 its maintained key (R262: { role. attribute. path. index name. target }, nil when it declares none) and the refusal of
 a shape this release does not write (rc6's texts; nil when it writes it). The query engine reads the same declaration
 for its plans (PBQueryEnd, semquery.st), which never refuses. Its fields are the catalog's alone (no session, no
-transaction, no version): it is a part of the schema (PBSchema endIndexOf:end:, values phases 1-3, Task 10, V-26),
+transaction, no version): it is a part of the schema (PBSchema _endIndexOf:end:, values phases 1-3, Task 10, V-26),
 shared by every session over that schema, so the Arrays it answers (indexes, key) are read, never changed."
 Object subclass: #PBEndIndex instanceVariableNames: 'owner end memberType inverse ordered records indexes key refusal'.
 
