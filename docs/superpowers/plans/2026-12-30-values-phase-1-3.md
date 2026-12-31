@@ -144,7 +144,7 @@ probes (`$WORK/scratch-inventory/`). `$WORK` is
 | `tests/unit/mutable_entries.sh`, `mutable_entries_ceilings.tsv` | end-to-end ceilings at 20 + 10 commits, keyed by protoST version (V-2) | 1; lowered by every task that lowers a count |
 | `tests/unit/mutable_entries_sites.sh`, `mutable_entries_sites.tsv` | per-site entries per call, the red test of each count reduction | 1; rows added by 2-6, 8-12, 14-19 |
 | `src/protobase/registry.st` | `nameOfTagOrNil:`, handler-free `writerTag:` (2); `_push:into:` through `_pushAtom:saving:state:` (5); the oid pool reads `_PBFrame`'s byte table (4) | 2, 4, 5 |
-| `src/protobase/format.st` | features from load-time tables (3) | 3 |
+| `src/protobase/format.st` | features from load-time tables (3); `versionOfFeatures:` without a capture (19a) | 3, 19a |
 | `src/protobase/framing.st` | `_PBFrame u32le:` and the byte table, `PBRecordHeader encodeKind:payload:` (4) | 4 |
 | `src/protobase/store.st` | `_pushAtom:saving:state:`, `lastRootPush`, `_checkRootRecordAt:` (5) | 5 |
 | `src/protobase/cluster/persister.st` | its pushes go through the same entry point (5); the build result carries the rethreaded values (17) | 5, 17 |
@@ -854,6 +854,34 @@ changed keys are all present, it uses `PBFrozenDict _withValues:` over the recor
   `values_immutable.st`. Expected: PASS.
 - [ ] **Step 4: Lower the ceilings.** Commit `Values phase 3, Task 19: the transaction-confined Atoms folded into
   the bookkeeping state (T1, M19)`.
+
+### Task 19a: The format version of a record's features without a capture (`version-of-features`) (Sonnet; Opus review) [save path]
+
+Added by the phase 2 review (deferred item 18): `PBFormat class >> versionOfFeatures:` is sent once by `PBAtomEnvelope
+>> formatVersion` for every pushed record and costs about 4 entries per call (about 90 per commit at 20 + 10,
+`docs/deviations.md`), a phase-final item since phase 1. It is on the save path, not a part of the schema, so it was
+left out of phase 2, whose figures V-29 records.
+
+**Files:**
+- Modify: `src/protobase/format.st:115-121` (`versionOfFeatures:`); the sites files; the ceilings; `CHANGELOG.md`.
+- Test: the site row `version-of-features` in `tests/unit/mutable_entries_sites.tsv`, and the format version pins
+  (`bytes_pinned.st`, `format_features_oracle.st`, `format_parents_feature.st`, `root_format7.st`); no test pins the
+  refusal text yet, so Step 1 adds one.
+
+**Interfaces:** unchanged. The answer is the same version for every feature list, and the refusal of a name that is
+no feature keeps its class and text (`PBValidationError`, `'PBFormat: ' , name printString , ' is not a feature of
+the format'`).
+
+**Steps:**
+- [ ] **Step 1: Pin.** Add a check of the refusal of a name that is no feature (class and text) to
+  `format_features_oracle.st`, and run it with the format version pins above. Expected: PASS.
+- [ ] **Step 2: Red count.** Add the section `version-of-features` to `bench/mutable_entries/sites.st` and its row at
+  target 0 to `mutable_entries_sites.tsv`. Expected: FAIL (about 4 per call).
+- [ ] **Step 3: Implement.** An index loop over the features, testing `FeatureVersions includesKey:` before `at:`, so
+  no `ifAbsent:` block captures the name and no `^` leaves a block; the refusal text unchanged. Run the pin and the
+  sites test. Expected: PASS.
+- [ ] **Step 4: Lower the ceilings.** Commit `Values phase 3, Task 19a: the format version of a record's features
+  without a capture`.
 
 ### Task 20: Phase 3 re-measurement and the effort's close (Sonnet; controller-run)
 

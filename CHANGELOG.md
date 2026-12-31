@@ -7,6 +7,19 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **Phase 2 review fixes** (fix wave). The selectors that answer or keep the space memo's kept `{ key. model.
+  schema }` entry are engine selectors (`PBSemanticStore class >> _verifiedEntryOf:`, `_entryIn:key:verify:`,
+  `PBSpaceRegistries >> _verifiedEntryAt:`, `_keepVerified:schema:at:`), and `verifiedEntries` answers copies, the
+  keys included: a caller's `at:put:` on what a public selector answers no longer reaches a later session's schema.
+  `PBSchema >> retiredBy`, which answered the retirements Dictionary of a schema shared across sessions, is now the
+  engine selector `_retiredBy` (rc6's `Schema` keeps it private; V-31); refusal texts are unchanged
+  (`schema_memo_private.st`). `PBSchema >> _elementsOf:` is renamed `_elementMapOf:`; `_operandsOf:at:` and the
+  `migrations <type>` part keep nothing for a type the catalog does not describe; the writer's inbound check tests
+  the owner's subtypes with an index loop; `PassingOperations` is computed again at every load of `semgate.st`
+  (`semgate_reload.st`); `semantic_write_gate.st` skips honestly without the rc6 venv (`ok 19`, 61 checks not
+  run); `concept_cycle_scope.st` pins a non-local return and an actor. V-30 records the verified model's maps that
+  public selectors share since P3-18, to be closed with protoST 0.20.0 value collections; the plan gains the phase 3
+  site `version-of-features` (Task 19a).
 - **Phase 2 re-measured** (Task 13). The seeded end-to-end probe goes from 5,016.8 to 3,739.8 entries per commit at
   about 30 customers, and from 6,000.1 to 4,723.1 at about 210 (6,000.2 and 7,401.0 before phase 1). Pushes and the
   objects born per commit are unchanged, and the bytes, interop and semantic suites pass. The figures per site are
@@ -32,9 +45,10 @@ Fewer entries in protoCore's global mutable table per commit, with the same stor
   _keyedEndsOf:attribute:role:`) are parts of the schema, built at their first question, which
   `PBEntityWriter >> _endIndex:end:` and `_keyedEnds:attribute:role:` read; `PBEndIndex` holds only what the catalog
   declares and is not split (V-26). Both are engine selectors: they answer the shared part's own Arrays, which no
-  public selector hands out (fix round 1). `PBSchema >> is:a:` is public (reference.md). The end index goes from 18 entries per call to 0 and the keyed ends from 172 to
-  0; over the bench's 10 commits the create phase goes from 13721 to 11841 entries and the update phase from 6130 to
-  4610. Answers and refusal texts are unchanged (`schema_ends_oracle.st`).
+  public selector hands out (fix round 1). `PBSchema >> is:a:` is public (reference.md). The end index goes from 18
+  entries per call to 0 and the keyed ends from 172 to 0; over the bench's 10 commits the create phase goes from
+  13721 to 11841 entries and the update phase from 6130 to 4610. Answers and refusal texts are unchanged
+  (`schema_ends_oracle.st`).
 - **The element map per type** (Task 9, site M5). `PBSchema`'s element questions (`element:name:`,
   `currentName:name:`, `lookup:name:`, `checkNotRetired:name:where:`, `moved:name:`, and the members they walked)
   read one immutable `_PBElementMap` per type, a part of the schema built at the type's first question, instead of

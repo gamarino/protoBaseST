@@ -218,9 +218,9 @@ c that: 'check: answers or refuses every argument (odd values too) as the walk d
 "Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   "A failing check before the skip fails the file: only what was not run is a skip."
-  c report = 'ok 14' ifFalse: [c report displayNl. Smalltalk exit: 1].
+  c report = 'ok 19' ifFalse: [c report displayNl. Smalltalk exit: 1].
   c report displayNl.
-  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 62 checks not run' displayNl.
+  'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh); 61 checks not run' displayNl.
   Smalltalk exit: 0].
 "The statement kinds, from rc6 itself (statements.py STATEMENT_KINDS :111)."
 kinds := json parse: (OSProcess run: 'bash' arguments: { '-c'.

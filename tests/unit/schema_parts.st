@@ -11,7 +11,7 @@
      Future and then waits on one 'release' Future, which the test resolves only after both have started: both
      computed before either installed, so one of the two swaps is lost. The order is made by the Futures, never by
      time; the values differ on purpose, so agreement shows the loser answered the winner's value;
-   - the space keeps one schema per verified key (PBSpaceRegistries keepVerified:schema:at:, V-23): what is kept
+   - the space keeps one schema per verified key (PBSpaceRegistries _keepVerified:schema:at:, V-23): what is kept
      first for a key stays (a second verification and a second schema answer the kept entry), a schema of another
      model than the kept one is answered but not kept, and two actors keeping two schemas of one key answer one
      schema, the one kept. That race forces the compare-and-swap loss: GatedRegistries holds each keeper between
@@ -22,7 +22,7 @@ Import from: '_check'.
 
 Object subclass: #PartRacer.
 
-"A PBSpaceRegistries whose first two copies of the memo (keepVerified:schema:at:, between its read and its swap)
+"A PBSpaceRegistries whose first two copies of the memo (_keepVerified:schema:at:, between its read and its swap)
  after gate:release: each resolve one arrival Future and wait for the release Future: the keepers read the same
  memo before either swaps. Other copies run through."
 PBSpaceRegistries subclass: #GatedRegistries instanceVariableNames: 'arrivals release copies'.
@@ -46,7 +46,7 @@ GatedRegistries >> _copyVerified: aCurrent without: anIndex into: anArray
 
 "Keeps aSchema for aKey in aRegistries; answers the schema the space keeps then."
 PartRacer >> keep: aSchema model: aModel at: aKey in: aRegistries
-  ^ (aRegistries keepVerified: aModel schema: aSchema at: aKey) at: 3.
+  ^ (aRegistries _keepVerified: aModel schema: aSchema at: aKey) at: 3.
 
 "aSchema's part aKey, its block announcing on aStarted that it runs, then waiting for aRelease before it answers
  aValue: the block computes while the other racer's block computes too."
@@ -109,20 +109,20 @@ m2 := PBItemMap new at: 'entities' put: PBItemMap new; yourself.
 s1 := PBSchema on: m1 registry: nil.
 s2 := PBSchema on: m1 registry: nil.
 s3 := PBSchema on: m2 registry: nil.
-e1 := registries keepVerified: m1 schema: nil at: key.
+e1 := registries _keepVerified: m1 schema: nil at: key.
 c that: 'what is kept first for a key stays: a second verification answers the kept entry, then a schema is added to it'
-  is: { (registries keepVerified: m2 schema: nil at: key) == e1. (e1 at: 2) == m1.
-    ((registries keepVerified: m1 schema: s1 at: key) at: 3) == s1. (registries schemaAt: key) == s1.
+  is: { (registries _keepVerified: m2 schema: nil at: key) == e1. (e1 at: 2) == m1.
+    ((registries _keepVerified: m1 schema: s1 at: key) at: 3) == s1. (registries schemaAt: key) == s1.
     registries verifiedEntries size }
   equals: #(true true true true 1).
 c that: 'a second schema of the key answers the kept one; a schema of another model is answered, not kept'
-  is: { ((registries keepVerified: m1 schema: s2 at: key) at: 3) == s1.
-    ((registries keepVerified: m2 schema: s3 at: key) at: 3) == s3. (registries schemaAt: key) == s1.
+  is: { ((registries _keepVerified: m1 schema: s2 at: key) at: 3) == s1.
+    ((registries _keepVerified: m2 schema: s3 at: key) at: 3) == s3. (registries schemaAt: key) == s1.
     registries verifiedEntries size }
   equals: #(true true true 1).
 registries := GatedRegistries space: Object new.
 key := { 2. nil. key at: 3. #('acme_sales') }.
-registries keepVerified: m1 schema: nil at: key.
+registries _keepVerified: m1 schema: nil at: key.
 startedA := Future new.
 startedB := Future new.
 release := Future new.

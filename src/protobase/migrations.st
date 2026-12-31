@@ -1080,7 +1080,7 @@ PBMigrations class >> auditInvariants: aFound transaction: aTransaction stored: 
   "rc6 _unrecorded(SemanticSession(transaction)) (migrations.py :1079, rules.py :491) is a session over
    database.snapshot_at(transaction.snapshot_ref): the same snapshot as this one (ledger line 165)."
   entities := PBEntityReader on: (aTransaction database snapshotAt: aTransaction snapshotRef) semanticSession.
-  composed := PBSchema on: aModel registry: entities schema registry retiredBy: entities schema retiredBy.
+  composed := PBSchema on: aModel registry: entities schema registry retiredBy: entities schema _retiredBy.
   reader := PBCompositionReader on: entities schema: composed.
   aFound do: [:each | | typeName constraint rule what |
     typeName := each first.

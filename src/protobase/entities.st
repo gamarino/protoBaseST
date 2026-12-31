@@ -30,7 +30,8 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
       element is not an element; an alias reads its element's current name;
       moved: answers { current name. storage key } when a record stores the element under another key than the
       name it is read by. retiredBy maps { owner. element name } to the op that retired it (a retire or an
-      attribute_to_role migration: rc6's session _retirements)
+      attribute_to_role migration: rc6's session _retirements); the engine reads it through _retiredBy, and no
+      public selector answers it (a shared schema's Dictionary; phase 2 review, Important 2)
     _part: aKey ifAbsent: aBlock
         the part of the schema kept under the String aKey ('<part> <type>[ <name>...]', built by concatenation),
         else aBlock's value, computed outside any compare-and-swap and kept by one compare-and-swap into the
@@ -369,8 +370,10 @@ PBSchema >> model
 PBSchema >> registry
   ^ registry.
 
-"{ type. name } -> the migration op that retired it (checkNotRetired:name:where:)."
-PBSchema >> retiredBy
+"{ type. name } -> the migration op that retired it (checkNotRetired:name:where:). An engine selector: a schema of a
+ stored version is shared by every session over it, so this is the Dictionary they all read (rc6's Schema keeps it
+ private too, _retired_by; phase 2 review, Important 2). A composed schema of the install audit is made over it."
+PBSchema >> _retiredBy
   ^ retiredBy.
 
 PBSchema >> entities
@@ -393,13 +396,13 @@ PBSchema class >> _isTrue: aValue
 "The attributes and roles of aTypeName, retired ones included, in the catalog's order. The Array is the element
  map's own: a reader selects or walks it and never changes it."
 PBSchema >> _members: aTypeName
-  ^ (self _elementsOf: aTypeName) members.
+  ^ (self _elementMapOf: aTypeName) members.
 
 "The element map of aTypeName (_PBElementMap), a part of the schema (values phases 1-3, Task 9, M5, decision V-25):
  built once per type the catalog describes. A name that is no type of the catalog has an empty map, not kept, so a
  caller's text never grows the parts of a shared schema. The kept map is found without making the block that
  builds it: a block over a method's arguments costs a mutable-table entry."
-PBSchema >> _elementsOf: aTypeName
+PBSchema >> _elementMapOf: aTypeName
   | key kept |
   (aTypeName isString and: [aTypeName isSymbol not]) ifFalse: [^ self _computeElements: aTypeName].
   key := 'elements ' , aTypeName.
@@ -446,11 +449,11 @@ PBSchema >> _aliasesOf: anElement
 
 "The current element aName of aTypeName, nil when there is none (a retired one included)."
 PBSchema >> element: aTypeName name: aName
-  ^ (self _elementsOf: aTypeName) elementNamed: aName.
+  ^ (self _elementMapOf: aTypeName) elementNamed: aName.
 
 "The current name of the element aName of aTypeName: aName itself unless it is an alias."
 PBSchema >> currentName: aTypeName name: aName
-  ^ (self _elementsOf: aTypeName) currentName: aName.
+  ^ (self _elementMapOf: aTypeName) currentName: aName.
 
 "The element aName of aTypeName by its current name or an alias, nil when there is none."
 PBSchema >> lookup: aTypeName name: aName
@@ -460,7 +463,7 @@ PBSchema >> lookup: aTypeName name: aName
  that retired it (rc6's text, where aWhere is the operation)."
 PBSchema >> checkNotRetired: aTypeName name: aName where: aWhere
   | element owner op |
-  element := (self _elementsOf: aTypeName) retiredNamed: aName.
+  element := (self _elementMapOf: aTypeName) retiredNamed: aName.
   element isNil ifTrue: [^ self].
   owner := element at: 'inherited_from' ifAbsent: [aTypeName].
   op := retiredBy at: { owner. element at: 'name' } ifAbsent: ['retire'].
@@ -473,7 +476,7 @@ PBSchema >> checkNotRetired: aTypeName name: aName where: aWhere
 PBSchema >> moved: aTypeName name: aName
   | element name |
   self checkNotRetired: aTypeName name: aName where: 'read'.
-  element := (self _elementsOf: aTypeName) movedNamed: aName.
+  element := (self _elementMapOf: aTypeName) movedNamed: aName.
   element isNil ifTrue: [^ nil].
   name := element at: 'name'.
   "A new pair at every call: the kept map is shared and never answers a mutable value."
@@ -600,17 +603,23 @@ PBSchema >> _keepInvariantsOf: aTypeName key: aKey
 
 "The stored keys the invariant at aPosition of _invariantsOf: aTypeName reads (PBMigrations operandsOf:tree:), an
  Array: the part 'operands <type> <position>'. The position names the invariant: a value, not an identity, and the
- list it indexes is itself a part of this schema."
+ list it indexes is itself a part of this schema. Kept only for a type the catalog describes, as every part reader
+ of this section (V-27): for any other name the answer is computed and nothing is kept, so a caller's text never
+ grows a shared schema."
 PBSchema >> _operandsOf: aTypeName at: aPosition
   | key kept |
+  (self _entity: aTypeName) isNil ifTrue: [^ self _computeOperandsOf: aTypeName at: aPosition].
   key := 'operands ' , aTypeName , ' ' , aPosition printString.
   kept := parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   ^ self _keepOperandsOf: aTypeName at: aPosition key: key.
 
 PBSchema >> _keepOperandsOf: aTypeName at: aPosition key: aKey
-  ^ self _part: aKey ifAbsent: [(PBMigrations operandsOf: (self _entity: aTypeName)
-    tree: ((((self _invariantsOf: aTypeName) at: aPosition) at: 'expression') at: 'ast')) asArray].
+  ^ self _part: aKey ifAbsent: [self _computeOperandsOf: aTypeName at: aPosition].
+
+PBSchema >> _computeOperandsOf: aTypeName at: aPosition
+  ^ (PBMigrations operandsOf: (self _entity: aTypeName)
+    tree: ((((self _invariantsOf: aTypeName) at: aPosition) at: 'expression') at: 'ast')) asArray.
 
 "The keyed ends of the entity type aTypeName ({ element. relationship. key } triples, PBConstraints
  keyedEnds:type:), an Array: the part 'relKeys <type>'."
@@ -657,7 +666,7 @@ PBSchema >> _keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
   | map key kept |
   ((self _entity: aTypeName) isNil or: [(self _isPartName: aTypeName) not]) ifTrue: [
     ^ self _computeKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil].
-  map := self _elementsOf: aTypeName.
+  map := self _elementMapOf: aTypeName.
   ((self _isKeyedName: anAttributeOrNil in: map) and: [self _isKeyedName: aRoleOrNil in: map]) ifFalse: [
     ^ self _computeKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil].
   key := 'keyed ' , aTypeName , ' ' , (anAttributeOrNil isNil ifTrue: ['-'] ifFalse: [anAttributeOrNil]) , ' '

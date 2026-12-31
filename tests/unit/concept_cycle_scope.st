@@ -1,13 +1,29 @@
-"EXPECT: ok 11"
+"EXPECT: ok 13"
 "The cycle stack of the defined concepts (values phases 1-3, Task 12, M7, decision V-10): a ScopedValue bound to an
  immutable Array of the keys { record. name } being evaluated, as rc6's _EVALUATING (semantic/entities.py:893-912) is
  a ContextVar holding a frozenset, shared by the readers of a thread. A record is told by identity.
 
- The reader-level cases drive PBEntityConceptReader >> concept:of:during: with blocks. The last check reads defined
- concepts through a session, direct and indirect cycles, with rc6's text."
+ The reader-level cases drive PBEntityConceptReader >> concept:of:during: with blocks. Two of them leave an
+ evaluation otherwise than by its block's answer or a signal: a method that answers by a non-local return from
+ inside the block, after which the same concept evaluates again; and an actor that evaluates the concept while the
+ caller's thread is inside the same key, which is not refused, since the scope is the thread's (the binding is not
+ seen by the actor's thread; the caller still sees its key after the actor answered). The actor's block runs on its
+ worker and the caller waits for the Future outside every actor. The last checks read defined concepts through a
+ session, direct and indirect cycles, with rc6's text."
 Import from: 'protobase'.
 Import from: '_check'.
 Import from: 'protobase/modules/acme_sales'.
+
+Object subclass: #CycleProbe.
+
+"Answers by a non-local return from inside the evaluation of the concept aName of aRecord."
+CycleProbe >> early: aReader concept: aName of: aRecord
+  aReader concept: aName of: aRecord during: [^ 'returned'].
+  ^ 'not reached'.
+
+"aBlock's value, on the receiver's thread when the receiver is an actor."
+CycleProbe >> run: aBlock
+  ^ aBlock value.
 
 | c reader other composed a b twin refused text scratch space db order outcome |
 c := Check new.
@@ -68,6 +84,15 @@ c that: 'the reader of the install audit shares it too'
   is: (refused value: [composed concept: 'x' of: a during: [reader concept: 'y' of: a during: [
       composed concept: 'x' of: a during: [1]]]])
   equals: (text value: 'x' value: 'acme.T').
+c that: 'a non-local return out of an evaluation ends its scope: the same concept evaluates again after it'
+  is: { CycleProbe new early: reader concept: 'x' of: a. refused value: [reader concept: 'x' of: a during: [5]] }
+  equals: #('returned' 5).
+c that: 'an actor evaluates a concept the caller''s thread is evaluating: not refused (the scope is the thread''s), and the caller still sees its key'
+  is: (refused value: [reader concept: 'x' of: a during: [| inActor |
+    inActor := (CycleProbe new asActor run: [refused value: [reader concept: 'x' of: a during: [6]]])
+      waitWithin: 60000.
+    { inActor. refused value: [reader concept: 'x' of: a during: [7]] }]])
+  equals: { 6. text value: 'x' value: 'acme.T' }.
 
 "Through a session: a defined concept that reads itself, and two that read each other (made by replacing)."
 scratch := (Smalltalk getenv: 'WORK') isNil

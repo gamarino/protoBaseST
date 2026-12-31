@@ -851,7 +851,7 @@ PBEntityWriter >> _checkInbound: aHandle current: aCurrent type: aTypeName where
     names do: [:name | | stored record |
       (prefixes includes: (PBMigrations cellTypeName: name)) ifTrue: [
         stored := tr getMutable: name.
-        (holders includes: (PBMigrations typeNameOf: stored)) ifTrue: [
+        (self _holders: holders include: (PBMigrations typeNameOf: stored)) ifTrue: [
           record := reader convert: stored entity: (PBMutableObject name: name) schema: schema.
           ((self _linked: (self _stored: (PBEndIndex storageKey: schema type: owner name: end) in: record) role: role)
               anySatisfy: [:found | found name = aHandle name]) ifTrue: [
@@ -859,6 +859,18 @@ PBEntityWriter >> _checkInbound: aHandle current: aCurrent type: aTypeName where
               , end , (role isNil ifTrue: [''] ifFalse: ['.' , role]) , ', which designates a '
               , (PBStatements repr: target) , ', and ' , (PBStatements repr: aTypeName) , ' is not one; unlink it first']]]]].
   ^ self.
+
+"Whether the Array aHolders (the owner's subtypes, the schema's shared part 'subtypes <type>') holds aTypeName, by
+ equality, as includes: answers: an index loop, since includes: on an Array costs a mutable-table entry per call
+ (V-27). Not is:a:, whose has: test would refuse a retired owner (phase 2 review, deferred item 9)."
+PBEntityWriter >> _holders: aHolders include: aTypeName
+  | i n |
+  i := 1.
+  n := aHolders size.
+  [i <= n] whileTrue: [
+    (aHolders at: i) = aTypeName ifTrue: [^ true].
+    i := i + 1].
+  ^ false.
 
 "The handles a stored end value designates (rc6 _linked): the handle of a one end (bound or not), the members of a
  collection (entries unwrapped); with aRoleOrNil, the value of that role of each relationship atom it holds."

@@ -20,7 +20,7 @@
      closed aliases, migration items and each type's migrations); a new statement commit (another statements
      pointer) has another schema; a session over a transaction that stages an install, and one with statements
      of its own, build a fresh schema at every call, and so does one over a version without a key (made in the state
-     PBSemanticStore entryIn:key:verify: answers for a nil key, { nil. model. nil }); a refused verification keeps
+     PBSemanticStore _entryIn:key:verify: answers for a nil key, { nil. model. nil }); a refused verification keeps
      nothing;
    - after reloadRegistry: the kept model still answers; keys that differ only in the catalog pointer are two;
      past memoSize (64) keys the oldest is dropped (finding L95).
@@ -184,7 +184,7 @@ c that: 'a refused verification keeps nothing: the schema refuses as the model d
 "A version without a key: the memo keeps nothing and answers { nil. model. nil }; a session in that state builds its
  schema from the model it holds at every call, equal to the pre-change build, and the space keeps no schema."
 before := registries verifiedEntries size.
-nilEntry := PBSemanticStore entryIn: registries key: nil verify: [m9].
+nilEntry := PBSemanticStore _entryIn: registries key: nil verify: [m9].
 keyless := PBSemanticSession basicNew _setSnapshot: s9 validAt: nil verified: nilEntry.
 fresh := PBEntityReader on: keyless.
 oracle := OracleSchemaBuild schemaOf: keyless model: m9.

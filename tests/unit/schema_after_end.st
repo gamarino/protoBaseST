@@ -3,13 +3,15 @@
  fix round 1; characterization of e91f771, before Task 8). Both read the version's schema outside the session's
  read claim (PBEntityVersion >> _answers:, _registryView), so the schema must not check the transaction again once
  the session holds its verified model. Before Task 8 the session kept its schema; since Task 8 a session over the
- stored catalog reads the shared schema, and one with statements of its own, or over a version without a key,
- builds it from the model it holds (PBSemanticSession >> _schema). Three sessions over one transaction each, the
- transaction aborted after the version was read:
-   - over the stored catalog;
+ stored catalog reads the schema its verified key shares, and builds it itself (from the model it holds) when no
+ session over the key has built one yet; one with statements of its own, or over a version without a key, builds
+ it from the model it holds at every call (PBSemanticSession >> _schema). Three sessions over one transaction each,
+ the transaction aborted after the version was read:
+   - over the stored catalog (it reads the schema its key shares, built by the first session over the key that
+     needed it);
    - with a statement of its own (a proposed scope note: no pending catalog);
    - over a version without a key. A stored version always has one, so the session is made in the state
-     PBSemanticStore verifiedEntryOf: answers for a version without one: { nil. model. nil } (before Task 8 the
+     PBSemanticStore _verifiedEntryOf: answers for a version without one: { nil. model. nil } (before Task 8 the
      session held the model itself).
  Each answers true to respondsTo: #name and the stored name to resolve: 'name' (its value), as e91f771 answers."
 Import from: 'protobase'.
@@ -45,7 +47,8 @@ after := [:aSession | | v answer |
  tr := db newTransaction.
  model := tr semanticSession _verified.
  s := PBSemanticSession basicNew _setSnapshot: (_PBTransactionVersion on: tr) validAt: nil
-   verified: ((PBSemanticStore respondsTo: #verifiedEntryOf:) ifTrue: [{ nil. model. nil }] ifFalse: [model]).
+   verified: (((PBSemanticStore respondsTo: #_verifiedEntryOf:) or: [PBSemanticStore respondsTo: #verifiedEntryOf:])
+     ifTrue: [{ nil. model. nil }] ifFalse: [model]).
  c that: 'a session over a version without a key: its version answers after the abort'
    is: (after value: s) equals: #(true 'Customer 1')]
   ensure: [space close].

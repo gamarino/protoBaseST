@@ -4066,7 +4066,7 @@ changed the site; the rows (the two "of it" rows apart) add up to the difference
 |---|---|---|---|
 | S10 + V-16 grammar | ~190 (S10) | 386.8 | create 83.3, update 7.0, commit 296.5 |
 | of it: `writerTag:`'s own share | | 199.9 | commit: handler 109.6, grammar 90.3 |
-| of it: V-16 `isValidName:` under `checkOpaqueName:` (read side) | | 186.9 | create 83.3, update 7.0, commit 96.6 |
+| of it: V-16 `isValidName:` under `checkOpaqueName:` (the check of an application type name, on the write path (the entity writer's create and update) and at commit) | | 186.9 | create 83.3, update 7.0, commit 96.6 |
 | S12, format features | ~300 | 323.0 | commit |
 | S13, record header | ~220 | 230.0 | commit |
 | S17, push facts | ~25 to 45 | 21.6 | commit |
@@ -4082,7 +4082,8 @@ explained in decision V-22.
 Still on the commit path: `PBFormat class >> versionOfFeatures:`, sent once by `PBAtomEnvelope >> formatVersion`
 for every pushed record (22.6 per commit at 20 + 10). It was measured at 4.00 entries per call on a
 three-feature answer (not separately on the bench's records), which would be about 90 entries per commit. No
-phase 1 site covers it.
+phase 1 or phase 2 site covers it; it is the phase 3 site `version-of-features` (plan, Task 19a), at 0 entries per
+call.
 
 Also still on the commit path, on every `_prepass:`: `PBReadLog >> preconditions` and `ranges` make a brace per
 read unit and sort the result to build the delta plan's input. Not measured separately; no phase 1 site covers it.

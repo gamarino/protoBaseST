@@ -104,7 +104,7 @@ Import from: 'protobase/migrations'.
 Import from: 'protobase/semstore'.
 
 "snapshot and validAt: what the session reads. verified: the space's entry { key. model. schema or nil } for the
- version (PBSemanticStore verifiedEntryOf:), published once. migrationItems and migrated: the session's own memos of
+ version (PBSemanticStore _verifiedEntryOf:), published once. migrationItems and migrated: the session's own memos of
  the stored migration items and of a type's migrations, read only when no shared schema answers (a pending
  catalog, statements of its own, a version without a key, or before the schema of its key is built: V-24)."
 Object subclass: #PBSemanticSession instanceVariableNames: 'snapshot verified validAt migrationItems migrated'.
@@ -218,7 +218,7 @@ PBSemanticSession >> printOn: aStream
 "=== the verified catalog ============================================================================="
 
 "The verified model of the version: verified at the first call, then kept by this session as the space's entry
- (session.py _verified: the model is memoized per session; PBSemanticStore verifiedEntryOf:). A refusal is signalled
+ (session.py _verified: the model is memoized per session; PBSemanticStore _verifiedEntryOf:). A refusal is signalled
  and never kept: the next call verifies again. A
  session over a transaction that stages module installs reads with the transaction's installed modules (rc6 _stamp
  keys its memo on them, session.py): it keeps nothing itself, and the space's memo, keyed on the listed names
@@ -228,7 +228,7 @@ PBSemanticSession >> _verified
   self _checkReadable.
   self _pendingCatalog ifTrue: [^ PBSemanticStore verifiedModelOf: snapshot].
   verified notNil ifTrue: [^ verified at: 2].
-  ^ (self _publishVerified: (PBSemanticStore verifiedEntryOf: snapshot)) at: 2.
+  ^ (self _publishVerified: (PBSemanticStore _verifiedEntryOf: snapshot)) at: 2.
 
 "Whether the catalog the session reads is its transaction's own, not the stored catalog of the version it started
  from (session.py _pending_catalog): the transaction stages installs, or changes the statements in force (phase 5,
@@ -262,7 +262,7 @@ PBSemanticSession >> _keptSchemaOf: anEntry
   (anEntry at: 1) isNil ifTrue: [^ nil].
   found := anEntry at: 3.
   found isNil ifFalse: [^ found].
-  found := snapshot database space registries verifiedEntryAt: (anEntry at: 1).
+  found := snapshot database space registries _verifiedEntryAt: (anEntry at: 1).
   found isNil ifTrue: [^ nil].
   ^ (self _adoptVerified: found over: anEntry) at: 3.
 
@@ -338,8 +338,10 @@ PBSemanticSession >> _migrationItems
  type or a supertype, or an element of one, in composition order; #() when none. A session that reads the stored
  catalog, for the model of its shared schema, reads them as the schema's part 'migrations <type name>' (values
  phases 1-3, Task 8): a function of the key's model and stored statements, one per type for every session over the
- key. Otherwise (a pending catalog, statements of its own, another model, no shared schema yet: pre-flight ruling
- C8, V-24) they are kept as rc6 keeps them
+ key, kept only for a type the catalog describes (any other type name is computed at every call, kept nowhere: the
+ type name comes from a stored record, and records of types the catalog does not describe must not grow a shared
+ schema; phase 2 review, Minor 1). Otherwise (a pending catalog, statements of its own, another model, no shared
+ schema yet: pre-flight ruling C8, V-24) they are kept as rc6 keeps them
  (session._migrated, phase 5 fix wave F5): per type, for one model and one pending statement state, an immutable
  { model. statement state. items. type name -> values } replaced by compare-and-swap from the memo this call read,
  retried on a lost swap from the memo the winner left, so no thread's entry is dropped (re-review R3: the swap
@@ -356,6 +358,10 @@ PBSemanticSession >> _migrationsOf: aTypeName model: aModel
     "Read first with a block that captures nothing (no table entry on a hit), then compute (idiom rules)."
     found := shared _part: key ifAbsent: [nil].
     found isNil ifFalse: [^ found].
+    "Kept only for a type the catalog describes (V-25 to V-27): a record of a type the catalog does not describe
+     (an opaque atom) computes and keeps nothing, so stored type names never grow a shared schema."
+    (shared _entity: aTypeName) isNil ifTrue: [
+      ^ PBMigrations migrationsOf: aTypeName in: aModel migrationItems: self _migrationItems].
     ^ shared _part: key ifAbsent: [PBMigrations migrationsOf: aTypeName in: aModel migrationItems: self _migrationItems]].
   tr := self transaction.
   staged := tr isNil ifTrue: [nil] ifFalse: [tr _statementState].
@@ -372,7 +378,7 @@ PBSemanticSession >> _migrationsOf: aTypeName model: aModel
 
 "The session's schema (PBEntityReader >> schema). A session that reads the stored catalog (_readsStoredCatalog)
  reads the schema the space keeps for its verified key, shared by every session over that key, built by the first
- that needs it (PBSpaceRegistries keepVerified:schema:at:; values phases 1-3, Task 8, M1, M2, V-23). Every other
+ that needs it (PBSpaceRegistries _keepVerified:schema:at:; values phases 1-3, Task 8, M1, M2, V-23). Every other
  session builds the schema afresh at every call (PBEntityReader schemaOf:model:verified:): a pending catalog (installs it
  stages, or statement changes: its model is the one its commit would write, so a write after an install of the same
  transaction meets the installed elements; rc6 _operations keys its schema memo on the model, phase 5, Task 9),
@@ -415,7 +421,7 @@ PBSemanticSession >> _schema
   found := PBEntityReader schemaOf: self model: model verified: model.
   "Seeded before the schema is shared: the items this build read (the session's own memo)."
   found _part: 'migrationItems' ifAbsent: [self _migrationItems].
-  ^ (self _adoptVerified: (snapshot database space registries keepVerified: (entry at: 2) schema: found
+  ^ (self _adoptVerified: (snapshot database space registries _keepVerified: (entry at: 2) schema: found
       at: (entry at: 1)) over: entry) at: 3.
 
 "=== reading ========================================================================================="

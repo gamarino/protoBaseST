@@ -234,11 +234,12 @@ PBSemanticWriteGate class >> _pass: aKey in: aTable
 
 "The operations check: answers without walking the features (values phases 1 to 3, decision V-9): the Set of the
  operation keys that are enabled when every feature key is enabled, check:'s own rule, so empty once a feature is
- refused. Made once, when this file loads, from the constant tables; never answered to a caller (a Set is mutable),
- never changed afterwards."
+ refused. Made when this file loads, from the constant tables; never answered to a caller (a Set is mutable),
+ never changed afterwards. Every load computes it again from the tables it loads with: a class variable survives
+ the class's redefinition, so a file re-loaded with a key refused again must not keep the Set of the earlier load,
+ which would answer true for an operation the new tables refuse (phase 2 review, deferred item 12)."
 PBSemanticWriteGate class >> _initializePassing
   | open passing |
-  PassingOperations isNil ifFalse: [^ self].
   open := true.
   self _featureRows do: [:row | (self enabledKeys includes: row first) ifFalse: [open := false]].
   passing := Set new.

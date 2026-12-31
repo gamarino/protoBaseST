@@ -19,10 +19,12 @@ installs (committing, committed, rebind; phase 5, Task 7, decision P5-28).
   PBSpaceRegistries
                    the bindings of one PBObjectSpace (made by its constructor: aSpace registries).
                    listedIn:database: (the list a version lists; a start reads it once per version),
-                   verifiedEntryAt:, schemaAt:, keepVerified:schema:at:, verifiedEntries (the verified
-                   catalog models the space keeps, decision P3-18, each with the one schema shared by the
-                   sessions over its key, values phases 1-3 Task 8, V-23; semstore.st's PBSemanticStore
-                   entryIn:key:verify: and PBSemanticSession >> _schema use them),
+                   schemaAt: and verifiedEntries (copies of the kept entries) read the verified
+                   catalog models the space keeps (decision P3-18), each with the one schema shared by the
+                   sessions over its key (values phases 1-3 Task 8, V-23); the engine selectors
+                   _verifiedEntryAt: and _keepVerified:schema:at: answer the kept entry itself, the Array
+                   every session over the key reads (semstore.st's PBSemanticStore _entryIn:key:verify: and
+                   PBSemanticSession >> _schema use them; phase 2 review, Important 1),
                    started:names:key:origin: (a transaction starts), registryOf:database: (a binding's
                    registry, built on first need), boundFor:names:key:origin: (the registry of a
                    transaction that kept no binding, or the mismatch), fallback (the registry of a view
@@ -398,8 +400,9 @@ PBSpaceRegistries >> _indexOfVerified: aKey in: anArray
   1 to: anArray size do: [:i | (PBSemanticStore key: ((anArray at: i) at: 1) matches: aKey) ifTrue: [^ i]].
   ^ 0.
 
-"The entry { key. model. schema or nil } the space keeps for the key aKey, or nil."
-PBSpaceRegistries >> verifiedEntryAt: aKey
+"The entry { key. model. schema or nil } the space keeps for the key aKey, or nil. An engine selector: the entry
+ is the memo's own Array, read by every session over the key."
+PBSpaceRegistries >> _verifiedEntryAt: aKey
   | current i |
   current := verified value.
   i := self _indexOfVerified: aKey in: current.
@@ -408,7 +411,7 @@ PBSpaceRegistries >> verifiedEntryAt: aKey
 "The schema the space keeps for the key aKey, or nil (no entry, or none built yet)."
 PBSpaceRegistries >> schemaAt: aKey
   | entry |
-  entry := self verifiedEntryAt: aKey.
+  entry := self _verifiedEntryAt: aKey.
   ^ entry isNil ifTrue: [nil] ifFalse: [entry at: 3].
 
 "Keeps aModel, verified for the key aKey, with aSchemaOrNil, the schema built from it, as the entry
@@ -419,8 +422,9 @@ PBSpaceRegistries >> schemaAt: aKey
  session over the key reads one model and one schema (V-23). A schema is added to the kept entry of its model,
  never to an entry of another model: when the entry for aKey holds another model (the key was dropped and verified
  again since aModel was), the answer is { aKey. aModel. aSchema }, not kept. The entry is replaced by
- compare-and-swap; a lost swap re-reads the memo and decides again over it."
-PBSpaceRegistries >> keepVerified: aModel schema: aSchemaOrNil at: aKey
+ compare-and-swap; a lost swap re-reads the memo and decides again over it. An engine selector: it answers the
+ kept entry itself."
+PBSpaceRegistries >> _keepVerified: aModel schema: aSchemaOrNil at: aKey
   | current i existing entry kept |
   [current := verified value.
    i := self _indexOfVerified: aKey in: current.
@@ -446,9 +450,20 @@ PBSpaceRegistries >> _copyVerified: aCurrent without: anIndex into: anArray
       anArray at: at put: (aCurrent at: k)]].
   ^ anArray.
 
-"The memo's entries, newest first: an Array of { key. model. schema or nil }, a copy (for tests and inspection)."
+"The memo's entries, newest first: a new Array of new { key. model. schema or nil } Arrays, each key a copy whose
+ list of module names is a copy too (for tests and inspection). The kept entries and their keys are the Arrays every
+ session over a key reads and matches, so a caller's at:put: on what this answers reaches no later session (phase 2
+ review, Important 1). The model and the schema are the shared ones, as verifiedModelOf: and schemaAt: answer them."
 PBSpaceRegistries >> verifiedEntries
-  ^ verified value copy.
+  | current out entry key |
+  current := verified value.
+  out := Array new: current size.
+  1 to: current size do: [:i |
+    entry := current at: i.
+    key := (entry at: 1) copy.
+    key at: 4 put: (key at: 4) copy.
+    out at: i put: { key. entry at: 2. entry at: 3 }].
+  ^ out.
 
 "The read of a roots dictionary's list (PBRegistryRoots listedModulesOrNilIn:), the one place
  _listedIn:database: reads; a test subclass overrides it to make a failed read or a race deterministic."
