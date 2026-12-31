@@ -239,6 +239,65 @@ Sites class >> keyedEnds
     ensure: [space close].
   ^ self.
 
+"The subtypes and aggregates a write asks (M13): PBEntityWriter _aggregatesOf:over:, _hasAggregates:over: and
+ _singleEnds:, and PBSchema is:a:, 100 calls of each, on the writer of a database that installed acme_sales, after one
+ warm-up of each (the parts built)."
+Sites class >> subtypesAggregates
+  | dir space db tr writer schema pairs has ends is |
+  dir := (OSProcess run: 'mktemp' arguments: { '-d'. '../out/mutable_entries/subtypes-aggregates.XXXXXX' }) output trimSeparators.
+  space := PBObjectSpace storage: (PBFileStorage path: dir , '/space').
+  [db := space newDatabase: 'acme'.
+   db run: [:t | t installModule: 'acme_sales'].
+   tr := db newTransaction.
+   [writer := PBEntityWriter on: tr semanticSession.
+    schema := writer schema.
+    writer _aggregatesOf: 'acme.sales.Order' over: 'lines'.
+    writer _hasAggregates: 'acme.sales.Order' over: 'lines'.
+    writer _singleEnds: 'acme.sales.OrderLine'.
+    schema is: 'acme.sales.Order' a: 'acme.sales.Order'.
+    Smalltalk getenv: 'PBMARK_site-subtypes-aggregates'.
+    1 to: 100 do: [:k |
+      pairs := writer _aggregatesOf: 'acme.sales.Order' over: 'lines'.
+      has := writer _hasAggregates: 'acme.sales.Order' over: 'lines'.
+      ends := writer _singleEnds: 'acme.sales.OrderLine'.
+      is := schema is: 'acme.sales.Order' a: 'acme.sales.Order'].
+    Smalltalk getenv: 'PBMARK_9end'.
+    ((has == (pairs size > 0)) and: [ends size > 0 and: [is]])
+      ifFalse: [^ Error signal: 'subtypes-aggregates: unexpected answers ' , { pairs. has. ends. is } printString]]
+     ensure: [tr abort]]
+    ensure: [space close].
+  ^ self.
+
+"The invariants, operands and keyed ends a check reads (M21, M22): the schema of a concept reader (PBConstraints
+ _schemaOf:model:type:), the enforced invariants of acme.sales.Customer, the operands of its first one and the keyed
+ ends of acme.sales.Order (PBConstraints _keyedEnds:type:reader:), 100 calls of each, after one warm-up of each."
+Sites class >> invariantsOperands
+  | dir space db tr session reader schema model found rules names keyed |
+  dir := (OSProcess run: 'mktemp' arguments: { '-d'. '../out/mutable_entries/invariants-operands.XXXXXX' }) output trimSeparators.
+  space := PBObjectSpace storage: (PBFileStorage path: dir , '/space').
+  [db := space newDatabase: 'acme'.
+   db run: [:t | t installModule: 'acme_sales'].
+   tr := db newTransaction.
+   [session := tr semanticSession.
+    reader := (PBEntityReader on: session) conceptReader: (PBEntityReader on: session) schema.
+    model := session _verified.
+    found := PBConstraints _schemaOf: reader model: model type: 'acme.sales.Customer'.
+    found _invariantsOf: 'acme.sales.Customer'.
+    found _operandsOf: 'acme.sales.Customer' at: 1.
+    PBConstraints _keyedEnds: model type: 'acme.sales.Order' reader: reader.
+    Smalltalk getenv: 'PBMARK_site-invariants-operands'.
+    1 to: 100 do: [:k |
+      schema := PBConstraints _schemaOf: reader model: model type: 'acme.sales.Customer'.
+      rules := schema _invariantsOf: 'acme.sales.Customer'.
+      names := schema _operandsOf: 'acme.sales.Customer' at: 1.
+      keyed := PBConstraints _keyedEnds: model type: 'acme.sales.Order' reader: reader].
+    Smalltalk getenv: 'PBMARK_9end'.
+    (schema == found and: [rules size = 1 and: [names includes: 'credit_limit']])
+      ifFalse: [^ Error signal: 'invariants-operands: unexpected answers ' , { rules size. names. keyed } printString]]
+     ensure: [tr abort]]
+    ensure: [space close].
+  ^ self.
+
 args := Smalltalk arguments.
 name := args first.
 name = 'calibrate-brace'
@@ -273,5 +332,11 @@ name = 'calibrate-brace'
                                       ifFalse: [
                                         name = 'keyed-ends'
                                           ifTrue: [Sites keyedEnds]
-                                          ifFalse: [Error signal: 'sites.st: no section ' , name]]]]]]]]]]].
+                                      ifFalse: [
+                                        name = 'subtypes-aggregates'
+                                          ifTrue: [Sites subtypesAggregates]
+                                          ifFalse: [
+                                            name = 'invariants-operands'
+                                              ifTrue: [Sites invariantsOperands]
+                                              ifFalse: [Error signal: 'sites.st: no section ' , name]]]]]]]]]]]]].
 ('sites ok ' , name) displayNl.

@@ -545,6 +545,23 @@ PBConstraints class >> keyedEnds: aModel type: aTypeName
       out addLast: { element. element at: 'target'. key asArray }]].
   ^ out asArray.
 
+"=== what the schema of a check's reader keeps (values phases 1-3, Task 11, decision V-27) ======="
+
+"The schema of aReader when it is over aModel and describes aTypeName, so that its parts answer for the model the
+ check reads; else nil, and the check computes."
+PBConstraints class >> _schemaOf: aReader model: aModel type: aTypeName
+  | schema |
+  aReader isNil ifTrue: [^ nil].
+  schema := aReader _schemaFor: aModel.
+  (schema isNil or: [(schema _entity: aTypeName) isNil]) ifTrue: [^ nil].
+  ^ schema.
+
+"keyedEnds:type: of aTypeName, the schema's part when there is one. Read, never changed."
+PBConstraints class >> _keyedEnds: aModel type: aTypeName reader: aReader
+  | schema |
+  schema := self _schemaOf: aReader model: aModel type: aTypeName.
+  ^ schema isNil ifTrue: [self keyedEnds: aModel type: aTypeName] ifFalse: [schema _relKeysOf: aTypeName].
+
 "The declared attribute or role aName of anEntity (_declared)."
 PBConstraints class >> declared: anEntity name: aName
   ^ (((anEntity at: 'attributes' ifAbsent: [#()]) asArray , (anEntity at: 'roles' ifAbsent: [#()]) asArray))
@@ -662,7 +679,7 @@ PBConstraints class >> checkRelationshipKeys: aTouched model: aModel reader: aRe
     typeName := PBMigrations typeNameOf: record.
     entity := typeName isNil ifTrue: [nil] ifFalse: [entities at: typeName ifAbsent: [nil]].
     (entity isNil or: [(PBComposition atomsInEnds: entity) or: [(PBExpressionEvaluator _isAtom: record) not]]) ifFalse: [
-      (self keyedEnds: aModel type: typeName) do: [:each | | element |
+      (self _keyedEnds: aModel type: typeName reader: aReader) do: [:each | | element |
         element := each first.
         (self isStored: (PBExpressionEvaluator storedStep: record name: (element at: 'storage' ifAbsent: [element at: 'name']))) ifFalse: [
           (ends anySatisfy: [:e | e first = pair first and: [(e at: 2) = (element at: 'name')]]) ifFalse: [
@@ -715,7 +732,7 @@ PBConstraints class >> rekeyedOwnerEnd: aModel type: aTypeName cell: aCellName a
   ownerType := record isNil ifTrue: [nil] ifFalse: [PBMigrations typeNameOf: record].
   ownerType isNil ifTrue: [^ nil].
   role := self declared: entity name: key first.
-  (self keyedEnds: aModel type: ownerType) do: [:each |
+  (self _keyedEnds: aModel type: ownerType reader: aReader) do: [:each |
     ((each first at: 'name') = (role at: 'inverse' ifAbsent: [nil])) ifTrue: [
       ^ { owner. each first at: 'name'. record. each first. each at: 2. each at: 3 }]].
   ^ nil.
@@ -804,7 +821,10 @@ PBConstraints class >> checkRelationshipInvariants: aTouched model: aModel reade
   | ruled |
   ruled := OrderedCollection new.
   (aModel at: 'entities') keysAndValuesDo: [:name :entity |
-    ((entity includesKey: 'roles') and: [(self enforcedInvariants: entity) notEmpty]) ifTrue: [ruled addLast: name]].
+    ((entity includesKey: 'roles') and: [| schema |
+        schema := self _schemaOf: aReader model: aModel type: name.
+        (schema isNil ifTrue: [self enforcedInvariants: entity] ifFalse: [schema _invariantsOf: name]) notEmpty])
+      ifTrue: [ruled addLast: name]].
   ruled isEmpty ifTrue: [^ self].
   (self addedAtoms: aModel touched: aTouched among: ruled asArray) do: [:each |
     self checkAtom: (each at: 2) relationship: (each at: 1) cell: (each at: 3) model: aModel reader: aReader].
@@ -844,7 +864,7 @@ PBConstraints class >> checkConstraints: aTouched model: aModel reader: aReader 
       isInvariants ifTrue: [| old |
         self checkPeriod: record cell: pair first model: aModel reader: aReader.
         old := aBeforeOrNil isNil ifTrue: [nil] ifFalse: [aBeforeOrNil at: pair first ifAbsent: [nil]].
-        self checkInvariants: (self enforcedInvariants: entity) entity: entity type: typeName record: record
+        self _checkEnforced: entity type: typeName record: record
           cell: pair first old: old allChanged: aBeforeOrNil isNil model: aModel reader: aReader]]].
 
 "check_invariant: the one invariant aConstraint of the composed anEntity (of aTypeName) on aRecord of the cell
@@ -856,12 +876,19 @@ PBConstraints class >> checkInvariant: aConstraint entity: anEntity type: aTypeN
 "check_atom: the enforced invariants of aRelationship on its atom anAtom, every operand counted as changed; the
  error's entity is aCellName, the entity whose end holds the atom (an atom has no identity of its own)."
 PBConstraints class >> checkAtom: anAtom relationship: aRelationship cell: aCellName model: aModel reader: aReader
-  | entity rules |
+  | entity |
   entity := (aModel at: 'entities') at: aRelationship.
-  rules := self enforcedInvariants: entity.
-  rules isEmpty ifTrue: [^ self].
-  self checkInvariants: rules entity: entity type: aRelationship record: anAtom cell: aCellName old: nil
-    allChanged: true model: aModel reader: aReader.
+  self _checkEnforced: entity type: aRelationship record: anAtom cell: aCellName old: nil allChanged: true
+    model: aModel reader: aReader.
+
+"The enforced invariants of anEntity (of aTypeName) on aRecord, as checkInvariants:... checks them: the list and
+ each one's operands are the parts of the reader's schema when it is over aModel, else computed."
+PBConstraints class >> _checkEnforced: anEntity type: aTypeName record: aRecord cell: aCellName old: anOldOrNil allChanged: isAll model: aModel reader: aReader
+  | schema rules |
+  schema := self _schemaOf: aReader model: aModel type: aTypeName.
+  rules := schema isNil ifTrue: [self enforcedInvariants: anEntity] ifFalse: [schema _invariantsOf: aTypeName].
+  self _check: rules schema: schema entity: anEntity type: aTypeName record: aRecord cell: aCellName old: anOldOrNil
+    allChanged: isAll model: aModel reader: aReader.
 
 "_check_invariants over aConstraints of the composed anEntity: each enforced one (isEnforced:of:, re-checked here for
  every caller as rc6's _check_invariants does; ledger line 164) whose operands changed (isAll, or anOld nil, or a
@@ -869,10 +896,20 @@ PBConstraints class >> checkAtom: anAtom relationship: aRelationship cell: aCell
  holds, false and PBMissing default are its PBConstraintError (violation:...), anything else PBValidationError (the
  tree is not a predicate)."
 PBConstraints class >> checkInvariants: aConstraints entity: anEntity type: aTypeName record: aRecord cell: aCellName old: anOldOrNil allChanged: isAll model: aModel reader: aReader
-  (aConstraints select: [:constraint | self isEnforced: constraint of: anEntity]) do: [:constraint | | tree |
+  self _check: (aConstraints select: [:constraint | self isEnforced: constraint of: anEntity]) schema: nil
+    entity: anEntity type: aTypeName record: aRecord cell: aCellName old: anOldOrNil allChanged: isAll model: aModel
+    reader: aReader.
+
+"Each of the enforced invariants aRules whose operands changed, evaluated (see checkInvariants:...). aSchemaOrNil
+ non-nil: aRules is its _invariantsOf: aTypeName, whose operands it keeps by position."
+PBConstraints class >> _check: aRules schema: aSchemaOrNil entity: anEntity type: aTypeName record: aRecord cell: aCellName old: anOldOrNil allChanged: isAll model: aModel reader: aReader
+  1 to: aRules size do: [:i | | constraint tree |
+    constraint := aRules at: i.
     tree := (constraint at: 'expression') at: 'ast'.
     ((isAll not and: [anOldOrNil notNil])
-        and: [(self changed: (PBMigrations operandsOf: anEntity tree: tree) old: anOldOrNil new: aRecord) not])
+        and: [(self changed: (aSchemaOrNil isNil
+            ifTrue: [PBMigrations operandsOf: anEntity tree: tree]
+            ifFalse: [aSchemaOrNil _operandsOf: aTypeName at: i]) old: anOldOrNil new: aRecord) not])
       ifFalse: [| result |
         PBPurity checkNotHoldingRoot: 'The check of the invariant ' , (PBStatements repr: (constraint at: 'name')).
         result := PBExpressionEvaluator evaluate: tree element: aRecord reader: aReader.

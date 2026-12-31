@@ -2559,8 +2559,10 @@ PBMigrations class >> _enforcedEnumeration: aModel item: anItem
  enforced, every field that names it: checkMembers:...), Type.abstract or Type.complete (an entity of the type
  itself) or Type.end.cardinality (an end outside the narrower bound; phase 5, Task 16)."
 PBMigrations class >> checkTightened: aSession touched: aTouched
-  | tightened entities model schema reader |
-  tightened := aSession _ownStatementItems select: [:item | self _isAcceptedTighten: item].
+  | items tightened entities model schema reader |
+  items := aSession _ownStatementItems.
+  items isEmpty ifTrue: [^ self].
+  tightened := items select: [:item | self _isAcceptedTighten: item].
   tightened isEmpty ifTrue: [^ self].
   entities := PBEntityReader on: aSession.
   schema := entities schema.

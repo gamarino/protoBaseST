@@ -21,7 +21,12 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
       made; its element questions read one map per type (_PBElementMap), a part of the schema built at the type's
       first question (values phases 1-3, Task 9), and the end index of a many end (_endIndexOf:end:) and the
       maintained-key ends a write re-keys (_keyedEndsOf:attribute:role:) are parts too (Task 10), read by the
-      entity writer only (engine selectors: they answer the shared part's own Arrays, V-26). A retired
+      entity writer only (engine selectors: they answer the shared part's own Arrays, V-26). The rules a write and a
+      commit's check read are parts as well (Task 11, V-27): a type's subtypes, maintained aggregates, single ends
+      with an inverse, enforced invariants with each one's operands, and keyed ends of its atom relationships,
+      through engine selectors (_subtypesOf:, _aggregatesOf:over:, _singleEndsOf:, _invariantsOf:,
+      _operandsOf:at:, _relKeysOf:), which is:a: reads too. A check reads them when its reader's schema is over
+      the model object it checks (PBExpressionReader >> _schemaFor:), else computes. A retired
       element is not an element; an alias reads its element's current name;
       moved: answers { current name. storage key } when a record stores the element under another key than the
       name it is read by. retiredBy maps { owner. element name } to the op that retired it (a retire or an
@@ -467,7 +472,136 @@ PBSchema >> moved: aTypeName name: aName
 
 "Whether aTypeName is aSupertype or one of its subtypes (rc6 is_a, R280)."
 PBSchema >> is: aTypeName a: aSupertype
-  ^ (self has: aSupertype) and: [PBComposition is: aTypeName a: aSupertype in: model].
+  | subtypes i n |
+  (self has: aSupertype) ifFalse: [^ false].
+  "An index loop over the kept Array: includes: on an Array costs a mutable-table entry."
+  subtypes := self _subtypesOf: aSupertype.
+  i := 1.
+  n := subtypes size.
+  [i <= n] whileTrue: [
+    (subtypes at: i) = aTypeName ifTrue: [^ true].
+    i := i + 1].
+  ^ false.
+
+"=== the rules of a type, parts of the schema (values phases 1-3, Task 11, M13, M21, M22, decision V-27) ===
+
+ The selectors of this section are engine selectors: each answers the shared part itself, which its readers walk
+ and never change, so no public selector answers it. A part is kept only for a type the catalog describes (a
+ caller's text never grows a shared schema); any other question is computed as before and not kept. The kept part
+ is read before the block that builds it is made (a block over a method's arguments costs a mutable-table entry)."
+
+"The subtypes of aTypeName, itself included (PBComposition subtypesOf:in:, rc6 _subtypes), an Array: the part
+ 'subtypes <type>'. A name that is no type of the catalog is refused as subtypesOf:in: refuses it."
+PBSchema >> _subtypesOf: aTypeName
+  | key kept |
+  (self _entity: aTypeName) isNil ifTrue: [^ self _computeSubtypes: aTypeName].
+  key := 'subtypes ' , aTypeName.
+  kept := parts value.
+  (kept includesKey: key) ifTrue: [^ kept at: key].
+  ^ self _keepSubtypes: aTypeName key: key.
+
+PBSchema >> _keepSubtypes: aTypeName key: aKey
+  ^ self _part: aKey ifAbsent: [self _computeSubtypes: aTypeName].
+
+PBSchema >> _computeSubtypes: aTypeName
+  ^ (PBComposition subtypesOf: aTypeName in: model) asArray.
+
+"The maintained aggregates of aTypeName over its end anEnd, { name. tree } pairs in the catalog's order (rc6
+ aggregates_over), an Array. The part 'aggregates <type>' holds them for every end of the type, by end, so that the
+ key holds all the answer depends on; an end with none reads the empty Array kept under '', which is no end's
+ name."
+PBSchema >> _aggregatesOf: aTypeName over: anEnd
+  | byEnd |
+  byEnd := self _aggregatesByEnd: aTypeName.
+  (anEnd isString and: [byEnd includesKey: anEnd]) ifTrue: [^ byEnd at: anEnd].
+  ^ byEnd at: ''.
+
+PBSchema >> _aggregatesByEnd: aTypeName
+  | key kept |
+  (self _entity: aTypeName) isNil ifTrue: [^ self _computeAggregates: aTypeName].
+  key := 'aggregates ' , aTypeName.
+  kept := parts value.
+  (kept includesKey: key) ifTrue: [^ kept at: key].
+  ^ self _keepAggregates: aTypeName key: key.
+
+PBSchema >> _keepAggregates: aTypeName key: aKey
+  ^ self _part: aKey ifAbsent: [self _computeAggregates: aTypeName].
+
+"end -> the { name. tree } pairs of the current computed_stored attributes of aTypeName over that end; '' -> an
+ empty Array."
+PBSchema >> _computeAggregates: aTypeName
+  | members byEnd |
+  members := self _members: aTypeName.
+  byEnd := Dictionary new.
+  byEnd at: '' put: (Array new: 0).
+  1 to: members size do: [:i |
+    | element tree end |
+    element := members at: i.
+    ((self _isRetired: element) not and: [(element at: 'kind' ifAbsent: [nil]) = 'computed_stored']) ifTrue: [
+      tree := (element at: 'expression') at: 'ast'.
+      end := tree at: 2.
+      end isString ifTrue: [
+        (byEnd includesKey: end) ifFalse: [byEnd at: end put: (Array new: 0)].
+        byEnd at: end put: (byEnd at: end) , { { element at: 'name'. tree } }]]].
+  ^ byEnd.
+
+"The one ends of aTypeName that have an inverse, its elements in the catalog's order (rc6 single_ends), an Array:
+ the part 'singleEnds <type>'."
+PBSchema >> _singleEndsOf: aTypeName
+  | key kept |
+  (self _entity: aTypeName) isNil ifTrue: [^ self _computeSingleEnds: aTypeName].
+  key := 'singleEnds ' , aTypeName.
+  kept := parts value.
+  (kept includesKey: key) ifTrue: [^ kept at: key].
+  ^ self _keepSingleEnds: aTypeName key: key.
+
+PBSchema >> _keepSingleEnds: aTypeName key: aKey
+  ^ self _part: aKey ifAbsent: [self _computeSingleEnds: aTypeName].
+
+PBSchema >> _computeSingleEnds: aTypeName
+  ^ (self _members: aTypeName) select: [:element |
+    (self _isRetired: element) not and: [(element includesKey: 'target')
+      and: [(PBEntityReader isSingleEnd: element) and: [(element at: 'inverse' ifAbsent: [nil]) notNil]]]].
+
+"The enforced invariants of aTypeName (PBConstraints enforcedInvariants:), an Array: the part 'invariants <type>'.
+ A name that is no type of the catalog has none."
+PBSchema >> _invariantsOf: aTypeName
+  | key kept |
+  (self _entity: aTypeName) isNil ifTrue: [^ #()].
+  key := 'invariants ' , aTypeName.
+  kept := parts value.
+  (kept includesKey: key) ifTrue: [^ kept at: key].
+  ^ self _keepInvariantsOf: aTypeName key: key.
+
+PBSchema >> _keepInvariantsOf: aTypeName key: aKey
+  ^ self _part: aKey ifAbsent: [PBConstraints enforcedInvariants: (self _entity: aTypeName)].
+
+"The stored keys the invariant at aPosition of _invariantsOf: aTypeName reads (PBMigrations operandsOf:tree:), an
+ Array: the part 'operands <type> <position>'. The position names the invariant: a value, not an identity, and the
+ list it indexes is itself a part of this schema."
+PBSchema >> _operandsOf: aTypeName at: aPosition
+  | key kept |
+  key := 'operands ' , aTypeName , ' ' , aPosition printString.
+  kept := parts value.
+  (kept includesKey: key) ifTrue: [^ kept at: key].
+  ^ self _keepOperandsOf: aTypeName at: aPosition key: key.
+
+PBSchema >> _keepOperandsOf: aTypeName at: aPosition key: aKey
+  ^ self _part: aKey ifAbsent: [(PBMigrations operandsOf: (self _entity: aTypeName)
+    tree: ((((self _invariantsOf: aTypeName) at: aPosition) at: 'expression') at: 'ast')) asArray].
+
+"The keyed ends of the entity type aTypeName ({ element. relationship. key } triples, PBConstraints
+ keyedEnds:type:), an Array: the part 'relKeys <type>'."
+PBSchema >> _relKeysOf: aTypeName
+  | key kept |
+  (self _entity: aTypeName) isNil ifTrue: [^ PBConstraints keyedEnds: model type: aTypeName].
+  key := 'relKeys ' , aTypeName.
+  kept := parts value.
+  (kept includesKey: key) ifTrue: [^ kept at: key].
+  ^ self _keepRelKeysOf: aTypeName key: key.
+
+PBSchema >> _keepRelKeysOf: aTypeName key: aKey
+  ^ self _part: aKey ifAbsent: [PBConstraints keyedEnds: model type: aTypeName].
 
 "=== the many ends, parts of the schema (values phases 1-3, Task 10, M3, M4, decision V-26) ==="
 
@@ -1246,6 +1380,11 @@ PBEntityReader >> notesUsage: aTypeNameOrNil
   ^ out.]
 
 "=== PBEntityConceptReader (entities.py _ConceptReader :915) ======================================="
+
+"The reader's schema when it is over aModel, the model object a check reads (PBExpressionReader >> _schemaFor:):
+ the check reads the schema's parts, else computes (decision V-27)."
+PBEntityConceptReader >> _schemaFor: aModel
+  ^ schema model == aModel ifTrue: [schema] ifFalse: [nil].
 
 PBEntityConceptReader >> _setEntityReader: anEntityReader schema: aSchema
   "Runs once, on a fresh instance."

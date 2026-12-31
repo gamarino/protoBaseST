@@ -169,24 +169,28 @@ PBEntityWriter >> _writtenName: aName type: aTypeName where: aWhere
 PBEntityWriter >> _keys: aTypeName fields: aFields
   ^ aFields collect: [:pair | (PBEndIndex storageKey: self schema type: aTypeName name: pair key) -> pair value].
 
-"The maintained aggregates of aTypeName over its end anEnd: { name. tree } pairs (rc6 aggregates_over)."
+"The maintained aggregates of aTypeName over its end anEnd: { name. tree } pairs (rc6 aggregates_over). The
+ schema's part (PBSchema _aggregatesOf:over:, values phases 1-3, Task 11): an Array its readers never change."
 PBEntityWriter >> _aggregatesOf: aTypeName over: anEnd
-  ^ ((self _elementsOf: aTypeName) select: [:element |
-      (element at: 'kind' ifAbsent: [nil]) = 'computed_stored'
-        and: [(((element at: 'expression') at: 'ast') at: 2) = anEnd]])
-    collect: [:element | { element at: 'name'. (element at: 'expression') at: 'ast' }].
+  ^ self schema _aggregatesOf: aTypeName over: anEnd.
 
 "Whether aTypeName or one of its subtypes maintains an aggregate over its end anEnd (rc6 has_aggregates_over)."
 PBEntityWriter >> _hasAggregates: aTypeName over: anEnd
-  (self schema has: aTypeName) ifFalse: [^ false].
-  ^ (PBComposition subtypesOf: aTypeName in: self model) anySatisfy: [:sub |
-    (self _aggregatesOf: sub over: anEnd) notEmpty].
+  | schema subtypes i n |
+  schema := self schema.
+  (schema has: aTypeName) ifFalse: [^ false].
+  subtypes := schema _subtypesOf: aTypeName.
+  i := 1.
+  n := subtypes size.
+  [i <= n] whileTrue: [
+    (schema _aggregatesOf: (subtypes at: i) over: anEnd) isEmpty ifFalse: [^ true].
+    i := i + 1].
+  ^ false.
 
-"The one ends of aTypeName that have an inverse: where its versions are members (rc6 single_ends)."
+"The one ends of aTypeName that have an inverse: where its versions are members (rc6 single_ends). The schema's
+ part (PBSchema _singleEndsOf:): an Array its readers never change."
 PBEntityWriter >> _singleEnds: aTypeName
-  ^ (self _elementsOf: aTypeName) select: [:element |
-    (element includesKey: 'target') and: [(PBEntityReader isSingleEnd: element)
-      and: [(element at: 'inverse' ifAbsent: [nil]) notNil]]].
+  ^ self schema _singleEndsOf: aTypeName.
 
 "=== cells ==="
 
@@ -841,7 +845,7 @@ PBEntityWriter >> _checkInbound: aHandle current: aCurrent type: aTypeName where
   names := tr mutableNames.
   broken do: [:each | | owner end role target holders prefixes |
     owner := each at: 1. end := each at: 2. role := each at: 3. target := each at: 4.
-    holders := PBComposition subtypesOf: owner in: self model.
+    holders := self schema _subtypesOf: owner.
     prefixes := Set new.
     holders do: [:kind | prefixes addAll: (PBComposition linearizationOf: kind in: self model)].
     names do: [:name | | stored record |

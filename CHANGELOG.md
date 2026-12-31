@@ -7,6 +7,14 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **The rules of a type computed once per schema** (Task 11, sites M13 (memo half), M21 and M22). A type's
+  subtypes, maintained aggregates, single ends, enforced invariants, invariant operands and the keyed ends of its
+  atom relationships are parts of the schema, read through engine selectors by the entity writer, `PBSchema >> is:a:`
+  and the constraint checks (V-27); `checkTightened:touched:` selects only when the transaction has statements of its
+  own. The subtypes and aggregates questions of a write go from 57 entries per call of the four to 0, the invariants,
+  operands and keyed ends of a check from 105 to 0; over the bench's 10 commits create goes from 11841 to 11011
+  entries, update from 4610 to 3060 and commit from 23411 to 23301. Answers and refusal texts are unchanged
+  (`schema_rules_oracle.st`).
 - **End indexes and keyed ends computed once per schema** (Task 10, sites M3 and M4). The end index of a many end
   (`PBEndIndex`, `PBSchema >> _endIndexOf:end:`) and the maintained-key ends a write re-keys (`PBSchema >>
   _keyedEndsOf:attribute:role:`) are parts of the schema, built at their first question, which

@@ -98,6 +98,10 @@ PBExpressionReader class >> cells: aCellsOrNil defaults: aDefaultsOrNil element:
   ^ (self cells: aCellsOrNil defaults: aDefaultsOrNil element: anElement fallback: aBlockOrNil)
     _setReadPeriods: aPeriodsOrNil.
 
+"The schema over aModel whose parts a check through this reader may read; nil: a reader with no schema."
+PBExpressionReader >> _schemaFor: aModel
+  ^ nil.
+
 PBExpressionReader >> _setReadPeriods: aPeriodsOrNil
   "Runs once, on a fresh instance, after _setCells:defaults:element:fallback:agentRules:."
   readPeriods isNil ifFalse: [^ PBUserError signal: 'PBExpressionReader is immutable'].
