@@ -20,11 +20,11 @@
  (6) The commit trace (a test seam, values phase 1, Task 6, T13): off by default, isTracingCommits false and a
      commit traces nothing; with _traceCommits: true, isTracingCommits is true and a commit on the root it began
      on traces { #prepass. it. R0's pointer } then { #candidate. it }; _traceCommits: false stops it again.
- (8) The delta plan's tiers, through the protocol (Task 6, P1): a transaction reads the root 'o', a key window of
+ (7) The delta plan's tiers, through the protocol (Task 6, P1): a transaction reads the root 'o', a key window of
      'd' (a range) and the cell 'c'; a concurrent commit after its preparation changes the cell and a key inside
      the window: the delta validation names the range (it ranks before every cell); when it also changes 'o',
      the root unit (it ranks before every range). verifyDelta is on, so the full validation agrees.
- (7) The delta plan's rank (Task 6, P1) is one SmallInteger, tier * 2^32 + position: the last position of a tier
+ (8) The delta plan's rank (Task 6, P1) is one SmallInteger, tier * 2^32 + position: the last position of a tier
      ranks before the first of the next, and a position at or above 2^32 is PBUnexpectedError, never a wrap."
 Import from: 'protobase'.
 Import from: '_check'.
@@ -164,7 +164,7 @@ c that: 'with the trace on, a commit on its own root traces the pre-pass, then t
 c that: 'with the trace stopped, isTracingCommits is false and nothing is kept'
   is: { space isTracingCommits. space _commitTrace } equals: #(false nil).
 
-"(8)"
+"(7)"
 db verifyDelta: true.
 db newTransactionDo: [:x | x newMutable: 'c' value: 0. x setRootObject: 'o' value: 0].
 ranked := [:aConcurrent | | x |
@@ -187,7 +187,7 @@ c that: 'a root, a range and a cell changed: the delta validation names the root
 db verifyDelta: false.
 space close.
 
-"(7)"
+"(8)"
 c that: 'a rank orders by tier, then by position'
   is: { PBDeltaPlan _rankOfTier: 1 position: 1. (PBDeltaPlan _rankOfTier: 0 position: 4294967295) < (PBDeltaPlan _rankOfTier: 1 position: 1).
     (PBDeltaPlan _rankOfTier: 1 position: 4294967295) < (PBDeltaPlan _rankOfTier: 2 position: 1) }

@@ -140,11 +140,11 @@ PBCandidate >> printOn: aStream
  nil; cells: cell name -> its #cell unit; rangesBySource: { root. index or nil } -> its ranges, rangesByRoot:
  root -> its ranges, each range as { its rank (tier 1). the range } (rc6 ranges, ranges_by_root: a range ranks
  after every root unit and before every cell, as the full validation checks them). A map the log gives no
- entry is the shared empty Dictionary Empty, made once at load and never written (P1, V-4): the plan is built in
+ entry is the shared empty Dictionary Empty (fineRoots, a Set, the shared empty Set EmptySet), made once at load and never written (P1, V-4): the plan is built in
  the pre-pass, outside the space root, and its readers only look up."
 Object subclass: #PBDeltaPlan
   instanceVariableNames: 'preconditions ranges expected rank byRoot rootLevel keyed fineRoots groupIndexes rootNames cellNames cells rangesBySource rangesByRoot'
-  classVariableNames: 'DiffedKinds RootLevelKinds Empty'.
+  classVariableNames: 'DiffedKinds RootLevelKinds Empty EmptySet'.
 
 "The fine kinds a structural diff answers: the units of a Dictionary, a HashDictionary, a Set, a CountedSet
  and a RepeatedKeysDictionary (Tasks 10 and 11), and a List's positions (Task 12), by changedUnitsTo:root:;
@@ -157,12 +157,13 @@ PBDeltaPlan class >> rootLevelKinds
   ^ #(#root #whole #rootPresence #indexDefs).
 
 "The plan's constants, made once when the module loads: the two kind tables as Sets (from diffedKinds and
- rootLevelKinds, their one source) and the shared empty map of the kinds a log does not use. None of them is
+ rootLevelKinds, their one source) and the shared empty map and Set of the kinds a log does not use. None of them is
  ever written, and none is answered to a caller."
 PBDeltaPlan class >> _initializeTables
   DiffedKinds := self diffedKinds asSet.
   RootLevelKinds := self rootLevelKinds asSet.
   Empty := Dictionary new.
+  EmptySet := Set new.
 
 "The rank of the entry at aPosition (1-based, its recording position) of the tier aTier (0 the root units, 1 the
  ranges, 2 the cells): one SmallInteger, aTier * 2^32 + aPosition, so that ranks compare as integers, by tier and
@@ -177,7 +178,7 @@ PBDeltaPlan class >> preconditions: anArray ranges: aRanges
   ^ self basicNew _setPreconditions: anArray ranges: aRanges.
 
 PBDeltaPlan >> _setPreconditions: anArray ranges: aRanges
-  "Runs once, on a fresh instance. Each map is made at its first entry; a map left without one is Empty."
+  "Runs once, on a fresh instance. Each map is made at its first entry; a map left without one is Empty (EmptySet for fineRoots)."
   | e r br rl k fr cl gi bs bt |
   expected isNil ifFalse: [^ PBUserError signal: 'PBDeltaPlan is immutable'].
   anArray isEmpty ifFalse: [e := Dictionary new. r := Dictionary new].
@@ -237,7 +238,7 @@ PBDeltaPlan >> _setPreconditions: anArray ranges: aRanges
   byRoot := br ifNil: [Empty].
   rootLevel := rl ifNil: [Empty].
   keyed := k ifNil: [Empty].
-  fineRoots := fr ifNil: [Empty].
+  fineRoots := fr ifNil: [EmptySet].
   groupIndexes := gi ifNil: [Empty].
   cells := cl ifNil: [Empty].
   rangesBySource := bs ifNil: [Empty].

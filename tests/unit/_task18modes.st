@@ -221,6 +221,12 @@ StaleHistoryGroupSpace >> _prepassRecordFor: aTransaction
  delta validation ({ #delta. transaction. ... }). A pre-pass is stale when the root it read is the transaction's own
  snapshot while a newer root is published; a delta validation of such a transaction is counted. Only atom swaps run
  here (the #delta event comes with the space root held)."
+"An observer of the engine's events: the engine hands events to _traceCommit: only when isTracingCommits answers
+ true (values phase 1, Task 6), so this space answers true; the inherited _traceCommit: still records nothing
+ while the trace is off."
+StaleHistoryGroupSpace >> isTracingCommits
+  ^ true.
+
 StaleHistoryGroupSpace >> _traceCommit: anEvent
   | tx |
   super _traceCommit: anEvent.

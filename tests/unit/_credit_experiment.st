@@ -367,6 +367,12 @@ CreditTimedSpace >> probe: aProbe probe := aProbe.
 CreditTimedSpace >> _newRunner
   ^ PBRoundRunner space: self publisher: (CreditTimedPublisher space: self).
 
+"An observer of the engine's events: the engine hands events to _traceCommit: only when isTracingCommits answers
+ true (values phase 1, Task 6), so this space answers true; the inherited _traceCommit: still records nothing
+ while the trace is off."
+CreditTimedSpace >> isTracingCommits
+  ^ true.
+
 CreditTimedSpace >> _traceCommit: anEvent
   (probe notNil and: [(anEvent first == #delta or: [anEvent first == #full]) and: [PBRootHeld isHeld]])
     ifTrue: [probe startValidationOf: (anEvent at: 2)].
@@ -392,6 +398,12 @@ CreditTimedGroupSpace >> probe: aProbe probe := aProbe.
 
 CreditTimedGroupSpace >> _publisherClass
   ^ CreditTimedGroupPublisher.
+
+"An observer of the engine's events: the engine hands events to _traceCommit: only when isTracingCommits answers
+ true (values phase 1, Task 6), so this space answers true; the inherited _traceCommit: still records nothing
+ while the trace is off."
+CreditTimedGroupSpace >> isTracingCommits
+  ^ true.
 
 CreditTimedGroupSpace >> _traceCommit: anEvent
   (probe notNil and: [(anEvent first == #delta or: [anEvent first == #full]) and: [PBRootHeld isHeld]])

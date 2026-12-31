@@ -19,10 +19,11 @@ DropStub >> setTrace: anAtom
   trace := anAtom.
 DropStub >> _dropKept: aCaller
   trace swap: [:old | old , { { #drop. aCaller } }].
-"The stub space traces no commits (PBObjectSpace >> _traceCommit:, which run:retries:backoff: calls for each
- conflicted attempt since phase 4 Task 19)."
-DropStub >> _traceCommit: anArray
-  ^ self.
+"The stub space traces no commits: run:retries:backoff: asks isTracingCommits before it traces a conflicted
+ attempt (PBObjectSpace >> _traceCommit:, since phase 4 Task 19; asked first since values phase 1, Task 6), so
+ the stub answers false and is never handed an event."
+DropStub >> isTracingCommits
+  ^ false.
 
 PBDatabase subclass: #ScriptedDb instanceVariableNames: 'script trace'.
 ScriptedDb class >> script: anArray trace: anAtom
