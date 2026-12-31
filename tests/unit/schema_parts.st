@@ -13,17 +13,39 @@
      time; the values differ on purpose, so agreement shows the loser answered the winner's value;
    - the space keeps one schema per verified key (PBSpaceRegistries keepVerified:schema:at:, V-23): what is kept
      first for a key stays (a second verification and a second schema answer the kept entry), a schema of another
-     model than the kept one is answered but not kept, and two actors keeping two schemas of one key, released
-     together by a Future, answer one schema, the one kept."
+     model than the kept one is answered but not kept, and two actors keeping two schemas of one key answer one
+     schema, the one kept. That race forces the compare-and-swap loss: GatedRegistries holds each keeper between
+     its read of the memo and its swap (in _copyVerified:without:into:, which runs between the two) until both
+     have read it, ordered by Futures, so one swap is certain to lose and its retry answers the winner's entry."
 Import from: 'protobase'.
 Import from: '_check'.
 
 Object subclass: #PartRacer.
 
-"Keeps aSchema for aKey in aRegistries once aRelease resolves; answers the schema the space keeps then."
-PartRacer >> keep: aSchema model: aModel at: aKey in: aRegistries started: aStarted release: aRelease
-  aStarted resolve: true.
-  aRelease waitWithin: 60000.
+"A PBSpaceRegistries whose first two copies of the memo (keepVerified:schema:at:, between its read and its swap)
+ after gate:release: each resolve one arrival Future and wait for the release Future: the keepers read the same
+ memo before either swaps. Other copies run through."
+PBSpaceRegistries subclass: #GatedRegistries instanceVariableNames: 'arrivals release copies'.
+GatedRegistries >> gate: anArray release: aFuture
+  arrivals := Atom on: anArray.
+  release := aFuture.
+  copies := Atom on: 0.
+GatedRegistries >> copies
+  ^ copies value.
+GatedRegistries >> _copyVerified: aCurrent without: anIndex into: anArray
+  | mine |
+  arrivals isNil ifTrue: [^ super _copyVerified: aCurrent without: anIndex into: anArray].
+  copies swap: [:n | n + 1].
+  arrivals swap: [:list |
+    mine := list isEmpty ifTrue: [nil] ifFalse: [list first].
+    list isEmpty ifTrue: [list] ifFalse: [list allButFirst]].
+  mine isNil ifFalse: [
+    mine resolve: true.
+    release waitWithin: 60000].
+  ^ super _copyVerified: aCurrent without: anIndex into: anArray.
+
+"Keeps aSchema for aKey in aRegistries; answers the schema the space keeps then."
+PartRacer >> keep: aSchema model: aModel at: aKey in: aRegistries
   ^ (aRegistries keepVerified: aModel schema: aSchema at: aKey) at: 3.
 
 "aSchema's part aKey, its block announcing on aStarted that it runs, then waiting for aRelease before it answers
@@ -98,20 +120,23 @@ c that: 'a second schema of the key answers the kept one; a schema of another mo
     ((registries keepVerified: m2 schema: s3 at: key) at: 3) == s3. (registries schemaAt: key) == s1.
     registries verifiedEntries size }
   equals: #(true true true 1).
+registries := GatedRegistries space: Object new.
 key := { 2. nil. key at: 3. #('acme_sales') }.
 registries keepVerified: m1 schema: nil at: key.
 startedA := Future new.
 startedB := Future new.
 release := Future new.
-futureA := PartRacer new asActor keep: s1 model: m1 at: key in: registries started: startedA release: release.
-futureB := PartRacer new asActor keep: s2 model: m1 at: key in: registries started: startedB release: release.
+registries gate: { startedA. startedB } release: release.
+futureA := PartRacer new asActor keep: s1 model: m1 at: key in: registries.
+futureB := PartRacer new asActor keep: s2 model: m1 at: key in: registries.
+"Both keepers read the memo (the entry without a schema) and are held before their swaps."
 startedA waitWithin: 60000.
 startedB waitWithin: 60000.
 release resolve: true.
 answerA := futureA waitWithin: 60000.
 answerB := futureB waitWithin: 60000.
-c that: 'two actors keeping two schemas of one key answer one schema, the one kept'
+c that: 'two actors keeping two schemas of one key, both past their read before either swaps, answer one schema, the one kept'
   is: { answerA == answerB. answerA == (registries schemaAt: key). (answerA == s1) | (answerA == s2).
-    registries verifiedEntries size }
-  equals: #(true true true 2).
+    registries verifiedEntries size. registries copies }
+  equals: #(true true true 1 2).
 c report displayNl.

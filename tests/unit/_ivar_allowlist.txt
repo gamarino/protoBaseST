@@ -14,7 +14,8 @@
 # PBSemanticSession>>_adoptVerified:over: replaces the session's verified entry by the space's entry of the same
 # model with its shared schema (values phases 1-3, Task 8, V-23), by compare-and-swap from the entry it read: the
 # model the session answers is the same object before and after.
-# PBSemanticSession>>_migrationsOf:model: replaces its memo (rc6 session._migrated, phase 5 fix wave F5) by
+# PBSemanticSession>>_migrationsOf:model: (and _migrationItems, for the items of a statement state of the session's
+# own, values phases 1-3 Task 8 fix round 1) replaces its memo (rc6 session._migrated, phase 5 fix wave F5) by
 # compare-and-swap from the value it read: an immutable value whose loser computed the same function.
 # PBObjectView>>_publishReturned marks a method frame returned, once, by a compare-and-swap from #active
 # (rc6 parity phase 2, Task 10 fix round 1).

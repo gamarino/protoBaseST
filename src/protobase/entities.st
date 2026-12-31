@@ -607,17 +607,16 @@ PBEntityReader >> printOn: aStream
 PBEntityReader >> schema
   ^ session _schema.
 
-"The schema built afresh (schema without the space's shared one)."
-PBEntityReader >> _buildSchema
-  ^ self class schemaOf: session model: session _verified.
-
 "The schema of aSession's records read as aModel describes them: aModel, the snapshot's registry, and the retirements
- and closed aliases of aSession's migrations (rc6 Schema(model, session._closed_aliases(), session._retirements())).
- Read in that order (the registry first, then the verified model and the migration items, each once)."
-PBEntityReader class >> schemaOf: aSession model: aModel
+ and closed aliases of aSession's migrations over aVerifiedModel, the session's verified model (rc6 Schema(model,
+ session._closed_aliases(), session._retirements())). The one fresh build: PBSemanticSession >> _schema and
+ PBComposedEntityReader on:model: call it. The models are given, never read here, so a session that already holds
+ its verified entry does not check its transaction again (values phases 1-3, Task 8 fix round 1, as the per-session
+ memo answered before Task 8). The registry is read first, then the migration items, once."
+PBEntityReader class >> schemaOf: aSession model: aModel verified: aVerifiedModel
   | registry verified items |
   registry := aSession snapshot registry.
-  verified := aSession _verified.
+  verified := aVerifiedModel.
   items := aSession _migrationItems.
   ^ PBSchema on: aModel registry: registry
     retiredBy: (self retirements: verified items: items)
@@ -1571,7 +1570,8 @@ PBMembers >> printOn: aStream
 PBComposedEntityReader class >> on: aSession model: aModel
   (aSession isClassObject not and: [aSession isKindOf: PBSemanticSession]) ifFalse: [
     ^ PBValidationError signal: 'PBComposedEntityReader on: needs a PBSemanticSession, not ' , aSession printString].
-  ^ self basicNew _setSession: aSession schema: (PBEntityReader schemaOf: aSession model: aModel).
+  ^ self basicNew _setSession: aSession schema: (PBEntityReader schemaOf: aSession model: aModel
+    verified: aSession _verified).
 
 PBComposedEntityReader >> _setSession: aSession schema: aSchema
   "Runs once, on a fresh instance."
@@ -1584,5 +1584,3 @@ PBComposedEntityReader >> _setSession: aSession schema: aSchema
 PBComposedEntityReader >> schema
   ^ fixed.
 
-PBComposedEntityReader >> _buildSchema
-  ^ fixed.

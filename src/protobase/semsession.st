@@ -309,16 +309,26 @@ PBSemanticSession >> _ownStatementItems
  decode (tests/unit/semantic_verified_memo.st). Published once by compare-and-swap from nil; a decode that refuses
  keeps nothing."
 PBSemanticSession >> _migrationItems
-  | shared found own |
+  | shared found tr staged read items |
   shared := self _sharedSchemaOrNil.
   shared isNil ifFalse: [
+    "Read first with a block that captures nothing (no table entry on a hit), then compute (idiom rules)."
     found := shared _part: 'migrationItems' ifAbsent: [nil].
     found isNil ifFalse: [^ found].
     ^ shared _part: 'migrationItems' ifAbsent: [PBMigrations storedIn: snapshot]].
-  "With statements of this transaction's own, the migrations in force over the stored items and them, computed at
-   every call, never kept (rc6 session._migration_items; phase 5, Task 15)."
-  own := self _ownStatementItems.
-  own isEmpty ifFalse: [^ PBMigrations migrationItemsOf: self _storedStatementItems , own].
+  "With statements of this transaction's own, the migrations in force over the stored items and them (rc6
+   session._migration_items; phase 5, Task 15): a function of the snapshot and the immutable statement state they
+   are staged in, kept for that state in the migrated memo ({ model or nil. state. items. type -> values },
+   _migrationsOf:model:), so a schema built afresh after the transaction ended reads no root (Task 8 fix round 1);
+   another state (a statement written since) computes them again."
+  tr := self transaction.
+  staged := tr isNil ifTrue: [nil] ifFalse: [tr _statementState].
+  (staged notNil and: [staged items isEmpty not]) ifTrue: [
+    read := migrated.
+    (read notNil and: [(read at: 2) == staged]) ifTrue: [^ read at: 3].
+    items := PBMigrations migrationItemsOf: self _storedStatementItems , staged pendingItems.
+    self compareAndSet: #migrated from: read to: { nil. staged. items. _PBNameMap empty }.
+    ^ items].
   migrationItems isNil ifFalse: [^ migrationItems].
   self compareAndSet: #migrationItems from: nil to: (PBMigrations storedIn: snapshot).
   ^ migrationItems.
@@ -343,6 +353,7 @@ PBSemanticSession >> _migrationsOf: aTypeName model: aModel
   shared := self _sharedSchemaOrNil.
   (shared notNil and: [shared model == aModel]) ifTrue: [
     key := 'migrations ' , aTypeName.
+    "Read first with a block that captures nothing (no table entry on a hit), then compute (idiom rules)."
     found := shared _part: key ifAbsent: [nil].
     found isNil ifFalse: [^ found].
     ^ shared _part: key ifAbsent: [PBMigrations migrationsOf: aTypeName in: aModel migrationItems: self _migrationItems]].
@@ -362,7 +373,7 @@ PBSemanticSession >> _migrationsOf: aTypeName model: aModel
 "The session's schema (PBEntityReader >> schema). A session that reads the stored catalog (_readsStoredCatalog)
  reads the schema the space keeps for its verified key, shared by every session over that key, built by the first
  that needs it (PBSpaceRegistries keepVerified:schema:at:; values phases 1-3, Task 8, M1, M2, V-23). Every other
- session builds the schema afresh at every call (PBEntityReader schemaOf:model:): a pending catalog (installs it
+ session builds the schema afresh at every call (PBEntityReader schemaOf:model:verified:): a pending catalog (installs it
  stages, or statement changes: its model is the one its commit would write, so a write after an install of the same
  transaction meets the installed elements; rc6 _operations keys its schema memo on the model, phase 5, Task 9),
  statements of its own (their migrations count), and a version without a key (verified at every read).
@@ -376,20 +387,32 @@ PBSemanticSession >> _migrationsOf: aTypeName model: aModel
  computes later are functions of these inputs. The registry is still read first, as a fresh build reads it, so a
  registry that refuses (a transaction's mismatch, P2-12) refuses at the same moment. No caller runs with the space
  root held (P-C, V-4): sessions, entity readers and PBConstraints checkCommit: run in the caller, outside the root.
- A build that refuses keeps nothing and refuses again at the next call (P2-17)."
+ A build that refuses keeps nothing and refuses again at the next call (P2-17).
+
+ The transaction is checked as before Task 8: a pending catalog reads its model through _verified at every call (it
+ was never kept); every other session checks it only until it holds its verified entry, and then builds from the
+ held model (statements of its own, no key) or reads the shared schema, so a version read before the transaction
+ ended answers respondsTo: and resolve: after it, as the per-session memo did (Task 8 fix round 1)."
 PBSemanticSession >> _schema
-  | entry found |
-  self _readsStoredCatalog ifFalse: [^ PBEntityReader schemaOf: self model: self _verified].
+  | entry found model |
+  self _pendingCatalog ifTrue: [
+    model := self _verified.
+    ^ PBEntityReader schemaOf: self model: model verified: model].
   "The session's entry, once it has read the model (a fresh build reads the model first too)."
   entry := verified.
   entry isNil ifTrue: [
     self _verified.
     entry := verified].
-  (entry isNil or: [(entry at: 1) isNil]) ifTrue: [^ PBEntityReader schemaOf: self model: self _verified].
+  entry isNil ifTrue: [
+    model := self _verified.
+    ^ PBEntityReader schemaOf: self model: model verified: model].
+  model := entry at: 2.
+  (self _readsStoredCatalog not or: [(entry at: 1) isNil]) ifTrue: [
+    ^ PBEntityReader schemaOf: self model: model verified: model].
   snapshot registry.
   found := self _keptSchemaOf: entry.
   found isNil ifFalse: [^ found].
-  found := PBEntityReader schemaOf: self model: (entry at: 2).
+  found := PBEntityReader schemaOf: self model: model verified: model.
   "Seeded before the schema is shared: the items this build read (the session's own memo)."
   found _part: 'migrationItems' ifAbsent: [self _migrationItems].
   ^ (self _adoptVerified: (snapshot database space registries keepVerified: (entry at: 2) schema: found

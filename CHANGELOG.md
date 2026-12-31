@@ -17,6 +17,9 @@ Fewer entries in protoCore's global mutable table per commit, with the same stor
   schema answers (V-24). `PBConstraints checkCommit:`'s session reads the schema the transaction's first session
   built. Seeded bench totals over 10 commits: `2create` 17061 to 16671 (39 per commit), `4commit` 23851 to 23411 (44
   per commit); `3update` and the pushes (226) unchanged; the second session of a commit from 59 to 35 entries.
+  A session with statements of its own, or over a version without a key, builds its schema from the model it
+  holds, so a version read before its transaction ended still answers `respondsTo:` and `resolve:` after it (fix
+  round 1, `tests/unit/schema_after_end.st`).
 - **Phase 1 re-measured** (Task 7). Seeded bench, entries per commit: from 6,000.2 to 5,016.8 at 20 + 10 commits
   (about 30 customers) and from 7,401.0 to 6,000.1 at 200 + 10 (about 210); the pushes (22.6 and 31.1) and the births
   of protoBaseST's own objects are unchanged. The per-site table is in

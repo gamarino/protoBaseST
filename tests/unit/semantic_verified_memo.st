@@ -1,4 +1,4 @@
-"EXPECT: ok 32"
+"EXPECT: ok 33"
 "The space's memo of verified catalog models (decision P3-18, amending P3-13; semstore.st verifiedModelOf:,
  binding.st PBSpaceRegistries). proto_db memoizes a successful verification in _VERIFIED, keyed by the catalog
  record's pointer, the statements root's pointer and the registry (store.py verified_model, session.py _read); a
@@ -19,7 +19,9 @@
      one schema (==); it equals the pre-change build (OracleSchemaBuild below: model, registry, retirements,
      closed aliases, migration items and each type's migrations); a new statement commit (another statements
      pointer) has another schema; a session over a transaction that stages an install, and one with statements
-     of its own, build a fresh schema at every call; a refused verification keeps nothing;
+     of its own, build a fresh schema at every call, and so does one over a version without a key (made in the state
+     PBSemanticStore entryIn:key:verify: answers for a nil key, { nil. model. nil }); a refused verification keeps
+     nothing;
    - after reloadRegistry: the kept model still answers; keys that differ only in the catalog pointer are two;
      past memoSize (64) keys the oldest is dropped (finding L95).
  The session's edges over the same database, against what rc6 answered there (../interop/_rc6_session_edges.py, run
@@ -50,7 +52,7 @@ OracleSchemaBuild class >> migrationsOf: aTypeName session: aSession model: aMod
   ^ PBMigrations migrationsOf: aTypeName in: aModel migrationItems: (self items: aSession).
 
 | c tree made space db at s0 s5 s8 s9 k5 k8 k9 fresh5 fresh9 m5 m8 m9 registries runs refusal before refusalOf
-  outcome out compared memoSession memoReader shared oracle types other t1 t2 tr fresh |
+  outcome out compared memoSession memoReader shared oracle types other t1 t2 tr fresh nilEntry keyless |
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [
   'SKIP: the rc6 interop venv is missing (run tests/interop/setup_venv_rc6.sh)' displayNl.
   Smalltalk exit: 0].
@@ -178,6 +180,20 @@ c that: 'a refused verification keeps nothing: the schema refuses as the model d
     refusalOf value: [(PBEntityReader on: s0 semanticSession) schema]. registries verifiedEntries size }
   equals: { { PBNotSupportedError. 'The database lists no modules, so it has no semantic catalog' }.
     { PBNotSupportedError. 'The database lists no modules, so it has no semantic catalog' }. before }.
+
+"A version without a key: the memo keeps nothing and answers { nil. model. nil }; a session in that state builds its
+ schema from the model it holds at every call, equal to the pre-change build, and the space keeps no schema."
+before := registries verifiedEntries size.
+nilEntry := PBSemanticStore entryIn: registries key: nil verify: [m9].
+keyless := PBSemanticSession basicNew _setSnapshot: s9 validAt: nil verified: nilEntry.
+fresh := PBEntityReader on: keyless.
+oracle := OracleSchemaBuild schemaOf: keyless model: m9.
+c that: 'a session over a version without a key builds a fresh schema at every call, as the pre-change build'
+  is: { nilEntry first. nilEntry last. (nilEntry at: 2) == m9. fresh schema == fresh schema. fresh schema == shared.
+    fresh schema model == m9. (fresh schema instVarAt: 3) = (oracle instVarAt: 3).
+    (fresh schema instVarAt: 4) = (oracle instVarAt: 4). fresh schema registry == oracle registry.
+    registries verifiedEntries size }
+  equals: { nil. nil. true. false. false. true. true. true. true. before }.
 
 "--- reloadRegistry:, the catalog pointer and the bound (finding L95) ------------------------------------------"
 "reloadRegistry: builds a fresh registry of the same list from the same module directory: the key is unchanged,
