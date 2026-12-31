@@ -7,6 +7,21 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **The verified catalog model is a value; protoST floor 0.20.0** (Task 13c, V-30 closed, V-33). The model every
+  session over a key shares is frozen once verified: each map a `PBValueItemMap` (new, `itemmap.st`: a value class
+  over a `ValueMap` that keeps its key order), each list a `ValueSequence`, at any depth. `PBSemanticStore
+  verifiedModelOf:`, `freshVerifiedModelOf:`, `memoIn:key:verify:`, a transaction's pending model, the model in
+  `verifiedEntries`, `PBSchema >> model`, `entities`, `element:name:`, `lookup:name:`, `intent:name:` and
+  `PBEntityWriter >> model` answer it; a caller's write into what they answer signals `ModificationForbidden`, where
+  it used to change what every later session read (`model_value_frozen.st`). Reads answer what they answered
+  (a BASE-vs-HEAD differential of every model reader and schema question); `copy` answers a `PBItemMap` to change.
+  Incompatible for a caller that wrote into the model (it must copy first) or compared a model part with `=` to a
+  Dictionary or an Array (a value form is never `=` to them; reference.md says what a caller may do). The end-index
+  parts (V-26) are `ValueSequence`s and their selectors are public under rc6's names, `PBSchema >> endIndexOf:end:`
+  and `keyedEndsOf:attribute:role:` (the engine names `_endIndexOf:end:` and `_keyedEndsOf:attribute:role:` are
+  gone); `PassingOperations` is a `ValueSet` (V-9). `PBCodec`'s canonical form and the statements' canonical form
+  read a `ValueSequence` and a `PBValueItemMap` as the list and the map they stand for. The floor is protoST 0.20.0
+  (README, Requirements): `PBFloor` probes the value collections and value classes.
 - **Re-keyed to protoST 0.20.0** (Task 13b, V-32). The same engine code counts 2,329.0 entries per commit at about
   30 customers against 3,739.8 on 0.19.3, and 2,998.7 against 4,723.1 at about 210; pushes and births are unchanged.
   Ceilings are added under `protoST 0.20.0`, the 0.19.3 rows kept; `mutable_entries_sites.tsv` is now keyed by

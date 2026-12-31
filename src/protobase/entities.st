@@ -19,9 +19,12 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
   PBSchema on: aVerifiedModel registry: aRegistry [retiredBy: aDictionary]
       rc6's Schema: the composed catalog of a session, read for its operations. Nothing is indexed when it is
       made; its element questions read one map per type (_PBElementMap), a part of the schema built at the type's
-      first question (values phases 1-3, Task 9), and the end index of a many end (_endIndexOf:end:) and the
-      maintained-key ends a write re-keys (_keyedEndsOf:attribute:role:) are parts too (Task 10), read by the
-      entity writer only (engine selectors: they answer the shared part's own Arrays, V-26). The rules a write and a
+      first question (values phases 1-3, Task 9), and the end index of a many end (endIndexOf:end:) and the
+      maintained-key ends a write re-keys (keyedEndsOf:attribute:role:) are parts too (Task 10), rc6's end_index
+      and keyed_ends: public since the model is a value (Task 13c, V-26, V-30), their sequences ValueSequences. The
+      model it reads is a value too: every map of it a PBValueItemMap, every list a ValueSequence (PBCatalogModel
+      valueOf:), so model, entities, element:name:, lookup:name: and intent:name: answer values a caller cannot
+      change. The rules a write and a
       commit's check read are parts as well (Task 11, V-27): a type's subtypes, maintained aggregates, single ends
       with an inverse, enforced invariants with each one's operands, and keyed ends of its atom relationships,
       through engine selectors (_subtypesOf:, _aggregatesOf:over:, _singleEndsOf:, _invariantsOf:,
@@ -638,12 +641,13 @@ PBSchema >> _keepRelKeysOf: aTypeName key: aKey
 
 "The end index of the many end anEnd of anOwner (PBEndIndex, entitywrites.st; rc6 Schema.end_index), a part of the
  schema: built once per (owner, end), the part 'end <owner> <end>'. Its fields read the schema alone, so every
- session over the schema reads one value. An engine selector (V-26): it answers the shared part itself, whose
- Arrays (indexes, key) its readers, the entity writer's, read and never change; no public selector answers it. An
- end that is no current element of anOwner is built and not kept, and refuses as before (a caller's text never
- grows a shared schema), as is a name the part key could not tell apart (_isPartName:). The kept part is found
- without making the block that builds it: a block over a method's arguments costs a mutable-table entry."
-PBSchema >> _endIndexOf: anOwner end: anEnd
+ session over the schema reads one value. Public, as rc6's end_index (Task 13c, V-26 and V-30): the shared part
+ has no writer, and its sequences (indexes, key) are ValueSequences, so a caller's write into them signals
+ ModificationForbidden and reaches no other session. An end that is no current element of anOwner is built and
+ not kept, and refuses as before (a caller's text never grows a shared schema), as is a name the part key could
+ not tell apart (_isPartName:). The kept part is found without making the block that builds it: a block over a
+ method's arguments costs a mutable-table entry."
+PBSchema >> endIndexOf: anOwner end: anEnd
   | element key kept |
   element := self element: anOwner name: anEnd.
   (element isNil or: [(self _isPartName: anOwner) not or: [(self _isPartName: anEnd) not]]) ifTrue: [
@@ -660,9 +664,9 @@ PBSchema >> _keepEndIndexOf: anOwner end: anEnd element: anElement key: aKey
  key's target), or whose key goes through the role aRoleOrNil of a member of aTypeName (rc6 Schema.keyed_ends,
  kept as rc6's _keyed): the current many ends of the current types of the catalog, in its order. A part of the
  schema, 'keyed <type> <attribute|-> <role|->', built once for a type the catalog describes and names of its
- elements (or nil); any other question is computed and not kept. An engine selector (V-26): the Array is the
- part's own, and its readers, the entity writer's, walk it and never change it."
-PBSchema >> _keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
+ elements (or nil); any other question is computed and not kept. Public, as rc6's keyed_ends (Task 13c, V-26 and
+ V-30): the answer is a ValueSequence of end indexes, a value every session over the schema reads."
+PBSchema >> keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
   | map key kept |
   ((self _entity: aTypeName) isNil or: [(self _isPartName: aTypeName) not]) ifTrue: [
     ^ self _computeKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil].
@@ -686,13 +690,13 @@ PBSchema >> _computeKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRole
       (self _members: ownerName) do: [:element |
         ((self _isRetired: element) not and: [(element includesKey: 'target')
             and: [(PBEntityReader isSingleEnd: element) not]]) ifTrue: [| info |
-          info := self _endIndexOf: ownerName end: (element at: 'name').
+          info := self endIndexOf: ownerName end: (element at: 'name').
           (info refusal isNil and: [info key notNil]) ifTrue: [
             ((anAttributeOrNil notNil and: [(info key at: 2) = anAttributeOrNil
                 and: [self is: aTypeName a: (info key at: 5)]])
               or: [aRoleOrNil notNil and: [(info key at: 1) = aRoleOrNil and: [self is: aTypeName a: info memberType]]])
               ifTrue: [out addLast: info]]]]]].
-  ^ out asArray.
+  ^ ValueSequence withAll: out.
 
 "Whether aName can be one word of a part key: a String (not a long Symbol, whose repr differs from its String's),
  neither '-' (the key's nil) nor holding a space (the key's separator), so that the key tells its words apart."

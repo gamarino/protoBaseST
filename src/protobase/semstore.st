@@ -28,7 +28,9 @@ the statements in force. Before a reader trusts it, the loading rule checks it w
 
   PBSemanticStore verifiedModelOf: aSnapshot
       the verified catalog model of the version aSnapshot reads (store.verified_model over session._read). The
-      answer is the model PBCatalogModel fromAtoms: read: shared, the caller must not change it. A verified model
+      answer is the model PBCatalogModel fromAtoms: read, shared, and a value (PBCatalogModel valueOf:, values
+      phases 1-3, Task 13c, decision V-30): each map a PBValueItemMap, each list a ValueSequence, so a caller's
+      write into it signals ModificationForbidden; copy answers a PBItemMap to change. A verified model
       is kept in the space, keyed by verifiedKeyOf: (decision P3-18, amending P3-13; proto_db's _VERIFIED), and
       a version of the same key answers it without reading the catalog again; a refusal is never kept (P2-17)
   PBSemanticStore _verifiedEntryOf: aSnapshot
@@ -38,13 +40,13 @@ the statements in force. Before a reader trusts it, the loading rule checks it w
       nothing is shared. The entry is the memo's own Array, read by every session over the key, so no public
       selector answers it (phase 2 review, Important 1)
   PBSemanticStore freshVerifiedModelOf: aSnapshot
-      the same verification without the memo
+      the same verification without the memo, its answer a value too
   PBSemanticStore verifiedKeyOf: aSnapshot
       { catalog record pointer. statements root pointer or nil. module directory. sorted listed names }, or nil
   PBSemanticStore key: aKey matches: anotherKey
       true when both keys name one verification
   PBSemanticStore memoIn: aSpaceRegistries key: aKey verify: aBlock
-      the kept model of aKey, else aBlock's, kept when it answers
+      the kept model of aKey, else aBlock's as a value (a nil key keeps nothing), kept when it answers
   PBSemanticStore _entryIn: aSpaceRegistries key: aKey verify: aBlock
       engine selector: the same, as the entry kept
   PBSemanticStore verified: aStoredModelOrNil listed: aNames code: aBlock statements: items
@@ -123,7 +125,8 @@ PBSemanticStore class >> _pendingVerifiedModelOf: aSnapshot
   model := self _composePendingModelOf: aSnapshot transaction: transaction installs: installState
     statements: statementState.
   model isNil ifTrue: [^ nil].
-  ^ transaction _keepPendingModel: model for: installState items: statementState items.
+  "Kept and answered as a value (PBCatalogModel valueOf:, decision V-30), as every verified model is."
+  ^ transaction _keepPendingModel: (PBCatalogModel valueOf: model) for: installState items: statementState items.
 
 "The verified model the commit of aTransaction would write, composed from anInstallState and aStatementState, the
  pending states _pendingVerifiedModelOf: keys it on: the modules listed and the registry they resolve through are
@@ -150,16 +153,18 @@ PBSemanticStore class >> _composePendingModelOf: aSnapshot transaction: aTransac
     code: [:name | PBCatalogItems moduleItem: name in: (listed isEmpty ifTrue: [nil] ifFalse: [registry])]
     statements: items.
 
-"verifiedModelOf: without the memo: the version read and verified whole."
+"verifiedModelOf: without the memo: the version read and verified whole, then made a value (PBCatalogModel
+ valueOf:, decision V-30). The loading rule reads the plain model fromAtoms: answers: its comparisons with the
+ code's items and with the composition of the stored statements are between plain items, as rc6's."
 PBSemanticStore class >> freshVerifiedModelOf: aSnapshot
   | listed stored items registry |
   listed := self listedModulesOf: aSnapshot.
   stored := PBCatalogModel fromAtoms: aSnapshot.
   items := PBStatements itemsIn: aSnapshot.
   registry := listed isEmpty ifTrue: [nil] ifFalse: [aSnapshot registry].
-  ^ self verified: stored listed: listed
+  ^ PBCatalogModel valueOf: (self verified: stored listed: listed
     code: [:name | PBCatalogItems moduleItem: name in: registry]
-    statements: items.
+    statements: items).
 
 "The module names the version aSnapshot reads with (rc6 session _read, listed): the version's list, base first; a
  transaction's session reads with the transaction's installed modules, its own pending installs last (rc6
@@ -211,9 +216,9 @@ PBSemanticStore class >> key: aKey matches: anotherKey
     and: [(aKey at: 4) asArray = (anotherKey at: 4) asArray]]].
 
 "The model kept in aSpaceRegistries for aKey, else aBlock's verification, kept there when it answers (a refusal
- propagates and keeps nothing, P2-17). A nil key keeps nothing: aBlock runs at every read."
+ propagates and keeps nothing, P2-17). A nil key keeps nothing: aBlock runs at every read. The model answered, and
+ kept, is a value (PBCatalogModel valueOf:, decision V-30): what aBlock answers is never shared as it is."
 PBSemanticStore class >> memoIn: aSpaceRegistries key: aKey verify: aBlock
-  aKey isNil ifTrue: [^ aBlock value].
   ^ (self _entryIn: aSpaceRegistries key: aKey verify: aBlock) at: 2.
 
 "The entry { key. model. schema or nil } kept in aSpaceRegistries for aKey, else the entry of aBlock's
@@ -222,10 +227,10 @@ PBSemanticStore class >> memoIn: aSpaceRegistries key: aKey verify: aBlock
  the memo's own Array."
 PBSemanticStore class >> _entryIn: aSpaceRegistries key: aKey verify: aBlock
   | found |
-  aKey isNil ifTrue: [^ { nil. aBlock value. nil }].
+  aKey isNil ifTrue: [^ { nil. PBCatalogModel valueOf: aBlock value. nil }].
   found := aSpaceRegistries _verifiedEntryAt: aKey.
   found isNil ifFalse: [^ found].
-  ^ aSpaceRegistries _keepVerified: aBlock value schema: nil at: aKey.
+  ^ aSpaceRegistries _keepVerified: (PBCatalogModel valueOf: aBlock value) schema: nil at: aKey.
 
 "=== the loading rule (verified_model) ==============================================================="
 

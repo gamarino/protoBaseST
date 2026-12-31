@@ -286,11 +286,12 @@ PBCatalogItems class >> _plainShell: aValue
   | out |
   aValue isClassObject ifTrue: [^ aValue].
   (aValue isString or: [aValue isSymbol]) ifTrue: [^ aValue].
-  ((aValue isKindOf: Dictionary) or: [aValue isKindOf: PBFrozenDict]) ifTrue: [
+  ((aValue isKindOf: Dictionary) or: [(aValue isKindOf: PBValueItemMap) or: [aValue isKindOf: PBFrozenDict]]) ifTrue: [
     out := PBItemMap new.
     (PBItemMap keysOf: aValue) do: [:k | out at: k put: (aValue at: k)].
     ^ out].
-  (((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) or: [aValue isKindOf: _PBSequence]) ifTrue: [
+  ((aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection)
+      or: [(aValue isKindOf: ValueSequence) or: [aValue isKindOf: _PBSequence]]]) ifTrue: [
     ^ Array withAll: aValue asArray].
   ^ aValue.
 
@@ -315,16 +316,19 @@ PBCatalogItems class >> copy: anItem
         stack addLast: copied]]].
   ^ root.
 
-"A fresh PBItemMap of the pairs of the Dictionary aValue in its order (PBItemMap keysOf:), a copy of the
- Array aValue, or aValue itself for anything else."
+"A fresh PBItemMap of the pairs of the Dictionary or PBValueItemMap aValue in its order (PBItemMap keysOf:), a
+ copy of the Array aValue, a new Array of the elements of the ValueSequence aValue, or aValue itself for anything
+ else. A verified model is a value (decision V-30): its maps and lists are copied, as a plain model's, so that a
+ copy may be changed."
 PBCatalogItems class >> _copyShell: aValue
   | out |
   aValue isClassObject ifTrue: [^ aValue].
-  (aValue isKindOf: Dictionary) ifTrue: [
+  ((aValue isKindOf: Dictionary) or: [aValue isKindOf: PBValueItemMap]) ifTrue: [
     out := PBItemMap new.
     (PBItemMap keysOf: aValue) do: [:k | out at: k put: (aValue at: k)].
     ^ out].
   (aValue isKindOf: Array) ifTrue: [^ aValue copy].
+  (aValue isKindOf: ValueSequence) ifTrue: [^ aValue asArray].
   ^ aValue.
 
 PBCatalogItems class >> stored: aStoredItem matches: aCodeItem
@@ -335,16 +339,17 @@ PBCatalogItems class >> stored: aStoredItem matches: aCodeItem
 PBCatalogItems class >> describe: aValue
   ^ PBNotation describe: (self _canonical: aValue).
 
-"aValue with its Dictionaries as PBFrozenDicts (the keys sorted when they are all Strings) and its Arrays as
- PBFrozenLists, at any depth of items; the values inside are canonical already."
+"aValue with its Dictionaries and PBValueItemMaps as PBFrozenDicts (the keys sorted when they are all Strings) and
+ its Arrays and ValueSequences as PBFrozenLists, at any depth of items; the values inside are canonical already."
 PBCatalogItems class >> _canonical: aValue
   aValue isClassObject ifTrue: [^ aValue].
-  (aValue isKindOf: Dictionary) ifTrue: [
+  ((aValue isKindOf: Dictionary) or: [aValue isKindOf: PBValueItemMap]) ifTrue: [
     | keys |
     keys := aValue keys asArray.
     (keys allSatisfy: [:k | k isString and: [k isSymbol not]]) ifTrue: [keys := _PBNames sorted: keys].
     ^ PBFrozenDict withAssociations: (keys collect: [:k | k -> (self _canonical: (aValue at: k))])].
-  (aValue isKindOf: Array) ifTrue: [^ PBFrozenList withAll: (aValue collect: [:each | self _canonical: each])].
+  ((aValue isKindOf: Array) or: [aValue isKindOf: ValueSequence]) ifTrue: [
+    ^ PBFrozenList withAll: (aValue asArray collect: [:each | self _canonical: each])].
   ^ aValue.
 
 "=== the field kinds (catalog/atoms.py) ========================================="

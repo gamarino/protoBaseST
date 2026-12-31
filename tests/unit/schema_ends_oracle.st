@@ -1,7 +1,7 @@
 "EXPECT: ok 10"
 "End indexes and keyed ends computed once per schema (values phases 1-3, Task 10, M3, M4, decision V-26). The end
- index of a many end (PBEntityWriter _endIndex:end:, PBSchema _endIndexOf:end:) and the maintained-key ends a write
- re-keys (PBEntityWriter _keyedEnds:attribute:role:, PBSchema _keyedEndsOf:attribute:role:) are parts of the schema.
+ index of a many end (PBEntityWriter _endIndex:end:, PBSchema endIndexOf:end:) and the maintained-key ends a write
+ re-keys (PBEntityWriter _keyedEnds:attribute:role:, PBSchema keyedEndsOf:attribute:role:) are parts of the schema.
  They are compared with the pre-change methods (OracleEnds and OracleEndIndex below) field by field: every
  (owner, end) of a catalog, each member's name and alias, plus absent names and values that are no name; and every
  (type, attribute, role) a write asks, each attribute and each role of each type, plus nil and absent names.
@@ -128,11 +128,17 @@ OracleEnds class >> keyedEnds: aSchema type: aTypeName attribute: anAttributeOrN
               ifTrue: [out addLast: info]]]]]].
   ^ out asArray.
 
-"Every field of an end index, and what its check answers."
+"Every field of an end index, and what its check answers. Its sequences are compared as Arrays: since Task 13c
+ (V-30) the part's indexes and key are ValueSequences, the oracle's Arrays, and a ValueSequence is never = an Array
+ (schema_ends_private.st pins their class)."
 Object subclass: #Fields.
+Fields class >> plain: aValue
+  ^ ((aValue isKindOf: Array) or: [aValue isKindOf: ValueSequence])
+    ifTrue: [aValue asArray collect: [:each | self plain: each]]
+    ifFalse: [aValue].
 Fields class >> of: anInfo
-  ^ { anInfo owner. anInfo end. anInfo memberType. anInfo inverse. anInfo ordered. anInfo records. anInfo indexes.
-    anInfo key. anInfo refusal. anInfo entries.
+  ^ { anInfo owner. anInfo end. anInfo memberType. anInfo inverse. anInfo ordered. anInfo records.
+    self plain: anInfo indexes. self plain: anInfo key. anInfo refusal. anInfo entries.
     [anInfo check. nil] on: PBNotSupportedError do: [:e | e return: e messageText] }.
 
 "{ answer's fields or nil. refusal class or nil. refusal text or nil } of aBlock; anAnswerBlock maps the answer."
@@ -142,7 +148,8 @@ Outcome class >> of: aBlock as: anAnswerBlock
 Outcome class >> end: aBlock
   ^ self of: aBlock as: [:info | Fields of: info].
 Outcome class >> ends: aBlock
-  ^ self of: aBlock as: [:infos | (infos isKindOf: Array) ifTrue: [infos collect: [:each | Fields of: each]] ifFalse: [infos]].
+  ^ self of: aBlock as: [:infos | ((infos isKindOf: Array) or: [infos isKindOf: ValueSequence])
+    ifTrue: [infos asArray collect: [:each | Fields of: each]] ifFalse: [infos]].
 
 "Every difference between a writer over aSchema and the oracle over aTypeNames; each entry is a String that names it.
  The counts say what was asked, so that an empty comparison cannot pass: { wrong. ends asked. ends refused (check).
@@ -223,9 +230,9 @@ installed value: 'erp' value: #('erp_model' 'erp_sales' 'erp_pricing' 'erp_label
       is: { (r at: 2) > 200. (r at: 4) > 200. (r at: 5) > 0 } equals: #(true true true).
     c that: 'an end index and a keyed-ends answer are parts of the schema, built once'
       is: ([{ (writer _endIndex: 'acme.sales.Order' end: 'lines') == (writer _endIndex: 'acme.sales.Order' end: 'lines').
-        (writer schema _endIndexOf: 'acme.sales.Order' end: 'lines') == (writer _endIndex: 'acme.sales.Order' end: 'lines').
+        (writer schema endIndexOf: 'acme.sales.Order' end: 'lines') == (writer _endIndex: 'acme.sales.Order' end: 'lines').
         (writer _keyedEnds: 'acme.sales.Order' attribute: 'date' role: nil)
-          == (writer schema _keyedEndsOf: 'acme.sales.Order' attribute: 'date' role: nil).
+          == (writer schema keyedEndsOf: 'acme.sales.Order' attribute: 'date' role: nil).
         (writer _keyedEnds: 'acme.sales.Order' attribute: 'date' role: nil) size }]
           on: Error do: [:e | e return: e messageText])
       equals: #(true true true 1)].
@@ -237,8 +244,8 @@ installed value: 'fixtures' value: #('acme_keyed' 'acme_idn' 'acme_idx' 'acme_id
     c that: 'the maintained keys: ends asked, keyed answers found'
       is: { (r at: 2) > 50. (r at: 5) > 0 } equals: #(true true).
     c that: 'the maintained key of acme.keyed.Shelf.items is re-keyed by Maker.name and by Item.maker'
-      is: { ((writer _keyedEnds: 'acme.keyed.Maker' attribute: 'name' role: nil) collect: [:i | i owner , '.' , i end]).
-        ((writer _keyedEnds: 'acme.keyed.Item' attribute: nil role: 'maker') collect: [:i | i owner , '.' , i end]) }
+      is: { ((writer _keyedEnds: 'acme.keyed.Maker' attribute: 'name' role: nil) collect: [:i | i owner , '.' , i end]) asArray.
+        ((writer _keyedEnds: 'acme.keyed.Item' attribute: nil role: 'maker') collect: [:i | i owner , '.' , i end]) asArray }
       equals: #(#('acme.keyed.Shelf.items') #('acme.keyed.Shelf.items'))].
 
 "The hand-made models: PBSchema reads them as it reads a catalog's."
@@ -295,10 +302,10 @@ c that: 'the hand-made model: every end index and keyed-ends answer and refusal 
   is: (result at: 1) equals: #().
 c that: 'the hand-made model: every refusal of an end index is met, and keys are found through an alias and a subtype'
   is: { (result at: 3) >= 8. (result at: 5) > 0.
-    ((HandWriter on: hand) _keyedEnds: 'SubX' attribute: 'why' role: nil) collect: [:i | i end].
+    (((HandWriter on: hand) _keyedEnds: 'SubX' attribute: 'why' role: nil) collect: [:i | i end]) asArray.
     ((HandWriter on: hand) _keyedEnds: 'X' attribute: 'y' role: nil) size.
-    ((HandWriter on: hand) _keyedEnds: 'M' attribute: nil role: 'm') collect: [:i | i end].
-    ((HandWriter on: hand) _endIndex: 'H' end: 'byWeight') indexes }
+    (((HandWriter on: hand) _keyedEnds: 'M' attribute: nil role: 'm') collect: [:i | i end]) asArray.
+    Fields plain: ((HandWriter on: hand) _endIndex: 'H' end: 'byWeight') indexes }
   equals: #(true true #('keyed') 0 #('keyed') #(#('by_w' 'w_key'))).
 
 c that: 'questions whose key words would collide are answered apart, warm after each other'

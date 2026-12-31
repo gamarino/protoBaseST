@@ -305,7 +305,7 @@ PBDescribedElement >> meaning  ^ self at: 'meaning'.
 PBDescribedElement >> ast
   | expression |
   expression := data at: 'expression' ifAbsent: [nil].
-  (expression isNil or: [(expression isKindOf: Dictionary) not]) ifTrue: [^ nil].
+  (PBCatalogModel _isDict: expression) ifFalse: [^ nil].
   ^ PBCatalogItems copy: (expression at: 'ast' ifAbsent: [nil]).
 
 PBDescribedElement >> printOn: aStream

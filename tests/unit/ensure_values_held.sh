@@ -2,7 +2,7 @@
 # No code of protoBaseST, its tests or its examples uses the value of an ensure: (decision P5-34). protoST 0.19.0's
 # BlockClosure >> ensure: (prim_Block_ensure, src/primitives/exception_prims.cpp) held the value of its
 # receiver block in a C++ local, which no collection traces, while it ran the cleanup block. protoST 0.19.1 pins
-# it, and 0.19.3 is the floor (decision P5-50); the rule and this check stay, so that no value depends on the
+# it, and 0.20.0 is the floor (decisions P5-50 and V-33); the rule and this check stay, so that no value depends on the
 # runtime's fix either. A cleanup that
 # reaches a safepoint (every block call is one) can then free that value: the caller receives a freed cell,
 # reused by whatever is allocated next. This is how `db run: [...]` once answered a version whose entity was

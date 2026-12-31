@@ -319,16 +319,16 @@ PBEntityWriter >> _propagate: anOld new: aNew
 "=== the many ends and their indexes ==="
 
 "How the many end anEnd of aTypeName stores its members (rc6 Schema.end_index): the schema's part, built once per
- (owner, end) (PBSchema _endIndexOf:end:, values phases 1-3, Task 10)."
+ (owner, end) (PBSchema endIndexOf:end:, values phases 1-3, Task 10)."
 PBEntityWriter >> _endIndex: aTypeName end: anEnd
-  ^ self schema _endIndexOf: aTypeName end: anEnd.
+  ^ self schema endIndexOf: aTypeName end: anEnd.
 
 "The maintained-key ends (PBEndIndex) whose key reads the attribute anAttributeOrNil of an entity of aTypeName (the
  key's target), or whose key goes through the role aRoleOrNil of a member of aTypeName (rc6 Schema.keyed_ends); the
  types of the catalog in its order. The schema's part, built once per question (PBSchema
- _keyedEndsOf:attribute:role:, values phases 1-3, Task 10): an Array its readers walk and never change."
+ keyedEndsOf:attribute:role:, values phases 1-3, Task 10): a ValueSequence, a value (Task 13c)."
 PBEntityWriter >> _keyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
-  ^ self schema _keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil.
+  ^ self schema keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil.
 
 "A new collection for the end anInfo: a List when it is ordered, else a Set, with its indexes (rc6 _new_collection:
  a RangeIndex each)."
@@ -1283,8 +1283,11 @@ it holds relationship atoms (records), the indexes its new collection gets ({ na
 its maintained key (R262: { role. attribute. path. index name. target }, nil when it declares none) and the refusal of
 a shape this release does not write (rc6's texts; nil when it writes it). The query engine reads the same declaration
 for its plans (PBQueryEnd, semquery.st), which never refuses. Its fields are the catalog's alone (no session, no
-transaction, no version): it is a part of the schema (PBSchema _endIndexOf:end:, values phases 1-3, Task 10, V-26),
-shared by every session over that schema, so the Arrays it answers (indexes, key) are read, never changed."
+transaction, no version): it is a part of the schema (PBSchema endIndexOf:end:, values phases 1-3, Task 10, V-26),
+shared by every session over that schema. The sequences it answers (indexes, a ValueSequence of { name. key }
+ValueSequences, and key, a ValueSequence) are values (Task 13c, V-30): a write into one signals ModificationForbidden,
+so no caller can change what another session writes with. It has no writer: its fields are set once, when it is
+built."
 Object subclass: #PBEndIndex instanceVariableNames: 'owner end memberType inverse ordered records indexes key refusal'.
 
 PBEndIndex class >> new
@@ -1305,7 +1308,7 @@ PBEndIndex >> _setSchema: aSchema owner: anOwner end: anEnd element: anElement
   entity := aSchema _entity: memberType.
   identified := entity notNil and: [(entity at: 'identified' ifAbsent: [false]) == true].
   records := entity notNil and: [(entity includesKey: 'roles') and: [identified not]].
-  indexes := #().
+  indexes := ValueSequence new.
   where := 'The end ' , (PBStatements repr: anEnd) , ' of ' , (PBStatements repr: anOwner).
   (anElement at: 'binding' ifAbsent: ['identity']) = 'identity' ifFalse: [
     refusal := where , ' is a many end bound by version; this release binds a one end only'.
@@ -1337,7 +1340,7 @@ PBEndIndex >> _setSchema: aSchema owner: anOwner end: anEnd element: anElement
           refusal := where , ' declares two maintained keys (' , (PBStatements repr: (key at: 3)) , ', '
             , (PBStatements repr: path) , '); an entry has one key'.
           ^ self].
-        key := { steps first. steps at: 2. path. name. role at: 'target' }]].
+        key := ValueSequence with: steps first with: (steps at: 2) with: path with: name with: (role at: 'target')]].
   (key notNil and: [plain notEmpty]) ifTrue: [
     refusal := where , ' declares a maintained key (' , (PBStatements repr: (key at: 3)) , ') beside member paths ('
       , (PBConstraints pyNames: (plain collect: [:p | p at: 3]) asArray) , '); its entries index the key only'.
@@ -1354,8 +1357,8 @@ PBEndIndex >> _setSchema: aSchema owner: anOwner end: anEnd element: anElement
       , (identified ifTrue: ['the handles of the identified relationship''s atoms'] ifFalse: ['entity handles']).
     ^ self].
   indexes := key notNil
-    ifTrue: [{ { key at: 4. 'key' } }]
-    ifFalse: [(plain collect: [:p | { p first. p at: 2 } ]) asArray].
+    ifTrue: [ValueSequence with: (ValueSequence with: (key at: 4) with: 'key')]
+    ifFalse: [ValueSequence withAll: (plain collect: [:p | ValueSequence with: p first with: (p at: 2)])].
   ^ self.
 
 "The key aName of aTypeName is stored under (rc6 Schema.key): its storage key when a migration moved it."

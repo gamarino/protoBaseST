@@ -108,6 +108,91 @@ PBCatalogModel class >> fromCatalog: aCatalog
   text isNil ifFalse: [^ PBCorruptionError signal: 'The stored semantic catalog is malformed: ' , text].
   ^ model.
 
+"=== the model as a value (values phases 1-3, Task 13c, decision V-30) ==========================================
+
+ The verified model is shared by every session over a key (PBSemanticStore's memo, P3-18), so it is made a value
+ when its verification ends: valueOf: answers the same model with each of its maps a PBValueItemMap (itemmap.st) in
+ the same order and each of its lists a ValueSequence, at any depth of items (the parts, the items, an item's
+ elements, names, maps, transitions, parameters, its expression, an Extension's entity map). A write into any of
+ them signals ModificationForbidden. The values a field of kind value or ast holds are kept as they are: in a stored
+ model they are decoded canonical values (PBFrozenList, PBTuple, PBFrozenDict, which have no writer); in a
+ transaction's pending model, composed from the code's declarations, an expression tree is the Array the
+ composition built, and that model is the transaction's own (decision V-33). A model that is a value already
+ answers itself, and so does anything that is not a Dictionary (nil, the answer of a test's verification block).
+ Every predicate of this class (_isDict:, _isList:, pyTypeName:, repr:, frozen:, _isFalsy:) reads a value model as it reads the plain one, so check:, expanded:, canonicalBytes: and toAtoms: answer the same
+ for both."
+
+PBCatalogModel class >> valueOf: aModel
+  (aModel isClassObject or: [(aModel isKindOf: Dictionary) not]) ifTrue: [^ aModel].
+  ^ PBValueItemMap on: aModel collect: [:name :part | self _valuePart: name value: part].
+
+PBCatalogModel class >> _valuePart: aName value: aValue
+  aName = 'module_set' ifTrue: [^ self _valueSequence: aValue].
+  aName = 'modules' ifTrue: [^ PBValueItemMap on: aValue collect: [:k :item | self _value: PBCatalogModule item: item]].
+  (aName = 'entities' or: [aName = 'code_entities']) ifTrue: [
+    ^ PBValueItemMap on: aValue collect: [:k :item |
+      self _value: ((item includesKey: 'roles') ifTrue: [PBCatalogRelationship] ifFalse: [PBCatalogEntity]) item: item]].
+  (aName = 'enumerations' or: [aName = 'code_enumerations']) ifTrue: [
+    ^ PBValueItemMap on: aValue collect: [:k :item | self _value: PBEnumeration item: item]].
+  aName = 'ext' ifTrue: [^ self _valueMap: aValue].
+  ^ aValue.
+
+"The item anItem of aClass as a value: each field by its kind (PBCatalogItems fieldKindsOf:); a field the class does
+ not list (none in a checked model) as it is."
+PBCatalogModel class >> _value: aClass item: anItem
+  | kinds |
+  kinds := PBCatalogItems fieldKindsOf: aClass.
+  ^ PBValueItemMap on: anItem collect: [:name :value |
+    self _value: aClass name: name kind: (PBCatalogItems _kindOf: name in: kinds) value: value].
+
+PBCatalogModel class >> _value: aClass name: aName kind: aKind value: aValue
+  aKind isNil ifTrue: [^ aValue].
+  (aKind = 'names' or: [aKind = 'values']) ifTrue: [^ self _valueSequence: aValue].
+  aKind = 'maps' ifTrue: [^ ValueSequence withAll: (aValue asArray collect: [:one | self _valueMap: one])].
+  (aKind = 'language_map' or: [aKind = 'ext' or: [aKind = 'map']]) ifTrue: [^ self _valueMap: aValue].
+  aKind = 'transitions' ifTrue: [^ PBValueItemMap on: aValue collect: [:state :successors | self _valueSequence: successors]].
+  aKind = 'parameters' ifTrue: [
+    ^ ValueSequence withAll: (aValue asArray collect: [:pair | self _valueSequence: pair])].
+  aKind = 'expression' ifTrue: [^ self _value: PBCatalogExpression item: aValue].
+  aKind = 'record' ifTrue: [
+    | found |
+    found := self _recordType: aName item: aValue.
+    found isNil ifTrue: [^ aValue].
+    ^ self _value: found item: aValue].
+  aKind = 'entity_map' ifTrue: [
+    ^ PBValueItemMap on: aValue collect: [:key :value |
+      self _value: PBCatalogEntity name: key kind: (PBCatalogItems _kindOf: key in: PBCatalogItems entityMapKinds)
+        value: value]].
+  aKind = 'elements' ifTrue: [
+    | allowed |
+    allowed := PBCatalogItems _elementTypesOf: aClass name: aName.
+    ^ ValueSequence withAll: (aValue asArray collect: [:item |
+      self _value: (allowed size = 1 ifTrue: [allowed first] ifFalse: [self itemType: item allowed: allowed]) item: item])].
+  "text, bool, int, value, ast"
+  ^ aValue.
+
+"The map aMap (a PBItemMap, a Dictionary or a PBFrozenDict: an ext map, a language map, a map of a list of maps) as
+ a PBValueItemMap, each of its values a value at every depth (_valueTree:)."
+PBCatalogModel class >> _valueMap: aMap
+  ^ PBValueItemMap on: aMap collect: [:k :v | self _valueTree: v].
+
+"A free-form value inside such a map as a value at every depth: each Dictionary a PBValueItemMap, each Array or
+ OrderedCollection a ValueSequence; any other value (a canonical one, which has no writer, a PBValueItemMap or a
+ ValueSequence already) as it is."
+PBCatalogModel class >> _valueTree: aValue
+  aValue isClassObject ifTrue: [^ aValue].
+  aValue isString ifTrue: [^ aValue].
+  (aValue isKindOf: Dictionary) ifTrue: [^ PBValueItemMap on: aValue collect: [:k :v | self _valueTree: v]].
+  ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [
+    ^ ValueSequence withAll: (aValue asArray collect: [:each | self _valueTree: each])].
+  ^ aValue.
+
+"The list aValue (an Array, an OrderedCollection, a PBTuple, a PBFrozenList or a ValueSequence) as a ValueSequence of
+ its elements, as they are."
+PBCatalogModel class >> _valueSequence: aValue
+  (aValue isKindOf: ValueSequence) ifTrue: [^ aValue].
+  ^ ValueSequence withAll: aValue asArray.
+
 "=== checking (check_model) ===================================================="
 
 PBCatalogModel class >> _invalid: aPath detail: aDetail
@@ -596,7 +681,7 @@ PBCatalogModel class >> _frozenItems: aValue
     out := OrderedCollection new.
     (self _keysOf: aValue) do: [:k | out add: k; add: (aValue at: k)].
     ^ out asArray].
-  ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [^ aValue asArray].
+  (self _isList: aValue) ifTrue: [^ aValue asArray].
   ^ nil.
 
 PBCatalogModel class >> _frozenNode: aValue results: anArray
@@ -616,8 +701,8 @@ PBCatalogModel class >> _wire: aValue
  a list; anything else as PBRegistryRoots names it."
 PBCatalogModel class >> pyTypeName: aValue
   aValue isClassObject ifTrue: [^ 'type'].
-  (aValue isKindOf: Dictionary) ifTrue: [^ 'dict'].
-  ((aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]) ifTrue: [^ 'list'].
+  (self _isDict: aValue) ifTrue: [^ 'dict'].
+  (self _isList: aValue) ifTrue: [^ 'list'].
   ^ PBRegistryRoots _pyTypeName: aValue.
 
 "Python's repr of aValue, a Dictionary shown with its keys in its order (_keysOf:)."
@@ -648,15 +733,17 @@ PBCatalogModel class >> _sortedKeys: aMap
 PBCatalogModel class >> _keysOf: aMap
   ^ PBItemMap keysOf: aMap.
 
+"A Python dict: a Dictionary (a PBItemMap included) or a PBValueItemMap, the map of a model that is a value."
 PBCatalogModel class >> _isDict: aValue
-  ^ aValue isClassObject not and: [aValue isKindOf: Dictionary].
+  ^ aValue isClassObject not and: [(aValue isKindOf: Dictionary) or: [aValue isKindOf: PBValueItemMap]].
 
 PBCatalogModel class >> _isText: aValue
   ^ aValue isClassObject not and: [aValue isString and: [aValue isSymbol not]].
 
-"A Python list: an Array or an OrderedCollection."
+"A Python list: an Array, an OrderedCollection or a ValueSequence (the list of a model that is a value)."
 PBCatalogModel class >> _isList: aValue
-  ^ aValue isClassObject not and: [(aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]].
+  ^ aValue isClassObject not and: [(aValue isKindOf: Array)
+    or: [(aValue isKindOf: OrderedCollection) or: [aValue isKindOf: ValueSequence]]].
 
 "type(value) in (list, tuple)."
 PBCatalogModel class >> _isListOrTuple: aValue
@@ -669,7 +756,8 @@ PBCatalogModel class >> _isFalsy: aValue
   aValue == true ifTrue: [^ false].
   aValue isClassObject ifTrue: [^ false].
   aValue isNumber ifTrue: [^ aValue = 0].
-  (aValue isString or: [(aValue isKindOf: Collection) or: [(aValue isKindOf: PBFrozenDict) or: [aValue isKindOf: _PBSequence]]])
+  (aValue isString or: [(aValue isKindOf: Collection) or: [(aValue isKindOf: PBFrozenDict)
+      or: [(aValue isKindOf: _PBSequence) or: [aValue isKindOf: PBValueItemMap]]]])
     ifTrue: [^ aValue isEmpty].
   ^ false.
 

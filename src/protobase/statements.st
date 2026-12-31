@@ -118,15 +118,19 @@ PBStatements class >> setFieldOf: aKind
 PBStatements class >> _isText: aValue
   ^ PBCatalogModel _isText: aValue.
 
-"A Python Mapping: a Dictionary (a PBItemMap included) or a PBFrozenDict."
+"A Python Mapping: a Dictionary (a PBItemMap included), a PBValueItemMap (a map of a verified model, decision V-30)
+ or a PBFrozenDict."
 PBStatements class >> _isMap: aValue
-  ^ aValue isClassObject not and: [(aValue isKindOf: Dictionary) or: [aValue isKindOf: PBFrozenDict]].
+  ^ aValue isClassObject not and: [(aValue isKindOf: Dictionary)
+    or: [(aValue isKindOf: PBValueItemMap) or: [aValue isKindOf: PBFrozenDict]]].
 
-"A Python list or tuple: an Array, an OrderedCollection, a PBTuple or a PBFrozenList (never a String)."
+"A Python list or tuple: an Array, an OrderedCollection, a ValueSequence (a list of a verified model, decision V-30),
+ a PBTuple or a PBFrozenList (never a String)."
 PBStatements class >> _isSequence: aValue
   aValue isClassObject ifTrue: [^ false].
   aValue isString ifTrue: [^ false].
-  ^ (aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection) or: [aValue isKindOf: _PBSequence]].
+  ^ (aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection)
+    or: [(aValue isKindOf: ValueSequence) or: [aValue isKindOf: _PBSequence]]].
 
 PBStatements class >> _isBool: aValue
   ^ aValue == true or: [aValue == false].
@@ -163,7 +167,7 @@ PBStatements class >> plain: aValue
   ^ aValue.
 
 "Python's a == b for the values of items: maps by their keys and values whatever the order; a list (an Array, an
- OrderedCollection or a PBFrozenList) and a tuple (a PBTuple) never equal; numbers by value (a bool as 0 or 1)."
+ OrderedCollection, a ValueSequence or a PBFrozenList) and a tuple (a PBTuple) never equal; numbers by value (a bool as 0 or 1)."
 PBStatements class >> _pyEqual: a to: b
   ((self _isMap: a) or: [self _isMap: b]) ifTrue: [
     | keys |
@@ -1502,10 +1506,10 @@ PBStatements class >> _checkValue: aModel kind: aKind value: aValue
     ^ self].
   aKind = 'migration' ifTrue: [
     "_check_migration (:547): the item of a Migration record (PBCatalogModel checkMigrationItem:); rc6 asks for a
-     plain dict (type(value) is dict), so a canonical value (a PBFrozenDict, what propose makes of a map) is
-     refused: a migration is declared with declare_migration (proposeMigration:...), never proposed as a value
+     plain dict (type(value) is dict; a PBValueItemMap, a map of a verified model, is one, V-30), so a canonical
+     value (a PBFrozenDict, what propose makes of a map) is refused: a migration is declared with declare_migration (proposeMigration:...), never proposed as a value
      (Task 19 audit, statements.py:552)."
-    ((aValue isKindOf: PBItemMap) or: [aValue isMemberOf: Dictionary]) ifFalse: [
+    (((aValue isKindOf: PBItemMap) or: [aValue isKindOf: PBValueItemMap]) or: [aValue isMemberOf: Dictionary]) ifFalse: [
       ^ self _invalid: 'the value of a ''migration'' statement is a migration (declare it with declare_migration), not '
         , (self repr: aValue)].
     PBCatalogModel checkMigrationItem: aValue.
@@ -1513,12 +1517,12 @@ PBStatements class >> _checkValue: aModel kind: aKind value: aValue
   aKind = 'data_type' ifTrue: [^ self _checkDataType: aValue].
   "_check_data_extension (:594): the item of an Extension record of a data module; rc6 asks for a plain dict
    (type(value) is dict), so a canonical value (a PBFrozenDict, what propose makes of a map) is refused."
-  ((aValue isKindOf: PBItemMap) or: [aValue isMemberOf: Dictionary]) ifFalse: [
+  (((aValue isKindOf: PBItemMap) or: [aValue isKindOf: PBValueItemMap]) or: [aValue isMemberOf: Dictionary]) ifFalse: [
     ^ self _invalid: 'the value of a ''data_extension'' statement is an extension (write it with extend), not '
       , (self repr: aValue)].
   ^ self _checkDataExtensionShape: aValue.
 
-"rc6 canonical(aValue) for a statement's value and qualifiers: a map (a Dictionary, a PBItemMap) becomes a PBFrozenDict
+"rc6 canonical(aValue) for a statement's value and qualifiers: a map (a Dictionary, a PBItemMap, a PBValueItemMap) becomes a PBFrozenDict
  in its key order (PBItemMap keysOf:), at any depth, then the whole is made canonical (PBCodec canonical:, which
  freezes the sequences and refuses a value that cannot be stored)."
 PBStatements class >> canonical: aValue
@@ -1528,9 +1532,10 @@ PBStatements class >> _frozenMaps: aValue
   aValue isClassObject ifTrue: [^ aValue].
   (self _isAssociations: aValue) ifTrue: [
     ^ PBFrozenDict withAssociations: (aValue asArray collect: [:a | a key -> (self _frozenMaps: a value)])].
-  (aValue isKindOf: Dictionary) ifTrue: [
+  ((aValue isKindOf: Dictionary) or: [aValue isKindOf: PBValueItemMap]) ifTrue: [
     ^ PBFrozenDict withAssociations: ((self _keysOf: aValue) asArray collect: [:k | k -> (self _frozenMaps: (aValue at: k))])].
-  (aValue isString not and: [(aValue isKindOf: Array) or: [aValue isKindOf: OrderedCollection]]) ifTrue: [
+  (aValue isString not and: [(aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection)
+      or: [aValue isKindOf: ValueSequence]]]) ifTrue: [
     ^ aValue asArray collect: [:each | self _frozenMaps: each]].
   ^ aValue.
 
@@ -1623,7 +1628,7 @@ PBStatements class >> _checkDataExtensionShape: aValue
  entity-level kind is entity."
 PBStatements class >> _checkDataType: aValue
   | kind |
-  ((aValue isKindOf: PBItemMap) or: [aValue isMemberOf: Dictionary]) ifFalse: [
+  (((aValue isKindOf: PBItemMap) or: [aValue isKindOf: PBValueItemMap]) or: [aValue isMemberOf: Dictionary]) ifFalse: [
     ^ self _invalid: 'the value of a ''data_type'' statement declares the type: {"supertypes", "elements", "entity"} '
       , '(write it with declare_type, or propose it with that value), not ' , (self repr: aValue)].
   self _checkDataExtensionShape: aValue.

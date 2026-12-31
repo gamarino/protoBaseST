@@ -4170,6 +4170,12 @@ Per site, entries per call (`tests/unit/mutable_entries_sites.sh`; the other sit
 The ceilings of both files are keyed by `protost --version`. The 0.19.3 rows stay as history; from here on a count
 is lowered against the 0.20.0 rows.
 
+**The verified model as a value** (Task 13c, V-30, V-33), same method and seed on 0.20.0: commit goes from 15,046 to
+15,036 entries per 10 commits at about 30 customers (1,504.6 to 1,503.6 per commit; total 2,329.0 to 2,328.0) and
+from 20,702 to 20,692 at about 210 (total 2,998.7 to 2,997.7); begin, create, update, between, the pushes (226 and
+311) and the births are unchanged, and every site keeps its 0.20.0 figure. The 0.20.0 commit ceiling is lowered to
+15,036. Which of the commit's reads lost the entry was not measured.
+
 #### Maintainer report: values, not mutables
 
 Changes of phase 1 that the maintainer should know of; none changes stored bytes.

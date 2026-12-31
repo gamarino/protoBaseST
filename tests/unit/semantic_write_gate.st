@@ -200,10 +200,12 @@ passing := [(PBSemanticWriteGate _passingOperations asSortedCollection: [:x :y |
 c that: 'PassingOperations equals the walk''s set (19 operations)'
   is: { passing. walked size }
   equals: { (walked asSortedCollection: [:x :y | x asString <= y asString]) asArray. 19 }.
-c that: 'the answer of _passingOperations is a copy: a caller that changes it changes no gate'
-  is: ([| copy | copy := PBSemanticWriteGate _passingOperations. copy at: 1 put: #nothing.
-    PBSemanticWriteGate _passingOperations includes: #nothing] on: Error do: [:e | e return: e messageText])
-  equals: false.
+c that: 'the answer of _passingOperations is a value (a ValueSet, V-9, Task 13c): a caller''s write into it is refused and changes no gate'
+  is: { PBSemanticWriteGate _passingOperations class name.
+    [PBSemanticWriteGate _passingOperations add: #nothing. 'written'] on: ModificationForbidden do: [:e | e return: 'refused'].
+    PBSemanticWriteGate _passingOperations includes: #nothing.
+    (PBSemanticWriteGate _passingOperations with: #nothing) == PBSemanticWriteGate _passingOperations }
+  equals: #('ValueSet' 'refused' false false).
 odd := { nil. 1. 1.0. true. ''. 'create'. 'update'. 'Create'. #Create. #nothing. 'nothing'. #keys. #bounds.
   #invariants. 'keys'. #(). #(#create). #(#bounds). { #propose. 'definition' }. Object new. Object. Set new.
   Dictionary new. #propose }.

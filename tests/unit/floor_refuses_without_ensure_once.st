@@ -1,4 +1,4 @@
-"EXPECT-ERROR: protoBaseST 0.7.0 requires protoST 0.19.3 or later (protoIO 0.8.0); this protoST lacks ensure: runs a cleanup that returns after a normal exit once (protoST 0.19.1)."
+"EXPECT-ERROR: protoBaseST 0.7.0 requires protoST 0.20.0 or later (protoIO 0.8.0); this protoST lacks ensure: runs a cleanup that returns after a normal exit once (protoST 0.19.1)."
 "The floor check (src/protobase/floor.st, decision P5-50): on a protoST whose ensure: runs a cleanup twice when
  it returns or raises after a normal exit (0.19.0 and older), Import from: 'protobase' refuses with
  PBNotSupportedError naming the floor and the missing behaviour. protoBaseST commits in ensure: blocks; such a

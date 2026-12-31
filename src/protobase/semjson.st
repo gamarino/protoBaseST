@@ -192,11 +192,15 @@ PBSemanticJson class >> _isEntityVersion: v
 PBSemanticJson class >> _isMembers: v
   ^ (v respondsTo: #isPBMembers) and: [v isPBMembers == true].
 
+"A map: a PBFrozenDict, a Dictionary, or a PBValueItemMap (a map of a verified model, decision V-30)."
 PBSemanticJson class >> _isMap: v
-  ^ (v isKindOf: PBFrozenDict) or: [v isKindOf: Dictionary].
+  ^ (v isKindOf: PBFrozenDict) or: [(v isKindOf: Dictionary) or: [v isKindOf: PBValueItemMap]].
 
+"A sequence: an Array, an OrderedCollection, a PBFrozenList, a PBTuple, or a ValueSequence (a list of a verified
+ model, decision V-30)."
 PBSemanticJson class >> _isSequence: v
-  ^ (v isKindOf: Array) or: [(v isKindOf: OrderedCollection) or: [(v isKindOf: PBFrozenList) or: [v isKindOf: PBTuple]]].
+  ^ (v isKindOf: Array) or: [(v isKindOf: OrderedCollection) or: [(v isKindOf: PBFrozenList)
+    or: [(v isKindOf: PBTuple) or: [v isKindOf: ValueSequence]]]].
 
 "operations._bound: a map of exactly entity (a cell) and version (an atom)."
 PBSemanticJson class >> _isBound: v
@@ -420,7 +424,7 @@ PBSemanticJson class >> _open: v on: aStream stack: aStack sortKeys: aBoolean
     (v isNaN or: [v isInfinite]) ifTrue: [
       ^ PBValidationError signal: 'PBSemanticJson writeJson: a float that is not finite is not JSON'].
     ^ aStream nextPutAll: (PBCodec pyStr: v)].
-  (v isKindOf: Dictionary) ifTrue: [
+  ((v isKindOf: Dictionary) or: [v isKindOf: PBValueItemMap]) ifTrue: [
     | items |
     items := OrderedCollection new.
     v keysAndValuesDo: [:k :x |
@@ -432,7 +436,7 @@ PBSemanticJson class >> _open: v on: aStream stack: aStack sortKeys: aBoolean
       ifFalse: [items].
     aStream nextPutAll: '{'.
     ^ aStack addLast: { items asArray. 0. '}'. true }].
-  ((v isKindOf: Array) or: [v isKindOf: OrderedCollection]) ifTrue: [
+  ((v isKindOf: Array) or: [(v isKindOf: OrderedCollection) or: [v isKindOf: ValueSequence]]) ifTrue: [
     aStream nextPutAll: '['.
     ^ aStack addLast: { v asArray. 0. ']'. false }].
   ^ PBValidationError signal: 'PBSemanticJson writeJson: ' , v class name , ' is not JSON-ready data (convert it with toJson:)'.

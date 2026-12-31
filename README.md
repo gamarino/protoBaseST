@@ -156,24 +156,26 @@ model.
 
 ## Requirements
 
-protoBaseST 0.7.0 (unreleased, this branch) needs protoST 0.19.3 with protoIO 0.8.0 (0.6.0 needed protoST 0.19.0,
+protoBaseST 0.7.0 (unreleased, this branch) needs protoST 0.20.0 with protoIO 0.8.0 (0.6.0 needed protoST 0.19.0,
 0.5.0 protoST 0.17.0 with protoIO 0.7.1).
 
 | Component | Version | Source |
 |---|---|---|
-| protoCore | v3.6.1 or later (as protoST 0.19.3 requires; tested only on v3.7.2) | https://github.com/numaes/protoCore |
+| protoCore | v3.6.1 or later (as protoST 0.20.0 requires; tested only on v3.7.2) | https://github.com/numaes/protoCore |
 | protoIO | v0.8.0 | https://github.com/gamarino/protoIO |
-| protoST | v0.19.3 | https://github.com/gamarino/protoST |
+| protoST | v0.20.0 | https://github.com/gamarino/protoST |
 
-These are the minimum versions: protoST 0.19.3 is the floor, and it is checked when the package
+These are the minimum versions: protoST 0.20.0 is the floor, and it is checked when the package
 loads: on an older protoST, `Import from: 'protobase'` signals `PBNotSupportedError` ("protoBaseST
-0.7.0 requires protoST 0.19.3 or later (protoIO 0.8.0)", with the missing capabilities;
-`src/protobase/floor.st`). protoST 0.19.1 runs an `ensure:` cleanup once when it returns or raises after a
+0.7.0 requires protoST 0.20.0 or later (protoIO 0.8.0)", with the missing capabilities;
+`src/protobase/floor.st`). protoST 0.20.0 brings the value collections (`ValueSequence`, `ValueMap`,
+`ValueSet`) and value classes (protoST's valueSubclass:instanceVariableNames:): the verified catalog model, the end
+indexes of the schema and the write gate's constant are values made of them, so that what one session reads no
+caller can change for another (decisions V-30 and V-33). protoST 0.19.1 runs an `ensure:` cleanup once when it returns or raises after a
 normal exit (it ran twice before, and protoBaseST commits in `ensure:` blocks), keeps the value of an
 `ensure:`'s receiver block alive while the cleanup runs, and makes `JSON parse:` answer the correctly rounded
 `Float`, as Python's `json.loads` does (decision P5-50). 0.19.2 and 0.19.3 make the interpreter and large
-Integer division faster and change no behaviour this code relies on, so the check cannot tell 0.19.1 from
-0.19.3: 0.19.3 is the floor because it is the release this code is tested on. protoST 0.19.0 brings `ScopedValue`, a value bound for the dynamic extent of a
+Integer division faster and change no behaviour this code relies on. protoST 0.19.0 brings `ScopedValue`, a value bound for the dynamic extent of a
 block, which holds the engine's two private scopes (inside a key extractor; the space root held) where no
 handler of the application sees them (decision P4-100). protoST 0.18.0, with protoIO 0.8.0, brings the
 identity of an open file (`BinaryFile >> stat`, `realPath`, `isSameFileAs:` and the open option
@@ -184,12 +186,12 @@ timeout and reports how many bytes it wrote (S49), which together let `PBTcpTran
 turn, so an actor that waits while a connection is open is never buried under it (CHANGELOG,
 0.4.0, "Fixed"). The vector kernel calls protoST's `Float` fsum primitives (0.15.0) and its k-means
 distance primitive (0.16.0) directly; the Smalltalk kernel they replace is kept as the tests'
-oracle. This branch is tested on protoST 0.19.3 (`/usr/bin/protost`, the Debian package) with
+oracle. This branch is tested on protoST 0.20.0 (`/usr/bin/protost`, the Debian package) with
 protoCore 3.7.2, against `proto_db` `v2.0.0rc6`; protoBaseST 0.6.0 was tested on protoST 0.19.0 with
 protoCore 3.7.1 (CHANGELOG, 0.6.0, "Requirements").
 
-Build protoST 0.19.3 against protoCore 3.6.1 or newer and protoIO 0.8.0 (see its own README); it provides
-the run-once `ensure:` and the rounded JSON `Float`s (0.19.1), `ScopedValue` (0.19.0), the open-file identity of `BinaryFile` and its option `#nonBlocking` (0.18.0),
+Build protoST 0.20.0 against protoCore 3.6.1 or newer and protoIO 0.8.0 (see its own README); it provides
+the value collections and value classes (0.20.0), the run-once `ensure:` and the rounded JSON `Float`s (0.19.1), `ScopedValue` (0.19.0), the open-file identity of `BinaryFile` and its option `#nonBlocking` (0.18.0),
 `lib/decimal.st`, `lib/calendar.st`, `lib/uuid.st`, the fixes for protoST issues S37 to S51,
 `BinaryFile >> linkCount` and `FileReference >> realPath` (the hard-link refusal and the lock
 naming of the cluster logs), the exact `Fraction` comparison and the ByteArray primitive that
@@ -357,7 +359,7 @@ the file. [docs/deviations.md](docs/deviations.md) lists all of them and the cos
 
 ## Running the tests
 
-The tests need protoST 0.19.3 or newer (see Requirements). Point `PROTOST` at the binary:
+The tests need protoST 0.20.0 or newer (see Requirements). Point `PROTOST` at the binary:
 
 ```sh
 export PROTOST=../protoST/build_release/protost      # default: protost from PATH

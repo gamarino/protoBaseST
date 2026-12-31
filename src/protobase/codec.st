@@ -103,6 +103,7 @@ Import from: 'decimal'.
 Import from: 'calendar'.
 Import from: 'protobase/zonekeys'.
 Import from: 'protobase/registry'.
+Import from: 'protobase/itemmap'.
 Import from: 'uuid'.
 
 Object subclass: #PBCodec classVariableNames: 'FieldIndexes'.
@@ -320,7 +321,9 @@ PBCodec class >> _canonicalOpen: v depth: d on: aStack
     (v isKindOf: PBTuple) ifTrue: [kind := #tuple. inner := d + 2. items := self _field: 'items' of: v base: _PBSequence].
     (kind isNil and: [v isKindOf: PBFrozenList]) ifTrue: [
       kind := #list. inner := d + 1. items := self _field: 'items' of: v base: _PBSequence].
-    (kind isNil and: [(v isKindOf: Array) or: [v isKindOf: OrderedCollection]]) ifTrue: [
+    "A ValueSequence (a list of a verified model, decision V-30) is the list an Array is: a caller that stores a
+     list it read from the model stores what it stored when the model's lists were Arrays."
+    (kind isNil and: [(v isKindOf: Array) or: [(v isKindOf: OrderedCollection) or: [v isKindOf: ValueSequence]]]) ifTrue: [
       kind := #array. inner := d + 1. items := v asArray].
     (kind isNil and: [v isKindOf: PBFrozenDict]) ifTrue: [
       kind := #map.
@@ -413,7 +416,8 @@ PBCodec class >> _canonicalLeaf: v
     self _checkUTF8: (self _field: 'cellName' of: v base: PBMutableObject).
     v class == PBMutableObject ifTrue: [^ v].
     ^ PBMutableObject name: (self _field: 'cellName' of: v base: PBMutableObject)].
-  (v isKindOf: Dictionary) ifTrue: [
+  "A PBValueItemMap (a map of a verified model, V-30) is refused as the PBItemMap it was before Task 13c."
+  ((v isKindOf: Dictionary) or: [v isKindOf: PBValueItemMap]) ifTrue: [
     ^ self _refuse: v because: 'its order is unspecified, and the order is part of the bytes; use PBFrozenDict'].
   (self _isReference: v) ifTrue: [^ self _checkReference: v].
   ^ self _refuse: v because: 'it is not a canonical value of format 4'.
@@ -1203,8 +1207,8 @@ PBCodec class >> _pyDigits: aNumber width: aWidth
 
 "Python's repr(aValue), for the values proto_db's messages and display_value render with repr:
  None, True, False, a str quoted as Python quotes it (repr:), an int, a float (_pyFloatRepr:), a
- tuple (its items' reprs, '(x,)' for one item), a list (a PBFrozenList, an Array or an
- OrderedCollection), a map (a PBFrozenDict, '{k: v, ...}' in its order), a value that answers
+ tuple (its items' reprs, '(x,)' for one item), a list (a PBFrozenList, an Array, an
+ OrderedCollection or a ValueSequence, the list of a verified model), a map (a PBFrozenDict, '{k: v, ...}' in its order), a value that answers
  _pyReprParts (a term, a near query, an AND, OR or NOT, a block predicate: proto_db's dataclass
  or class repr, built from the reprs of the parts it answers by its _pyReprWith:), and every
  other value as _pyLeafRepr: renders it. Any depth: an explicit stack (_PBValueFrame fold:),
@@ -1232,7 +1236,8 @@ PBCodec class >> _pyReprItems: aValue
 PBCodec class >> _pyItems: aValue
   | out |
   aValue isClassObject ifTrue: [^ nil].
-  (((aValue isKindOf: _PBSequence) or: [aValue isKindOf: Array]) or: [aValue isKindOf: OrderedCollection]) ifTrue: [
+  (((aValue isKindOf: _PBSequence) or: [aValue isKindOf: Array])
+      or: [(aValue isKindOf: OrderedCollection) or: [aValue isKindOf: ValueSequence]]) ifTrue: [
     ^ aValue asArray].
   (aValue isKindOf: PBFrozenDict) ifTrue: [
     out := OrderedCollection new.

@@ -38,7 +38,7 @@
  needs a refused key builds its own copy (table:enabling:) and passes it to the check:...table: seams.
 
  What check: answers without walking is a constant too (values phases 1 to 3, decision V-9): PassingOperations, a
- class variable made once when this file loads."
+ ValueSet held by a class variable, made once when this file loads."
 Object subclass: #PBSemanticWriteGate classVariableNames: 'PassingOperations'.
 
 "=== the table ===================================================================="
@@ -232,24 +232,25 @@ PBSemanticWriteGate class >> _pass: aKey in: aTable
 
 "=== the checks ==================================================================="
 
-"The operations check: answers without walking the features (values phases 1 to 3, decision V-9): the Set of the
- operation keys that are enabled when every feature key is enabled, check:'s own rule, so empty once a feature is
- refused. Made when this file loads, from the constant tables; never answered to a caller (a Set is mutable),
- never changed afterwards. Every load computes it again from the tables it loads with: a class variable survives
+"The operations check: answers without walking the features (values phases 1 to 3, decision V-9): the ValueSet of
+ the operation keys that are enabled when every feature key is enabled, check:'s own rule, so empty once a feature
+ is refused. Made when this file loads, from the constant tables; a value (protoST 0.20.0, Task 13c), so it never
+ changes and the test seam answers it as it is. Every load computes it again from the tables it loads with: a class variable survives
  the class's redefinition, so a file re-loaded with a key refused again must not keep the Set of the earlier load,
  which would answer true for an operation the new tables refuse (phase 2 review, deferred item 12)."
 PBSemanticWriteGate class >> _initializePassing
   | open passing |
   open := true.
   self _featureRows do: [:row | (self enabledKeys includes: row first) ifFalse: [open := false]].
-  passing := Set new.
+  passing := ValueSet new.
   open ifTrue: [self _operationRows do: [:row |
-    (self enabledKeys includes: row first) ifTrue: [passing add: row first]]].
+    (self enabledKeys includes: row first) ifTrue: [passing := passing with: row first]]].
   PassingOperations := passing.
 
-"A copy of PassingOperations as an Array (the seam of the gate's own tests)."
+"PassingOperations itself, a ValueSet (the seam of the gate's own tests): a value, so a caller's write into it
+ signals ModificationForbidden and changes no gate (decision V-9, Task 13c)."
 PBSemanticWriteGate class >> _passingOperations
-  ^ PassingOperations asArray.
+  ^ PassingOperations.
 
 "Refuse anOperation unless its key and every feature key are enabled; the first refused key (the operation, then
  the features in table order) gives the text (decision P5-46). Since phase 5, Task 16 every key is enabled, so no
