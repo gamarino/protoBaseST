@@ -17,8 +17,9 @@ semantic/kinds.py term_kind :228 and in_kind :238; resolution.py _parents_of :58
       one: it decodes as a PBOpaqueAtom (F3, catalog-free decoding), and the session gives both the implicit
       parents of their type (below)
   PBSchema on: aVerifiedModel registry: aRegistry [retiredBy: aDictionary]
-      rc6's Schema: the composed catalog of a session, read for its operations. Nothing is indexed ahead: each
-      question reads the model. A retired element is not an element; an alias reads its element's current name;
+      rc6's Schema: the composed catalog of a session, read for its operations. Nothing is indexed when it is
+      made; its element questions read one map per type (_PBElementMap), a part of the schema built at the type's
+      first question (values phases 1-3, Task 9). A retired element is not an element; an alias reads its element's current name;
       moved: answers { current name. storage key } when a record stores the element under another key than the
       name it is read by. retiredBy maps { owner. element name } to the op that retired it (a retire or an
       attribute_to_role migration: rc6's session _retirements)
@@ -135,6 +136,7 @@ PBEntityRecord class >> _initializeFieldIndexes
 PBEntityRecord _initializeFieldIndexes.
 PBOpaqueAtom subclass: #PBStoredEntityRecord.
 Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy closed parts'.
+Object subclass: #_PBElementMap instanceVariableNames: 'members named aliased retired moved'.
 Object subclass: #PBEntityReader instanceVariableNames: 'session'.
 
 "The entity reader of a session over a snapshot with another composition in place of the snapshot's (rc6
@@ -247,6 +249,46 @@ PBStoredEntityRecord >> printOn: aStream
   aStream nextPutAll: 'PBStoredEntityRecord('; nextPutAll: self typeName; nextPutAll: ', '; print: self pointer;
     nextPut: $).
 
+"=== _PBElementMap ===================================================================================
+
+ The elements of one type of a schema (values phases 1-3, Task 9, M5, decision V-25): the members (attributes, then
+ roles, retired ones included, in the catalog's order), the current element by name, the current name by alias, the
+ retired element by name or alias, and by name or alias the element a record stores under another key than it.
+ Built by PBSchema >> _computeElements:, immutable: the maps are filled before the value is made and never changed
+ or answered afterwards, as _PBNameMap's (a value shared by the sessions over a schema)."
+_PBElementMap class >> members: anArray named: aNamed aliased: anAliased retired: aRetired moved: aMoved
+  ^ self basicNew _setMembers: anArray named: aNamed aliased: anAliased retired: aRetired moved: aMoved.
+
+_PBElementMap >> _setMembers: anArray named: aNamed aliased: anAliased retired: aRetired moved: aMoved
+  "Runs once, on a fresh instance."
+  members isNil ifFalse: [^ PBUserError signal: '_PBElementMap is immutable'].
+  members := anArray.
+  named := aNamed.
+  aliased := anAliased.
+  retired := aRetired.
+  moved := aMoved.
+  ^ self.
+
+_PBElementMap >> members
+  ^ members.
+
+"The current element aName, nil when there is none."
+_PBElementMap >> elementNamed: aName
+  ^ named at: aName ifAbsent: [nil].
+
+"The current name of the element that keeps aName as an alias, else aName."
+_PBElementMap >> currentName: aName
+  (aliased includesKey: aName) ifTrue: [^ aliased at: aName].
+  ^ aName.
+
+"The retired element of the name or alias aName, nil when there is none."
+_PBElementMap >> retiredNamed: aName
+  ^ retired at: aName ifAbsent: [nil].
+
+"The current element of the name or alias aName that a record stores under another key than aName, else nil."
+_PBElementMap >> movedNamed: aName
+  ^ moved at: aName ifAbsent: [nil].
+
 "=== PBSchema (entities.py Schema, :437) ============================================================="
 
 PBSchema class >> on: aVerifiedModel registry: aRegistry
@@ -327,12 +369,53 @@ PBSchema >> has: aTypeName
 PBSchema class >> _isTrue: aValue
   ^ aValue == true.
 
-"The attributes and roles of aTypeName, retired ones included, in the catalog's order."
+"The attributes and roles of aTypeName, retired ones included, in the catalog's order. The Array is the element
+ map's own: a reader selects or walks it and never changes it."
 PBSchema >> _members: aTypeName
-  | entity |
+  ^ (self _elementsOf: aTypeName) members.
+
+"The element map of aTypeName (_PBElementMap), a part of the schema (values phases 1-3, Task 9, M5, decision V-25):
+ built once per type the catalog describes. A name that is no type of the catalog has an empty map, not kept, so a
+ caller's text never grows the parts of a shared schema. The kept map is found without making the block that
+ builds it: a block over a method's arguments costs a mutable-table entry."
+PBSchema >> _elementsOf: aTypeName
+  | key kept |
+  (aTypeName isString and: [aTypeName isSymbol not]) ifFalse: [^ self _computeElements: aTypeName].
+  key := 'elements ' , aTypeName.
+  kept := parts value.
+  (kept includesKey: key) ifTrue: [^ kept at: key].
+  (self _entity: aTypeName) isNil ifTrue: [^ self _computeElements: aTypeName].
+  ^ self _keepElementsOf: aTypeName key: key.
+
+PBSchema >> _keepElementsOf: aTypeName key: aKey
+  ^ self _part: aKey ifAbsent: [self _computeElements: aTypeName].
+
+"The element map of aTypeName read from the model. Where several elements answer one name, the first in the
+ catalog's order is the one kept, for each of the four questions on its own."
+PBSchema >> _computeElements: aTypeName
+  | entity members named aliased retired moved |
   entity := self _entity: aTypeName.
-  entity isNil ifTrue: [^ #()].
-  ^ (entity at: 'attributes' ifAbsent: [#()]) asArray , (entity at: 'roles' ifAbsent: [#()]) asArray.
+  members := entity isNil
+    ifTrue: [#()]
+    ifFalse: [(entity at: 'attributes' ifAbsent: [#()]) asArray , (entity at: 'roles' ifAbsent: [#()]) asArray].
+  named := Dictionary new.
+  aliased := Dictionary new.
+  retired := Dictionary new.
+  moved := Dictionary new.
+  1 to: members size do: [:i |
+    | element name names |
+    element := members at: i.
+    name := element at: 'name'.
+    names := { name } , (self _aliasesOf: element) asArray.
+    (self _isRetired: element)
+      ifTrue: [names do: [:each | (retired includesKey: each) ifFalse: [retired at: each put: element]]]
+      ifFalse: [
+        | key |
+        (named includesKey: name) ifFalse: [named at: name put: element].
+        (self _aliasesOf: element) do: [:each | (aliased includesKey: each) ifFalse: [aliased at: each put: name]].
+        key := element at: 'storage' ifAbsent: [name].
+        names do: [:each | (each ~= key and: [(moved includesKey: each) not]) ifTrue: [moved at: each put: element]]]].
+  ^ _PBElementMap members: members named: named aliased: aliased retired: retired moved: moved.
 
 PBSchema >> _isRetired: anElement
   ^ PBSchema _isTrue: (anElement at: 'retired' ifAbsent: [false]).
@@ -342,14 +425,11 @@ PBSchema >> _aliasesOf: anElement
 
 "The current element aName of aTypeName, nil when there is none (a retired one included)."
 PBSchema >> element: aTypeName name: aName
-  ^ (self _members: aTypeName) detect: [:each | (self _isRetired: each) not and: [(each at: 'name') = aName]]
-    ifNone: [nil].
+  ^ (self _elementsOf: aTypeName) elementNamed: aName.
 
 "The current name of the element aName of aTypeName: aName itself unless it is an alias."
 PBSchema >> currentName: aTypeName name: aName
-  (self _members: aTypeName) do: [:each |
-    ((self _isRetired: each) not and: [(self _aliasesOf: each) includes: aName]) ifTrue: [^ each at: 'name']].
-  ^ aName.
+  ^ (self _elementsOf: aTypeName) currentName: aName.
 
 "The element aName of aTypeName by its current name or an alias, nil when there is none."
 PBSchema >> lookup: aTypeName name: aName
@@ -359,9 +439,7 @@ PBSchema >> lookup: aTypeName name: aName
  that retired it (rc6's text, where aWhere is the operation)."
 PBSchema >> checkNotRetired: aTypeName name: aName where: aWhere
   | element owner op |
-  element := (self _members: aTypeName) detect: [:each |
-      (self _isRetired: each) and: [(each at: 'name') = aName or: [(self _aliasesOf: each) includes: aName]]]
-    ifNone: [nil].
+  element := (self _elementsOf: aTypeName) retiredNamed: aName.
   element isNil ifTrue: [^ self].
   owner := element at: 'inherited_from' ifAbsent: [aTypeName].
   op := retiredBy at: { owner. element at: 'name' } ifAbsent: ['retire'].
@@ -372,14 +450,13 @@ PBSchema >> checkNotRetired: aTypeName name: aName where: aWhere
 "{ current name. storage key } when a record of aTypeName stores the element aName (current name or alias) under
  another key than aName; nil otherwise. A retired name is refused (checkNotRetired:name:where:)."
 PBSchema >> moved: aTypeName name: aName
+  | element name |
   self checkNotRetired: aTypeName name: aName where: 'read'.
-  (self _members: aTypeName) do: [:each |
-    (self _isRetired: each) ifFalse: [
-      | key |
-      key := each at: 'storage' ifAbsent: [each at: 'name'].
-      (((each at: 'name') = aName or: [(self _aliasesOf: each) includes: aName]) and: [aName ~= key]) ifTrue: [
-        ^ { each at: 'name'. key }]]].
-  ^ nil.
+  element := (self _elementsOf: aTypeName) movedNamed: aName.
+  element isNil ifTrue: [^ nil].
+  name := element at: 'name'.
+  "A new pair at every call: the kept map is shared and never answers a mutable value."
+  ^ { name. (element includesKey: 'storage') ifTrue: [element at: 'storage'] ifFalse: [name] }.
 
 "Whether aName is a name of aTypeName's catalog an entity version answers as a message (S3-A, P3-9, P3-27): an
  attribute's or a role's name or alias, a retired one included (its read is refused as rc6 refuses it), or an

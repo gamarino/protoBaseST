@@ -175,6 +175,29 @@ Sites class >> secondSession
     ensure: [space close].
   ^ self.
 
+"The element questions of the schema (M5): PBSchema element:name: and currentName:name:, 50 each, on the schema of
+ a database that installed acme_sales, after one warm-up of each (the type's element map built)."
+Sites class >> elementLookup
+  | dir space db tr schema element current |
+  dir := (OSProcess run: 'mktemp' arguments: { '-d'. '../out/mutable_entries/element-lookup.XXXXXX' }) output trimSeparators.
+  space := PBObjectSpace storage: (PBFileStorage path: dir , '/space').
+  [db := space newDatabase: 'acme'.
+   db run: [:t | t installModule: 'acme_sales'].
+   tr := db newTransaction.
+   [schema := (PBEntityReader on: tr semanticSession) schema.
+    schema element: 'acme.sales.Customer' name: 'credit_limit'.
+    schema currentName: 'acme.sales.Customer' name: 'credit_limit'.
+    Smalltalk getenv: 'PBMARK_site-element-lookup'.
+    1 to: 50 do: [:k |
+      element := schema element: 'acme.sales.Customer' name: 'credit_limit'.
+      current := schema currentName: 'acme.sales.Customer' name: 'credit_limit'].
+    Smalltalk getenv: 'PBMARK_9end'.
+    ((element at: 'name') = 'credit_limit' and: [current = 'credit_limit'])
+      ifFalse: [^ Error signal: 'element-lookup: unexpected answers']]
+     ensure: [tr abort]]
+    ensure: [space close].
+  ^ self.
+
 args := Smalltalk arguments.
 name := args first.
 name = 'calibrate-brace'
@@ -200,5 +223,8 @@ name = 'calibrate-brace'
                           ifFalse: [
                             name = 'second-session'
                               ifTrue: [Sites secondSession]
-                              ifFalse: [Error signal: 'sites.st: no section ' , name]]]]]]]].
+                              ifFalse: [
+                                name = 'element-lookup'
+                                  ifTrue: [Sites elementLookup]
+                                  ifFalse: [Error signal: 'sites.st: no section ' , name]]]]]]]]].
 ('sites ok ' , name) displayNl.

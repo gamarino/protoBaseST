@@ -83,6 +83,7 @@ PBKeyRange>>_setRoot:index:low:high:lowInclusive:highInclusive:
 PBUnit>>_setKind:root:key:index:
 PBReadLog>>_setWholeToken:entries:fine:whole:ranges:next:
 PBOrderKey class>>_initializeInfinities
+_PBElementMap>>_setMembers:named:aliased:retired:moved:
 _PBLoadResolver>>_setStorage:chain:
 _PBNameMap>>_setEntries:
 _PBPlace>>_setPointer:storage:

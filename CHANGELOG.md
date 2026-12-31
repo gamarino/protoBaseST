@@ -7,6 +7,13 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **The element map per type** (Task 9, site M5). `PBSchema`'s element questions (`element:name:`,
+  `currentName:name:`, `lookup:name:`, `checkNotRetired:name:where:`, `moved:name:`, and the members they walked)
+  read one immutable `_PBElementMap` per type, a part of the schema built at the type's first question, instead of
+  concatenating the type's attributes and roles and scanning them at every call. `element:name:` and
+  `currentName:name:` go from 10 entries per call to 0; over the bench's 10 commits the create phase goes from 16671
+  to 13721 entries and the update phase from 7940 to 6130. Answers and refusal texts are unchanged
+  (`schema_elements_oracle.st`).
 - **One schema per verified key, held by the session** (Task 8, sites M1 and M2). The space's verified memo keeps,
   beside each verified model, the `PBSchema` every session over that key reads (`PBSpaceRegistries
   keepVerified:schema:at:`, `schemaAt:`); a session keeps the space's entry and reads the shared schema
