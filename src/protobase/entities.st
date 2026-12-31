@@ -155,7 +155,8 @@ Object subclass: #PBEntityReader instanceVariableNames: 'session'.
 PBEntityReader subclass: #PBComposedEntityReader instanceVariableNames: 'fixed'.
 Object subclass: #PBEntityVersion instanceVariableNames: 'reader record entity stored bound'.
 Error subclass: #PBPeriodRefusal.
-PBExpressionReader subclass: #PBEntityConceptReader instanceVariableNames: 'entityReader schema active'.
+PBExpressionReader subclass: #PBEntityConceptReader instanceVariableNames: 'entityReader schema'
+  classVariableNames: 'Evaluating'.
 PBEntityConceptReader subclass: #PBCompositionReader.
 
 "=== PBEntityRecord =================================================================================="
@@ -1402,6 +1403,11 @@ PBEntityReader >> notesUsage: aTypeNameOrNil
 
 "=== PBEntityConceptReader (entities.py _ConceptReader :915) ======================================="
 
+PBEntityConceptReader class >> _initializeEvaluating
+  Evaluating isNil ifTrue: [Evaluating := ScopedValue default: #()].
+
+PBEntityConceptReader _initializeEvaluating.
+
 "The reader's schema when it is over aModel, the model object a check reads (PBExpressionReader >> _schemaFor:):
  the check reads the schema's parts, else computes (decision V-27)."
 PBEntityConceptReader >> _schemaFor: aModel
@@ -1412,19 +1418,30 @@ PBEntityConceptReader >> _setEntityReader: anEntityReader schema: aSchema
   entityReader isNil ifFalse: [^ PBUserError signal: 'PBEntityConceptReader is initialised once'].
   entityReader := anEntityReader.
   schema := aSchema.
-  active := OrderedCollection new.
   ^ self.
 
 "aBlock's value while the defined concept aName of aRecord is evaluated; PBValidationError when it is already being
- evaluated (rc6's _EVALUATING)."
+ evaluated (rc6's _EVALUATING, a ContextVar holding a frozenset, semantic/entities.py:893-912). The keys being
+ evaluated are the value of the ScopedValue Evaluating, an Array that is never changed once bound, a key two
+ elements of it (the record, then the name): the block runs under a longer Array, bound for its dynamic extent on
+ the thread that runs it, so every reader of that thread sees the keys and the binding ends with the block however
+ it ends (decision V-10). A record is told by identity. The longer Array is built by at:put: rather than copyWith:,
+ which costs three mutable-table entries on protoST 0.19.3, Array new: one."
 PBEntityConceptReader >> concept: aName of: aRecord during: aBlock
-  | answer |
-  (active anySatisfy: [:each | (each at: 1) == aRecord and: [(each at: 2) = aName]]) ifTrue: [
-    ^ PBValidationError signal: 'The defined concept ' , (PBStatements repr: aName) , ' of '
-      , (PBStatements repr: (PBMigrations typeNameOf: aRecord)) , ' reads itself'].
-  active addLast: { aRecord. aName }.
-  [answer := aBlock value] ensure: [active removeLast].
-  ^ answer.
+  | active size longer i |
+  active := Evaluating value.
+  size := active size.
+  i := 1.
+  [i < size] whileTrue: [
+    ((active at: i) == aRecord and: [(active at: i + 1) = aName]) ifTrue: [
+      ^ PBValidationError signal: 'The defined concept ' , (PBStatements repr: aName) , ' of '
+        , (PBStatements repr: (PBMigrations typeNameOf: aRecord)) , ' reads itself'].
+    i := i + 2].
+  longer := Array new: size + 2.
+  1 to: size do: [:k | longer at: k put: (active at: k)].
+  longer at: size + 1 put: aRecord.
+  longer at: size + 2 put: aName.
+  ^ Evaluating value: longer during: aBlock.
 
 "The record of the cell aName, converted; nil when there is no such cell."
 PBEntityConceptReader >> cell: aName

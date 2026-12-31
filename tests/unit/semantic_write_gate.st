@@ -1,4 +1,4 @@
-"EXPECT: ok 77"
+"EXPECT: ok 80"
 "The feature-scoped write gate (decision P5-2; plan phase 5, Task 6; pre-flight F1, F2, F6, F21, F22), and the
  writes of records of formats 5 and 8 (phase 5, Task 5; pre-flight F28).
 
@@ -47,7 +47,17 @@ Import from: 'protobase/modules/erp_regions'.
 
 | c json gate made written cell tree space db tr snap deal outcome refusal readBack read rootBytes scratch segmentBytes
   before texts refused table ops opTasks statementOps kindTask features names rowOf kinds s ann task13Kinds
-  cases gated variants enabled ranBefore testReason paragraph documented task15 |
+  cases gated variants enabled ranBefore testReason paragraph documented task15 walked passing odd answered |
+"check: as it was before the constant (values phases 1-3, Task 12). A copy, never called by src/."
+Object subclass: #OracleGate.
+OracleGate class >> check: anOperation
+  (PBSemanticWriteGate enabledKeys includes: anOperation) ifFalse: [
+    ^ PBSemanticWriteGate _pass: anOperation in: PBSemanticWriteGate table].
+  PBSemanticWriteGate _featureRows do: [:row |
+    (PBSemanticWriteGate enabledKeys includes: row first) ifFalse: [
+      ^ PBSemanticWriteGate _pass: { row first } in: PBSemanticWriteGate table]].
+  ^ true.
+
 c := Check new.
 json := (Import from: 'json') JSON.
 "The class and text of what aBlock signals, or 'no error'."
@@ -176,6 +186,34 @@ c that: 'a statement of no known kind (an unknown id) needs every kind of its op
   is: (refusal value: [PBSemanticWriteGate check: #propose kind: nil table: enabled])
   equals: (gate value: { #propose. ((table detect: [:row | row first isString not and: [row first size = 2
     and: [(row first first = 'propose') and: [row first last ~= 'definition']]]]) first) last }).
+
+"=== the gate's constant (values phases 1-3, Task 12, M15) ==="
+"check: answers at once from PassingOperations; the oracle is check: as it was before (the walk, copied), so the
+ constant holds exactly the operations the walk passes, and every other argument is answered or refused as the walk
+ answers or refuses it."
+walked := (PBSemanticWriteGate _operationRows collect: [:row | row first]) asArray.
+"refusal answers 'no error' for every answer; answered keeps the answer."
+answered := [:aBlock | [aBlock value] on: Error do: [:e | e return: { e class name. e messageText }]].
+walked := walked select: [:op | (answered value: [OracleGate check: op]) == true].
+passing := [(PBSemanticWriteGate _passingOperations asSortedCollection: [:x :y | x asString <= y asString]) asArray]
+  on: Error do: [:e | e return: e messageText].
+c that: 'PassingOperations equals the walk''s set (19 operations)'
+  is: { passing. walked size }
+  equals: { (walked asSortedCollection: [:x :y | x asString <= y asString]) asArray. 19 }.
+c that: 'the answer of _passingOperations is a copy: a caller that changes it changes no gate'
+  is: ([| copy | copy := PBSemanticWriteGate _passingOperations. copy at: 1 put: #nothing.
+    PBSemanticWriteGate _passingOperations includes: #nothing] on: Error do: [:e | e return: e messageText])
+  equals: false.
+odd := { nil. 1. 1.0. true. ''. 'create'. 'update'. 'Create'. #Create. #nothing. 'nothing'. #keys. #bounds.
+  #invariants. 'keys'. #(). #(#create). #(#bounds). { #propose. 'definition' }. Object new. Object. Set new.
+  Dictionary new. #propose }.
+odd := odd , walked.
+c that: 'check: answers or refuses every argument (odd values too) as the walk did, by class and text'
+  is: ((1 to: odd size) asArray reject: [:i | | each |
+    each := odd at: i.
+    (answered value: [(PBSemanticWriteGate check: each) printString])
+      = (answered value: [(OracleGate check: each) printString])])
+  equals: #().
 
 "Without the rc6 venv the rest is skipped, honestly: the runner counts a last line 'SKIP: ...' as a skip."
 (OSProcess run: 'bash' arguments: #('../interop/env_rc6.sh')) exitCode = 77 ifTrue: [

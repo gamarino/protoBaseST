@@ -2780,10 +2780,11 @@ Tests: `tests/unit/semantic_history_verifier.st`, `semantic_history_{group,stale
 | Message | Meaning |
 |---|---|
 | `PBSemanticWriteGate class >> table` | The rows, operations then statement pairs then features. |
-| `check: anOperation` | `PBNotSupportedError` with the first refused key's text: the operation's, then each feature key in table order (decision P5-46); every key is enabled, so it refuses nothing. |
+| `check: anOperation` | `PBNotSupportedError` with the first refused key's text: the operation's, then each feature key in table order (decision P5-46); every key is enabled, so it refuses nothing. An operation that passes is answered from a constant made when `semgate.st` loads (decision V-9), without the walk; every other argument takes the walk. |
 | `check: aStatementOperation kind: aKind` | The same for `{ aStatementOperation. aKind }`; a nil kind, or one that is not one of rc6's kinds, checks every kind of the operation. |
 | `textOf: aKey`, `keyName: aKey`, `statementKinds`, `statementOperations`, `refusalReasons` | The refusal text of a refused key; its name; rc6's 19 kinds; the five operations; the reasons of the keys left refused (none). |
 | `table: aTable enabling: keys`, `table: aTable refusing: keysOrNil reason: aString`, `check:table:`, `check:kind:table:` | A test copy of the table with some keys enabled, or refused for a reason (nil: every key), and the checks over it. |
+| `_passingOperations` | Test seam: a copy, as an Array, of the operations `check:` answers without the walk. |
 
 Tests: `tests/unit/semantic_write_gate.st` (the table pinned against an independent list: the S5-W operations, rc6's
 own `STATEMENT_KINDS` read from the venv, and P5-2's features, each enabled with no reason; every write refused through its

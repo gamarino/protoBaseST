@@ -333,6 +333,11 @@ PBTransaction class>>_initializeSemanticScope
 # context's private initialiser, called once by PBIntentContext class>>writer:target:version:resolved:.
 PBIntentContext class>>_initializeRunning
 PBIntentContext>>_setWriter:target:version:resolved:
+# Values phases 1 to 3, Task 12: the concept readers' cycle scope (decision V-10), a ScopedValue made once when
+# entities.st loads, never assigned again, and the gate's passing operations (decision V-9), a Set made once when
+# semgate.st loads and never answered or changed afterwards.
+PBEntityConceptReader class>>_initializeEvaluating
+PBSemanticWriteGate class>>_initializePassing
 _PBCatchUp>>_setPrevious:version:added:removed:
 # The plant seam of the serializability checker (phase 4 Task 16, pre-flight F14, P4-91): PBObjectSpace's plant,
 # an Atom of the space made by its initialiser (_setStorage:... above) and set by the test on its own space

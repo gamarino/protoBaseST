@@ -298,6 +298,38 @@ Sites class >> invariantsOperands
     ensure: [space close].
   ^ self.
 
+"The write gate (M15): PBSemanticWriteGate check: of a passing operation, 100 calls."
+Sites class >> gate
+  | last |
+  PBSemanticWriteGate check: #create.
+  Smalltalk getenv: 'PBMARK_site-gate'.
+  1 to: 100 do: [:k | last := PBSemanticWriteGate check: #create].
+  Smalltalk getenv: 'PBMARK_9end'.
+  last == true ifFalse: [^ Error signal: 'gate: #create did not pass'].
+  ^ self.
+
+"The concept reader's cycle stack (M7): a reader of a session's schema (PBEntityReader conceptReader:) and one
+ evaluation through it, concept:of:during: with a block made before the count, 100 times."
+Sites class >> conceptReader
+  | dir space db tr entities schema record body last |
+  dir := (OSProcess run: 'mktemp' arguments: { '-d'. '../out/mutable_entries/concept-reader.XXXXXX' }) output trimSeparators.
+  space := PBObjectSpace storage: (PBFileStorage path: dir , '/space').
+  [db := space newDatabase: 'acme'.
+   db run: [:t | t installModule: 'acme_sales'].
+   tr := db newTransaction.
+   [entities := PBEntityReader on: tr semanticSession.
+    schema := entities schema.
+    record := PBEntityRecord typeName: 'acme.sales.Order' state: (PBFrozenDict withAssociations: {}) parents: nil.
+    body := [7].
+    (entities conceptReader: schema) concept: 'big' of: record during: body.
+    Smalltalk getenv: 'PBMARK_site-concept-reader'.
+    1 to: 100 do: [:k | last := (entities conceptReader: schema) concept: 'big' of: record during: body].
+    Smalltalk getenv: 'PBMARK_9end'.
+    last = 7 ifFalse: [^ Error signal: 'concept-reader: unexpected answer ' , last printString]]
+     ensure: [tr abort]]
+    ensure: [space close].
+  ^ self.
+
 args := Smalltalk arguments.
 name := args first.
 name = 'calibrate-brace'
@@ -338,5 +370,11 @@ name = 'calibrate-brace'
                                           ifFalse: [
                                             name = 'invariants-operands'
                                               ifTrue: [Sites invariantsOperands]
-                                              ifFalse: [Error signal: 'sites.st: no section ' , name]]]]]]]]]]]]].
+                                              ifFalse: [
+                                                name = 'gate'
+                                                  ifTrue: [Sites gate]
+                                                  ifFalse: [
+                                                    name = 'concept-reader'
+                                                      ifTrue: [Sites conceptReader]
+                                                      ifFalse: [Error signal: 'sites.st: no section ' , name]]]]]]]]]]]]]]].
 ('sites ok ' , name) displayNl.

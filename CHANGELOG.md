@@ -7,6 +7,14 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **The gate's answer as a constant, the concept cycle stack as a ScopedValue** (Task 12, sites M15 and M7).
+  `PBSemanticWriteGate check:` answers a passing operation from a Set made when `semgate.st` loads, and walks the
+  table for every other argument, so refusals are unchanged (V-9). `PBEntityConceptReader` has no `active` field: the
+  keys being evaluated are an immutable Array bound to a class-variable `ScopedValue` for each evaluation's extent,
+  shared by the readers of a thread as rc6's `ContextVar` is (V-10, V-28); no reachable read answers differently. The
+  gate goes from 63 entries per call to 0 and a concept evaluation with its reader from 4 to 2; over the bench's 10
+  commits create goes from 11011 to 10371 entries, update from 3060 to 2420 and commit from 23301 to 23291
+  (`concept_cycle_scope.st`, `semantic_write_gate.st`).
 - **The rules of a type computed once per schema** (Task 11, sites M13 (memo half), M21 and M22). A type's
   subtypes, maintained aggregates, single ends, enforced invariants, invariant operands and the keyed ends of its
   atom relationships are parts of the schema, read through engine selectors by the entity writer, `PBSchema >> is:a:`

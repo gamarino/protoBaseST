@@ -35,8 +35,11 @@
  (tests/interop/rc6_refusal_map.tsv, checked by rc6_refusal_map.sh) and crossed every recorded refusal
  (semantic_refusals_crossed.sh). The table test (tests/unit/semantic_write_gate.st) pins the table against an
  independent list. The table is a constant: no state is kept anywhere (no mutable process-wide state); a test that
- needs a refused key builds its own copy (table:enabling:) and passes it to the check:...table: seams."
-Object subclass: #PBSemanticWriteGate.
+ needs a refused key builds its own copy (table:enabling:) and passes it to the check:...table: seams.
+
+ What check: answers without walking is a constant too (values phases 1 to 3, decision V-9): PassingOperations, a
+ class variable made once when this file loads."
+Object subclass: #PBSemanticWriteGate classVariableNames: 'PassingOperations'.
 
 "=== the table ===================================================================="
 
@@ -229,6 +232,24 @@ PBSemanticWriteGate class >> _pass: aKey in: aTable
 
 "=== the checks ==================================================================="
 
+"The operations check: answers without walking the features (values phases 1 to 3, decision V-9): the Set of the
+ operation keys that are enabled when every feature key is enabled, check:'s own rule, so empty once a feature is
+ refused. Made once, when this file loads, from the constant tables; never answered to a caller (a Set is mutable),
+ never changed afterwards."
+PBSemanticWriteGate class >> _initializePassing
+  | open passing |
+  PassingOperations isNil ifFalse: [^ self].
+  open := true.
+  self _featureRows do: [:row | (self enabledKeys includes: row first) ifFalse: [open := false]].
+  passing := Set new.
+  open ifTrue: [self _operationRows do: [:row |
+    (self enabledKeys includes: row first) ifTrue: [passing add: row first]]].
+  PassingOperations := passing.
+
+"A copy of PassingOperations as an Array (the seam of the gate's own tests)."
+PBSemanticWriteGate class >> _passingOperations
+  ^ PassingOperations asArray.
+
 "Refuse anOperation unless its key and every feature key are enabled; the first refused key (the operation, then
  the features in table order) gives the text (decision P5-46). Since phase 5, Task 16 every key is enabled, so no
  write is refused here; the features a write reaches are no longer computed: a feature key turned #refused again
@@ -236,8 +257,11 @@ PBSemanticWriteGate class >> _pass: aKey in: aTable
  touches at commit, anti-goal 3). What the table enables is read from enabledKeys, the source of table itself:
  a write never builds the table (fix wave, ledger line 319). The refusal branch runs only once a key is refused
  again, and answers what check:table: answers over the same table; that refusal path, _pass:in:, is tested through
- the seam (semantic_write_gate.st, table:enabling:), not through this method, since the table refuses nothing."
+ the seam (semantic_write_gate.st, table:enabling:), not through this method, since the table refuses nothing.
+ An operation of PassingOperations is answered at once (decision V-9); every other argument takes the walk, so its
+ answer or refusal is the walk's."
 PBSemanticWriteGate class >> check: anOperation
+  (PassingOperations includes: anOperation) ifTrue: [^ true].
   (self enabledKeys includes: anOperation) ifFalse: [^ self _pass: anOperation in: self table].
   self _featureRows do: [:row |
     (self enabledKeys includes: row first) ifFalse: [^ self _pass: { row first } in: self table]].
@@ -265,3 +289,5 @@ PBSemanticWriteGate class >> check: aStatementOperation kind: aKind table: aTabl
 "The kinds a statement operation of aKind is gated by: aKind, or every kind when aKind is nil or unknown."
 PBSemanticWriteGate class >> _kindsOf: aKind
   ^ (aKind notNil and: [self statementKinds includes: aKind]) ifTrue: [{ aKind }] ifFalse: [self statementKinds].
+
+PBSemanticWriteGate _initializePassing.
