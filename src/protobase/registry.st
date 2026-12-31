@@ -988,7 +988,10 @@ A draw allocates the two slices and the publication (plan Task 12). A batch is
 marked by concatenating slices of the generator's bytes with the marked bytes
 from _PBFrame's table of the 256 one-byte ByteArrays (framing.st; ByteArrays are immutable, and
 setting the two bytes of each oid through an Array of the batch's bytes cost
-about 276 cells per oid drawn)."
+about 276 cells per oid drawn).
+
+framing.st must be loaded before the first draw: _mark: reads _PBFrame's table of one-byte
+ByteArrays, and this module does not import it (protobase.st loads both)."
 Object subclass: #_PBOidPool classVariableNames: 'Pool'.
 
 _PBOidPool class >> batchSize

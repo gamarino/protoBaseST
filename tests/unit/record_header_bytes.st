@@ -1,4 +1,4 @@
-"EXPECT: ok 49"
+"EXPECT: ok 58"
 "The bytes of PBRecordHeader encodeKind:payload: and of PBRootRecord >> encode (S13: built by ByteArray
  concatenation) against the stream-built bodies they replace, copied here as the oracles; the refusals of
  encodeKind:payload:, and _PBFrame u32le:."
@@ -35,7 +35,7 @@ OracleFrame class >> root: aRoot
 
 | c payloads segment |
 c := Check new.
-payloads := (#(0 1 255 256 65536) collect: [:n |
+payloads := (#(0 1 255 256 65535 65536) collect: [:n |
   ByteArray withAll: ((1 to: n) asArray collect: [:i | (i * 7) \\ 256])])
   , { ByteArray randomBytes: 100003 }.
 #(1 2) do: [:k |
@@ -79,5 +79,13 @@ segment := ByteArray withAll: (101 to: 116) asArray.
   c that: 'u32le: refuses ' , bad printString signals: PBValidationError
     containing: '_PBFrame u32le: an Integer from 0 to 4294967295 was expected, not ' , bad printString
     during: [_PBFrame u32le: bad]].
+
+"_byteAt:, the one-byte table read: the two ends, and a refusal outside 0 to 255."
+c that: '_byteAt: 0' is: (_PBFrame _byteAt: 0) equals: #[0].
+c that: '_byteAt: 255' is: (_PBFrame _byteAt: 255) equals: #[255].
+{ -1. 256. 1.0. true. nil } do: [:bad |
+  c that: '_byteAt: refuses ' , bad printString signals: PBValidationError
+    containing: '_PBFrame _byteAt: an Integer from 0 to 255 was expected, not ' , bad printString
+    during: [_PBFrame _byteAt: bad]].
 
 c report displayNl.

@@ -4058,12 +4058,15 @@ made by protoST around them, not the objects. Per commit, for the whole transact
 | atoms pushed | 22.6 | 31.1 |
 
 Per site, at 20 + 10. "Measured" is the change of the seeded end-to-end totals in the commit of the task that
-changed the site; the rows add up to the difference of the totals (983.4). The estimates are those of the
+changed the site; the rows (the two "of it" rows apart) add up to the difference of the totals (983.4). The two
+"of it" rows split Task 2's figure by a probe at `4520b4b` (decision V-22). The estimates are those of the
 [design](superpowers/specs/2026-12-30-values-phase-1-3-design.md#9-expected-results):
 
 | Site | Estimate, removed per commit | Measured | Where |
 |---|---|---|---|
-| S10, writer tag | ~190 | 386.8 | create 83.3, update 7.0, commit 296.5 |
+| S10 + V-16 grammar | ~190 (S10) | 386.8 | create 83.3, update 7.0, commit 296.5 |
+| of it: `writerTag:`'s own share | | 199.9 | commit: handler 109.6, grammar 90.3 |
+| of it: V-16 `isValidName:` under `checkOpaqueName:` (read side) | | 186.9 | create 83.3, update 7.0, commit 96.6 |
 | S12, format features | ~300 | 323.0 | commit |
 | S13, record header | ~220 | 230.0 | commit |
 | S17, push facts | ~25 to 45 | 21.6 | commit |
@@ -4080,6 +4083,23 @@ Still on the commit path: `PBFormat class >> versionOfFeatures:`, sent once by `
 for every pushed record (22.6 per commit at 20 + 10). It was measured at 4.00 entries per call on a
 three-feature answer (not separately on the bench's records), which would be about 90 entries per commit. No
 phase 1 site covers it.
+
+Also still on the commit path, on every `_prepass:`: `PBReadLog >> preconditions` and `ranges` make a brace per
+read unit and sort the result to build the delta plan's input. Not measured separately; no phase 1 site covers it.
+
+#### Maintainer report: values, not mutables
+
+Changes of phase 1 that the maintainer should know of; none changes stored bytes.
+
+- **Storage extension point** (Task 5, ruling C3). A save pushes through `_pushAtom:saving:state:` and no longer
+  sends `pushAtom:`. A `PBFileStorage` subclass that overrides only `pushAtom:` to count, trace or gate writes no
+  longer sees saves; it overrides `_pushAtom:saving:state:`.
+- **Trace observer contract** (Task 6, V-21). A space subclass that overrides `_traceCommit:` receives events only
+  if it also answers `isTracingCommits` with true, or the trace is on. Before, it received every event.
+- **One refusal text differs** (Task 5, V-20), against the rule that every refusal text stays the same. A record at
+  an appended SpaceRoot pointer that passes its CRC but differs from the bytes written (a storage fault) is now
+  refused with `... does not hold the bytes of the SpaceRoot written there` instead of the decode's text. The class,
+  `PBCorruptionError`, is the same.
 
 ## Known protoST limits
 

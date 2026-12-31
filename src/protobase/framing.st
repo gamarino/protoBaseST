@@ -39,8 +39,12 @@ _PBFrame class >> _initializeByteTable
 
 _PBFrame _initializeByteTable.
 
-"The one-byte ByteArray of an Integer from 0 to 255. Engine private."
+"The one-byte ByteArray of an Integer from 0 to 255; anything else is PBValidationError. Engine
+ private."
 _PBFrame class >> _byteAt: anInteger
+  ((self isInt: anInteger) and: [anInteger >= 0 and: [anInteger <= 255]]) ifFalse: [
+    ^ PBValidationError signal: '_PBFrame _byteAt: an Integer from 0 to 255 was expected, not '
+      , anInteger printString].
   ^ ByteTable at: anInteger + 1.
 
 "The 16 bytes of a UUID (anything answering bytes) or of a ByteArray of 16, or nil."
@@ -193,7 +197,8 @@ PBRecordHeader class >> encodeKind: k payload: aByteArray
     ^ PBValidationError signal: 'PBRecordHeader: a record payload is a ByteArray, not a ' , aByteArray class name].
   aByteArray size > 4294967295 ifTrue: [^ PBValidationError signal: 'PBRecordHeader: record payload too large'].
   "A k that equals 1 or 2 without being an Integer (1.0) passes the check above and is no byte: the
-   byte stream's own refusal."
+   byte stream's own refusal. That line relies on nextPut: signalling for every non-Integer (were one
+ accepted, _byteAt: below would still refuse it)."
   k isInteger ifFalse: [(WriteStream on: ByteArray new) nextPut: k].
   head := self magic , (_PBFrame _byteAt: k)
     , (_PBFrame u32le: aByteArray size) , (_PBFrame u32le: aByteArray crc32).

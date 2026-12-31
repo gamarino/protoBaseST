@@ -18,9 +18,10 @@ version the storage wrote:
   PBFormat featureVersions                   feature name -> version    (FEATURE_VERSIONS, :89)
   PBFormat featuresOfTag: aTag state: aPBFrozenDict hasParents: aBoolean
                                              the features a record uses, a sorted Array of names
-                                             (payload_features, :171-205); the read side and the
-                                             writer's (PBAtomEnvelope >> formatVersion). The answer is the
-                                             caller's own Array (V-17)
+                                             (payload_features, :171-205); the read side's. The answer is the
+                                             caller's own Array (V-17); the writer (PBAtomEnvelope >>
+                                             formatVersion) sends _featuresOfTag:state:hasParents:,
+                                             which answers the shared one
   PBFormat featuresOf: anAtom                the same, of an atom's record (its tag, state and parents)
   PBFormat versionOfFeatures: anArray        the version a record of those features is written at
                                              (write_version, :166-168)

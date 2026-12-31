@@ -37,8 +37,8 @@ Sites class >> writerTag
   ^ self.
 
 "PBFormat _featuresOfTag:state:hasParents:, the writer's path to the features (S12), 20 calls of each of five
- inputs: a PBKeyNode record, an entity record of an application type (its tag and state) with parents, a catalog Constraint with an evolved field, an Extension and a
- Role whose states reach their own predicates."
+ inputs: a PBKeyNode record, an entity record of an application type (its tag and state) with parents, a catalog
+ Constraint with an evolved field, an Extension and a Role whose states reach their own predicates."
 Sites class >> formatFeatures
   | node entity constraint extension role nodeState entityState constraintState extensionState roleState a b c d e |
   node := PBTypeRegistry tagFor: PBKeyNode.

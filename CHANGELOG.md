@@ -12,6 +12,10 @@ Fewer entries in protoCore's global mutable table per commit, with the same stor
   of protoBaseST's own objects are unchanged. The per-site table is in
   [deviations.md](docs/deviations.md#mutable-table-entries-per-commit); the sites outside their estimate are in
   decision V-22.
+- **Phase 1 review fixes** (fix wave). `_PBFrame _byteAt:` refuses anything but an Integer from 0 to 255 with
+  `PBValidationError` (engine private; no engine caller passes another value). V-22 now splits Task 2's 386.8 entries
+  per commit into `writerTag:`'s own share (199.9) and the grammar rewrite reaching `checkOpaqueName:` (186.9). The
+  maintainer report is in [deviations.md](docs/deviations.md#maintainer-report-values-not-mutables).
 - **Trace events are built only when tracing; a cheaper delta plan** (Task 6, sites T13 and P1). `PBObjectSpace >>
   isTracingCommits` is asked before every commit-trace event is built, so a commit with the trace off makes no event
   and does not ask `PBRootHeld isHeld`; with it on, the events are the same. `PBDeltaPlan` is still built in the
@@ -41,9 +45,9 @@ Fewer entries in protoCore's global mutable table per commit, with the same stor
   to 26587 (323 entries per commit); the other phases and the pushes (226) are unchanged.
 - **The writer tag is checked without an exception handler** (Task 2, site S10). `PBTypeRegistry writerTag:` and
   `nameOfTag:` share the new `nameOfTagOrNil:`, and `isValidName:` is one scan (V-16). A valid tag costs no entry,
-  from 4.50 entries per call on the site's mix of a built-in alias and an application name. The refusal texts are
+  down from 4.50 entries per call on the site's mix of a built-in alias and an application name. The refusal texts are
   unchanged. Seeded bench totals over 10 commits: `2create` 17894 to 17061, `3update` 8010 to 7940, `4commit` 32782
-  to 29817 (about 387 entries per commit in all); pushes unchanged (226).
+  to 29817 (about 387 entries removed per commit in all); pushes unchanged (226).
 - **The seeded count harness and its ceilings** (Task 1). `bench/run_mutable_entries.sh` counts the entries per
   phase and the pushes of the bench transaction with seeded oids; `tests/unit/mutable_entries.sh` and
   `tests/unit/mutable_entries_sites.sh` assert ceilings on them. The baseline is in

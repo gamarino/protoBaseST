@@ -94,6 +94,11 @@ previous := #('').
   next add: 'a', (String with: (Character value: 233)).
   texts addAll: next.
   previous := next].
+"Non-ASCII beside a dot, and the characters next to each range of the grammar."
+{ String with: (Character value: 233) } do: [:e |
+  texts addAll: { 'a.' , e. e , '.a'. 'a.' , e , 'b' }].
+#('@' '[' '`' '{' '/' ':') do: [:ch |
+  texts addAll: { 'a.b' , ch. ch , '.a'. 'a.' , ch. 'a.' , ch , 'b' }].
 texts addAll: { 'acme.sales.Order'. 'a.b.c.d'. 'acme..Order'. symbol. nil. 7. true }.
 c that: 'isValidName: differential, inputs' isTrue: texts size > 4000.
 c that: 'isValidName: differential'
