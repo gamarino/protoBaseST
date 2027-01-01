@@ -2345,8 +2345,12 @@ pending model, the model in `PBSpaceRegistries >> verifiedEntries`, `PBSchema >>
   (`PBCatalogModel pyTypeName:`, `PBCatalogItems plain:`, `PBSemanticJson`) read them as the dict and the list
   they stand for.
 
-An expression's `'ast'` is the stored value as it is (a `PBFrozenList` for a stored catalog, which has no writer);
-in a transaction's pending model, a model only that transaction reads, it is the Array the declaration built.
+An expression's `'ast'`, and any field of kind `value`, is its stored form: the canonical value its wire form
+decodes to (a `PBFrozenList`, `PBTuple` or `PBFrozenDict`, which have no writer), in a stored catalog and in a
+transaction's pending model alike (Task 13c fix round 1: a pending model's trees were the Arrays the declarations
+built, and a caller's write into one changed what the transaction enforced and committed). The schema's own parts
+are values too: each `PBEndIndex` and element map is a value class, and the subtypes, aggregates, single ends,
+invariants, operands, keyed relationship ends and retirements are `ValueSequence`s and `ValueMap`s.
 
 | Message | Meaning |
 |---|---|

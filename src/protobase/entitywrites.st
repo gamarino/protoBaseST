@@ -1286,22 +1286,16 @@ for its plans (PBQueryEnd, semquery.st), which never refuses. Its fields are the
 transaction, no version): it is a part of the schema (PBSchema endIndexOf:end:, values phases 1-3, Task 10, V-26),
 shared by every session over that schema. The sequences it answers (indexes, a ValueSequence of { name. key }
 ValueSequences, and key, a ValueSequence) are values (Task 13c, V-30): a write into one signals ModificationForbidden,
-so no caller can change what another session writes with. It has no writer: its fields are set once, when it is
-built."
-Object subclass: #PBEndIndex instanceVariableNames: 'owner end memberType inverse ordered records indexes key refusal'.
-
-PBEndIndex class >> new
-  ^ PBUserError signal: 'A PBEndIndex is made with PBEndIndex schema:owner:end:element:'.
+so no caller can change what another session writes with. It is itself a protoST value (Object valueSubclass:,
+Task 13c fix round 1): its fields are computed from the declaration, then given to the generated constructor at
+birth, so no write reaches one, reflective ones (instVarNamed:put:) included. The engine builds one with
+schema:owner:end:element: only."
+Object valueSubclass: #PBEndIndex instanceVariableNames: 'owner end memberType inverse ordered records indexes key refusal'.
 
 PBEndIndex class >> schema: aSchema owner: anOwner end: anEnd element: anElement
-  ^ self basicNew _setSchema: aSchema owner: anOwner end: anEnd element: anElement.
-
-PBEndIndex >> _setSchema: aSchema owner: anOwner end: anEnd element: anElement
-  "Runs once, on a fresh instance."
-  | entity where inverseElement paths plain identified |
-  owner isNil ifFalse: [^ PBUserError signal: 'PBEndIndex is immutable'].
-  owner := anOwner.
-  end := anEnd.
+  | memberType inverse ordered records indexes key refusal entity where inverseElement paths plain identified build |
+  build := [self owner: anOwner end: anEnd memberType: memberType inverse: inverse ordered: ordered records: records
+    indexes: indexes key: key refusal: refusal].
   memberType := anElement at: 'target'.
   inverse := anElement at: 'inverse' ifAbsent: [nil].
   ordered := (anElement at: 'ordered' ifAbsent: [false]) == true.
@@ -1309,10 +1303,12 @@ PBEndIndex >> _setSchema: aSchema owner: anOwner end: anEnd element: anElement
   identified := entity notNil and: [(entity at: 'identified' ifAbsent: [false]) == true].
   records := entity notNil and: [(entity includesKey: 'roles') and: [identified not]].
   indexes := ValueSequence new.
+  key := nil.
+  refusal := nil.
   where := 'The end ' , (PBStatements repr: anEnd) , ' of ' , (PBStatements repr: anOwner).
   (anElement at: 'binding' ifAbsent: ['identity']) = 'identity' ifFalse: [
     refusal := where , ' is a many end bound by version; this release binds a one end only'.
-    ^ self].
+    ^ build value].
   inverseElement := inverse isNil ifTrue: [nil] ifFalse: [aSchema element: memberType name: inverse].
   paths := ((anElement at: 'index_by' ifAbsent: [nil]) ifNil: [#()]) asOrderedCollection.
   (inverseElement notNil and: [(inverseElement includesKey: 'target') and: [PBEntityReader isSingleEnd: inverseElement]])
@@ -1323,7 +1319,7 @@ PBEndIndex >> _setSchema: aSchema owner: anOwner end: anEnd element: anElement
     steps := (path subStrings: '.') asArray.
     name := 'by_' , ('_' join: steps).
     steps size = 1
-      ifTrue: [plain addLast: { name. self class storageKey: aSchema type: memberType name: path. path }]
+      ifTrue: [plain addLast: { name. self storageKey: aSchema type: memberType name: path. path }]
       ifFalse: [
         role := aSchema lookup: memberType name: steps first.
         target := (role isNil or: [(role includesKey: 'target') not])
@@ -1335,31 +1331,31 @@ PBEndIndex >> _setSchema: aSchema owner: anOwner end: anEnd element: anElement
           ifTrue: [
             refusal := where , ': the index path ' , (PBStatements repr: path) , ' is neither a member attribute nor an '
               , 'identity role followed by a stored field of its target'.
-            ^ self].
+            ^ build value].
         key notNil ifTrue: [
           refusal := where , ' declares two maintained keys (' , (PBStatements repr: (key at: 3)) , ', '
             , (PBStatements repr: path) , '); an entry has one key'.
-          ^ self].
+          ^ build value].
         key := ValueSequence with: steps first with: (steps at: 2) with: path with: name with: (role at: 'target')]].
   (key notNil and: [plain notEmpty]) ifTrue: [
     refusal := where , ' declares a maintained key (' , (PBStatements repr: (key at: 3)) , ') beside member paths ('
       , (PBConstraints pyNames: (plain collect: [:p | p at: 3]) asArray) , '); its entries index the key only'.
-    ^ self].
+    ^ build value].
   (key notNil and: [inverseElement isNil
       or: [((aSchema element: memberType name: key first) at: 'inverse' ifAbsent: [nil]) isNil]]) ifTrue: [
     refusal := where , ' declares the maintained key ' , (PBStatements repr: (key at: 3)) , ', and a re-key finds its '
       , 'entries through the inverses of this end and of the member''s role ' , (PBStatements repr: key first)
       , ', which one of them lacks'.
-    ^ self].
+    ^ build value].
   (plain notEmpty and: [records not]) ifTrue: [
     refusal := where , ': the index paths ' , (PBConstraints pyNames: (plain collect: [:p | p at: 3]) asArray)
       , ' index stored attributes of records, and this end holds '
       , (identified ifTrue: ['the handles of the identified relationship''s atoms'] ifFalse: ['entity handles']).
-    ^ self].
+    ^ build value].
   indexes := key notNil
     ifTrue: [ValueSequence with: (ValueSequence with: (key at: 4) with: 'key')]
     ifFalse: [ValueSequence withAll: (plain collect: [:p | ValueSequence with: p first with: (p at: 2)])].
-  ^ self.
+  ^ build value.
 
 "The key aName of aTypeName is stored under (rc6 Schema.key): its storage key when a migration moved it."
 PBEndIndex class >> storageKey: aSchema type: aTypeName name: aName

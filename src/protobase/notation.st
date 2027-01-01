@@ -54,6 +54,7 @@ Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
 Import from: 'protobase/codec'.
 Import from: 'protobase/catalog'.
+Import from: 'protobase/itemmap'.
 Import from: 'decimal'.
 Import from: 'calendar'.
 Import from: 'uuid'.
@@ -498,15 +499,18 @@ PBNotation class >> jsonText: aValue
   ^ out contents.
 
 "Writes a scalar, or the opening bracket of a container and pushes its frame:
- { items. items written. closing bracket. whether the items are associations }."
+ { items. items written. closing bracket. whether the items are associations }. A map is a Dictionary or a map of a
+ verified catalog model (a PBValueItemMap), in its order; a list is an Array, an OrderedCollection or a model's
+ ValueSequence (Task 13c fix round 1: the model's parts write the JSON they wrote when they were PBItemMaps and
+ Arrays). A canonical value (PBFrozenList, PBTuple, PBFrozenDict) is refused, as before."
 PBNotation class >> _jsonOpen: v on: aStream stack: aStack
-  (v isKindOf: Dictionary) ifTrue: [
+  (v isClassObject not and: [(v isKindOf: Dictionary) or: [v isKindOf: PBValueItemMap]]) ifTrue: [
     | items |
     items := OrderedCollection new.
     v keysAndValuesDo: [:k :x | items add: k -> x].
     aStream nextPutAll: '{'.
     ^ aStack addLast: { items asArray. 0. '}'. true }].
-  ((v isKindOf: Array) or: [v isKindOf: OrderedCollection]) ifTrue: [
+  (v isClassObject not and: [(v isKindOf: Array) or: [(v isKindOf: OrderedCollection) or: [v isKindOf: ValueSequence]]]) ifTrue: [
     aStream nextPutAll: '['.
     ^ aStack addLast: { v asArray. 0. ']'. false }].
   aStream nextPutAll: (JSONModule JSON stringify: v).

@@ -7,6 +7,22 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **Task 13c fix round 1: no mutable in the shared schema or in a pending model** (V-25, V-26, V-27, V-33). A
+  transaction's pending model held its expression trees as the Arrays its declarations built, so a caller's
+  `at:put:` into the tree `verifiedModelOf:` answered changed what the transaction enforced: a Customer that breaks
+  an enforced invariant could be created and committed (`pending_model_invariant.st`). Its `value` and `ast` fields
+  are now their stored form (`PBFrozenList`, `PBTuple`, `PBFrozenDict`), as a stored model's are, so the 13c
+  entry's "a transaction's pending model" is a value down to its trees. `PBEndIndex` and `_PBElementMap` are value classes,
+  and the schema's retirements, closed aliases and Task 11 parts are `ValueSequence`s and `ValueMap`s.
+  `PBNotation jsonText:` and `PBCatalogRecord withFields:` read the model's value forms again (`jsonText:` of
+  `module_set` is `["acme_sales","base"]`). Incompatible: `jsonText:` of a pending model's part holding an
+  expression tree refuses the tree, as over a stored model; a reader of a pending tree gets a `PBFrozenList` (no
+  `first`, no `at:put:`), not an Array. The BASE-vs-HEAD differential is in the suite
+  (`schema_readers_differential.sh`, 15,230 answers, only the 8 expected printString lines differ).
+  `cluster_counted_set_faults.st` retries its setup commit as its workers retry theirs (a slow build left it a
+  definite `PBConflictError` on a loaded machine). Measured on protoST 0.20.1: create 6129 to 6109 and update 1330
+  to 1320 mutable-table entries per 10 commits (the 0.20.1 rows re-pinned); commit, between, the pushes, the births
+  and every site unchanged.
 - **Ceilings re-keyed to protoST 0.20.1** (Task 13d, V-34). Same `src`: commit 15,036 to 15,026 entries per 10
   commits at about 30 customers (2,328.0 to 2,327.0 per commit) and 20,692 to 20,682 at about 210 (2,997.7 to
   2,996.7); push-and-cache and trace-off one entry fewer per call. 0.20.1's `NumericInterval` is born immutable,

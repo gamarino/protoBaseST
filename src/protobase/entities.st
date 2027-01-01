@@ -149,7 +149,7 @@ PBEntityRecord _initializeFieldIndexes.
 PBOpaqueAtom subclass: #PBStoredEntityRecord.
 Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy closed parts'
   classVariableNames: 'NoPairs'.
-Object subclass: #_PBElementMap instanceVariableNames: 'members named aliased retired moved'.
+Object valueSubclass: #_PBElementMap instanceVariableNames: 'members named aliased retired moved'.
 Object subclass: #PBEntityReader instanceVariableNames: 'session'.
 
 "The entity reader of a session over a snapshot with another composition in place of the snapshot's (rc6
@@ -268,20 +268,10 @@ PBStoredEntityRecord >> printOn: aStream
  The elements of one type of a schema (values phases 1-3, Task 9, M5, decision V-25): the members (attributes, then
  roles, retired ones included, in the catalog's order), the current element by name, the current name by alias, the
  retired element by name or alias, and by name or alias the element a record stores under another key than it.
- Built by PBSchema >> _computeElements:, immutable: the maps are filled before the value is made and never changed
- or answered afterwards, as _PBNameMap's (a value shared by the sessions over a schema)."
-_PBElementMap class >> members: anArray named: aNamed aliased: anAliased retired: aRetired moved: aMoved
-  ^ self basicNew _setMembers: anArray named: aNamed aliased: anAliased retired: aRetired moved: aMoved.
-
-_PBElementMap >> _setMembers: anArray named: aNamed aliased: anAliased retired: aRetired moved: aMoved
-  "Runs once, on a fresh instance."
-  members isNil ifFalse: [^ PBUserError signal: '_PBElementMap is immutable'].
-  members := anArray.
-  named := aNamed.
-  aliased := anAliased.
-  retired := aRetired.
-  moved := aMoved.
-  ^ self.
+ Built by PBSchema >> _computeElements: as a protoST value (Object valueSubclass:, Task 13c fix round 1): the
+ members a ValueSequence and the four maps ValueMaps, given to the generated constructor
+ members:named:aliased:retired:moved: at birth, so no write reaches one (a value shared by the sessions over a
+ schema)."
 
 _PBElementMap >> members
   ^ members.
@@ -309,10 +299,10 @@ _PBElementMap >> includesName: aName
 
 "=== PBSchema (entities.py Schema, :437) ============================================================="
 
-"NoPairs: the empty Array _aggregatesOf:over: answers for an end with no aggregate, made once when the module loads.
- An empty Array has no index to write, so every reader may hold it."
+"NoPairs: the empty ValueSequence _aggregatesOf:over: answers for an end with no aggregate, made once when the module
+ loads: a value, as every part of the schema is (Task 13c fix round 1)."
 PBSchema class >> _initializeConstants
-  NoPairs := Array new: 0.
+  NoPairs := ValueSequence new.
 
 PBSchema _initializeConstants.
 
@@ -332,12 +322,30 @@ PBSchema >> _setModel: aModel registry: aRegistry retiredBy: aDictionary closed:
   model isNil ifFalse: [^ PBUserError signal: 'PBSchema is immutable'].
   model := aModel.
   registry := aRegistry.
-  retiredBy := aDictionary.
-  closed := anArray.
+  retiredBy := self class _retiredValue: aDictionary.
+  closed := ValueSequence withAll: (anArray asArray collect: [:pair | ValueSequence withAll: pair asArray]).
   "The parts computed on first use (_part:ifAbsent:): an Atom over an immutable String -> part map, the one
    mutable cell of a schema, born once per schema (a C site: the schema is shared across threads)."
   parts := Atom on: _PBNameMap empty.
   ^ self.
+
+"The retirements aMap ({ type. element name } -> op, a Dictionary) as the value a schema keeps: a ValueMap keyed by
+ ValueSequences (Task 13c fix round 1: the Dictionary every session over a schema read was a mutable); a ValueMap
+ (another schema's _retiredBy) as it is."
+PBSchema class >> _retiredValue: aMap
+  | out |
+  (aMap isClassObject not and: [aMap isKindOf: ValueMap]) ifTrue: [^ aMap].
+  out := ValueMap new.
+  aMap keysAndValuesDo: [:k :v | out := out withAt: (ValueSequence withAll: k asArray) put: v].
+  ^ out.
+
+"The list aValue as a ValueSequence, each Array or OrderedCollection in it (at any depth) a ValueSequence too; any
+ other element (a model's map, a String, a tree in its stored form) as it is. The form of a part of the schema."
+PBSchema class >> _sequenceValue: aValue
+  aValue isClassObject ifTrue: [^ aValue].
+  ((aValue isKindOf: Array) or: [(aValue isKindOf: OrderedCollection) or: [aValue isKindOf: ValueSequence]])
+    ifFalse: [^ aValue].
+  ^ ValueSequence withAll: (aValue asArray collect: [:each | self _sequenceValue: each]).
 
 "The part kept under aKey, else aBlock's value, kept (see the class comment). The block runs outside the swap, so a
  part that reads the catalog never holds anything while it computes; a lost swap re-reads the current map, and
@@ -373,8 +381,9 @@ PBSchema >> model
 PBSchema >> registry
   ^ registry.
 
-"{ type. name } -> the migration op that retired it (checkNotRetired:name:where:). An engine selector: a schema of a
- stored version is shared by every session over it, so this is the Dictionary they all read (rc6's Schema keeps it
+"{ type. name } -> the migration op that retired it (checkNotRetired:name:where:), a ValueMap keyed by ValueSequences
+ (a value since Task 13c fix round 1). An engine selector: a schema of a stored version is shared by every session
+ over it, so this is the map they all read (rc6's Schema keeps it
  private too, _retired_by; phase 2 review, Important 2). A composed schema of the install audit is made over it."
 PBSchema >> _retiredBy
   ^ retiredBy.
@@ -396,8 +405,8 @@ PBSchema >> has: aTypeName
 PBSchema class >> _isTrue: aValue
   ^ aValue == true.
 
-"The attributes and roles of aTypeName, retired ones included, in the catalog's order. The Array is the element
- map's own: a reader selects or walks it and never changes it."
+"The attributes and roles of aTypeName, retired ones included, in the catalog's order: the element map's own
+ ValueSequence, a value."
 PBSchema >> _members: aTypeName
   ^ (self _elementMapOf: aTypeName) members.
 
@@ -425,24 +434,27 @@ PBSchema >> _computeElements: aTypeName
   members := entity isNil
     ifTrue: [#()]
     ifFalse: [(entity at: 'attributes' ifAbsent: [#()]) asArray , (entity at: 'roles' ifAbsent: [#()]) asArray].
-  named := Dictionary new.
-  aliased := Dictionary new.
-  retired := Dictionary new.
-  moved := Dictionary new.
+  named := ValueMap new.
+  aliased := ValueMap new.
+  retired := ValueMap new.
+  moved := ValueMap new.
   1 to: members size do: [:i |
     | element name names |
     element := members at: i.
     name := element at: 'name'.
     names := { name } , (self _aliasesOf: element) asArray.
     (self _isRetired: element)
-      ifTrue: [names do: [:each | (retired includesKey: each) ifFalse: [retired at: each put: element]]]
+      ifTrue: [names do: [:each | (retired includesKey: each) ifFalse: [retired := retired withAt: each put: element]]]
       ifFalse: [
         | key |
-        (named includesKey: name) ifFalse: [named at: name put: element].
-        (self _aliasesOf: element) do: [:each | (aliased includesKey: each) ifFalse: [aliased at: each put: name]].
+        (named includesKey: name) ifFalse: [named := named withAt: name put: element].
+        (self _aliasesOf: element) do: [:each |
+          (aliased includesKey: each) ifFalse: [aliased := aliased withAt: each put: name]].
         key := element at: 'storage' ifAbsent: [name].
-        names do: [:each | (each ~= key and: [(moved includesKey: each) not]) ifTrue: [moved at: each put: element]]]].
-  ^ _PBElementMap members: members named: named aliased: aliased retired: retired moved: moved.
+        names do: [:each |
+          (each ~= key and: [(moved includesKey: each) not]) ifTrue: [moved := moved withAt: each put: element]]]].
+  ^ _PBElementMap members: (ValueSequence withAll: members) named: named aliased: aliased retired: retired
+    moved: moved.
 
 PBSchema >> _isRetired: anElement
   ^ PBSchema _isTrue: (anElement at: 'retired' ifAbsent: [false]).
@@ -469,7 +481,7 @@ PBSchema >> checkNotRetired: aTypeName name: aName where: aWhere
   element := (self _elementMapOf: aTypeName) retiredNamed: aName.
   element isNil ifTrue: [^ self].
   owner := element at: 'inherited_from' ifAbsent: [aTypeName].
-  op := retiredBy at: { owner. element at: 'name' } ifAbsent: ['retire'].
+  op := retiredBy at: (ValueSequence with: owner with: (element at: 'name')) ifAbsent: ['retire'].
   ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: aName) , ' of ' , (PBStatements repr: aTypeName)
     , ' is retired (the ' , (PBStatements repr: op) , ' migration of ' , owner , '.' , (element at: 'name')
     , '); a current read or write refuses it, it is not an absent attribute (a snapshot of an earlier version still reads it)'.
@@ -505,7 +517,7 @@ PBSchema >> is: aTypeName a: aSupertype
  caller's text never grows a shared schema); any other question is computed as before and not kept. The kept part
  is read before the block that builds it is made (a block over a method's arguments costs a mutable-table entry)."
 
-"The subtypes of aTypeName, itself included (PBComposition subtypesOf:in:, rc6 _subtypes), an Array: the part
+"The subtypes of aTypeName, itself included (PBComposition subtypesOf:in:, rc6 _subtypes), a ValueSequence: the part
  'subtypes <type>'. A name that is no type of the catalog is refused as subtypesOf:in: refuses it."
 PBSchema >> _subtypesOf: aTypeName
   | key kept |
@@ -519,10 +531,10 @@ PBSchema >> _keepSubtypes: aTypeName key: aKey
   ^ self _part: aKey ifAbsent: [self _computeSubtypes: aTypeName].
 
 PBSchema >> _computeSubtypes: aTypeName
-  ^ (PBComposition subtypesOf: aTypeName in: model) asArray.
+  ^ ValueSequence withAll: (PBComposition subtypesOf: aTypeName in: model) asArray.
 
 "The maintained aggregates of aTypeName over its end anEnd, { name. tree } pairs in the catalog's order (rc6
- aggregates_over), an Array. The part 'aggregates <type>' holds them for every end of the type, by end, so that the
+ aggregates_over), a ValueSequence of ValueSequences. The part 'aggregates <type>' holds them for every end of the type, by end, so that the
  key holds all the answer depends on. An end with none is absent from the part and answers NoPairs: whatever a
  model names as an end is a key of the part, so no value of it can stand for 'no end'. A value that is no String
  is no key to look up: on protoST 0.20.0, the floor, the empty String answers '' = 7 (and = nil, = false) with
@@ -552,17 +564,16 @@ PBSchema >> _computeAggregates: aTypeName matching: anEnd
   ^ self _aggregatePairs: ((self _maintainedAggregates: aTypeName) select: [:element |
     (((element at: 'expression') at: 'ast') at: 2) = anEnd]).
 
-"end -> the { name. tree } pairs of the current computed_stored attributes of aTypeName over that end."
+"end -> the { name. tree } pairs of the current computed_stored attributes of aTypeName over that end, a ValueMap."
 PBSchema >> _computeAggregates: aTypeName
   | elements byEnd |
   elements := self _maintainedAggregates: aTypeName.
-  byEnd := Dictionary new.
+  byEnd := ValueMap new.
   1 to: elements size do: [:i |
     | element end |
     element := elements at: i.
     end := ((element at: 'expression') at: 'ast') at: 2.
-    (byEnd includesKey: end) ifFalse: [byEnd at: end put: (Array new: 0)].
-    byEnd at: end put: (byEnd at: end) , (self _aggregatePairs: { element })].
+    byEnd := byEnd withAt: end put: (byEnd at: end ifAbsent: [NoPairs]) , (self _aggregatePairs: { element })].
   ^ byEnd.
 
 "The current computed_stored attributes of aTypeName, in the catalog's order."
@@ -572,9 +583,10 @@ PBSchema >> _maintainedAggregates: aTypeName
 
 "The { name. tree } pair of each of aElements."
 PBSchema >> _aggregatePairs: aElements
-  ^ aElements collect: [:element | { element at: 'name'. (element at: 'expression') at: 'ast' }].
+  ^ ValueSequence withAll: (aElements asArray collect: [:element |
+    ValueSequence with: (element at: 'name') with: ((element at: 'expression') at: 'ast')]).
 
-"The one ends of aTypeName that have an inverse, its elements in the catalog's order (rc6 single_ends), an Array:
+"The one ends of aTypeName that have an inverse, its elements in the catalog's order (rc6 single_ends), a ValueSequence:
  the part 'singleEnds <type>'."
 PBSchema >> _singleEndsOf: aTypeName
   | key kept |
@@ -592,21 +604,21 @@ PBSchema >> _computeSingleEnds: aTypeName
     (self _isRetired: element) not and: [(element includesKey: 'target')
       and: [(PBEntityReader isSingleEnd: element) and: [(element at: 'inverse' ifAbsent: [nil]) notNil]]]].
 
-"The enforced invariants of aTypeName (PBConstraints enforcedInvariants:), an Array: the part 'invariants <type>'.
- A name that is no type of the catalog has none."
+"The enforced invariants of aTypeName (PBConstraints enforcedInvariants:), a ValueSequence: the part
+ 'invariants <type>'. A name that is no type of the catalog has none."
 PBSchema >> _invariantsOf: aTypeName
   | key kept |
-  (self _entity: aTypeName) isNil ifTrue: [^ #()].
+  (self _entity: aTypeName) isNil ifTrue: [^ NoPairs].
   key := 'invariants ' , aTypeName.
   kept := parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   ^ self _keepInvariantsOf: aTypeName key: key.
 
 PBSchema >> _keepInvariantsOf: aTypeName key: aKey
-  ^ self _part: aKey ifAbsent: [PBConstraints enforcedInvariants: (self _entity: aTypeName)].
+  ^ self _part: aKey ifAbsent: [PBSchema _sequenceValue: (PBConstraints enforcedInvariants: (self _entity: aTypeName))].
 
-"The stored keys the invariant at aPosition of _invariantsOf: aTypeName reads (PBMigrations operandsOf:tree:), an
- Array: the part 'operands <type> <position>'. The position names the invariant: a value, not an identity, and the
+"The stored keys the invariant at aPosition of _invariantsOf: aTypeName reads (PBMigrations operandsOf:tree:), a
+ ValueSequence: the part 'operands <type> <position>'. The position names the invariant: a value, not an identity, and the
  list it indexes is itself a part of this schema. Kept only for a type the catalog describes, as every part reader
  of this section (V-27): for any other name the answer is computed and nothing is kept, so a caller's text never
  grows a shared schema."
@@ -622,21 +634,21 @@ PBSchema >> _keepOperandsOf: aTypeName at: aPosition key: aKey
   ^ self _part: aKey ifAbsent: [self _computeOperandsOf: aTypeName at: aPosition].
 
 PBSchema >> _computeOperandsOf: aTypeName at: aPosition
-  ^ (PBMigrations operandsOf: (self _entity: aTypeName)
+  ^ PBSchema _sequenceValue: (PBMigrations operandsOf: (self _entity: aTypeName)
     tree: ((((self _invariantsOf: aTypeName) at: aPosition) at: 'expression') at: 'ast')) asArray.
 
 "The keyed ends of the entity type aTypeName ({ element. relationship. key } triples, PBConstraints
- keyedEnds:type:), an Array: the part 'relKeys <type>'."
+ keyedEnds:type:), a ValueSequence of ValueSequences: the part 'relKeys <type>'."
 PBSchema >> _relKeysOf: aTypeName
   | key kept |
-  (self _entity: aTypeName) isNil ifTrue: [^ PBConstraints keyedEnds: model type: aTypeName].
+  (self _entity: aTypeName) isNil ifTrue: [^ PBSchema _sequenceValue: (PBConstraints keyedEnds: model type: aTypeName)].
   key := 'relKeys ' , aTypeName.
   kept := parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   ^ self _keepRelKeysOf: aTypeName key: key.
 
 PBSchema >> _keepRelKeysOf: aTypeName key: aKey
-  ^ self _part: aKey ifAbsent: [PBConstraints keyedEnds: model type: aTypeName].
+  ^ self _part: aKey ifAbsent: [PBSchema _sequenceValue: (PBConstraints keyedEnds: model type: aTypeName)].
 
 "=== the many ends, parts of the schema (values phases 1-3, Task 10, M3, M4, decision V-26) ==="
 

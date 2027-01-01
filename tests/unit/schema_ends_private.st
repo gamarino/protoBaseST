@@ -1,10 +1,12 @@
-"EXPECT: ok 4"
+"EXPECT: ok 5"
 "The end index and keyed-ends parts of a schema are values (values phases 1-3, Task 13c, decisions V-26 and V-30;
  this file kept its name from Task 10 fix round 1, when the parts were engine parts). PBSchema >> endIndexOf:end:
  and keyedEndsOf:attribute:role: (rc6's end_index and keyed_ends) answer the shared part itself, a PBEndIndex whose
  key and indexes are ValueSequences, and a ValueSequence of them; the engine names are gone. A caller that writes
  into them in a transaction it then aborts is refused with ModificationForbidden and reaches nothing: a later
  transaction's writer, over the same shared schema, answers the keys and index names a fresh build answers.
+ A PBEndIndex is a value itself (Task 13c fix round 1, review probe p1): a reflective write into one of its fields
+ (instVarNamed:put:, instVarAt:put:) is refused, and another session reads the field it was built with.
  The work directory is a new mktemp -d under $WORK/scratch when WORK is set, else under ../interop/out; it is left
  in place."
 Import from: 'protobase'.
@@ -36,8 +38,17 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
      'reached'] on: ModificationForbidden do: [:e | e return: 'refused']).
  tried add: ([(s1 endIndexOf: 'acme.catalog.Product' end: 'order_lines') indexes add: nil. 'reached']
    on: ModificationForbidden do: [:e | e return: 'refused']).
+ tried add: ([(s1 endIndexOf: 'acme.sales.Customer' end: 'orders') instVarNamed: 'ordered' put: true. 'reached']
+   on: ModificationForbidden do: [:e | e return: 'refused']).
+ tried add: ([(s1 endIndexOf: 'acme.sales.Customer' end: 'orders') instVarAt: 1 put: 'tampered'. 'reached']
+   on: ModificationForbidden do: [:e | e return: 'refused']).
  t1 abort.
- c that: 'every write into a part is refused' is: tried asArray equals: #('refused' 'refused' 'refused' 'refused').
+ c that: 'every write into a part is refused' is: tried asArray equals: #('refused' 'refused' 'refused' 'refused' 'refused' 'refused').
+ c that: 'a PBEndIndex is a value: another session reads the fields it was built with'
+   is: { ((PBEntityReader on: db newTransaction semanticSession) schema endIndexOf: 'acme.sales.Customer' end: 'orders') ordered.
+     ((PBEntityReader on: db newTransaction semanticSession) schema endIndexOf: 'acme.sales.Customer' end: 'orders') owner.
+     PBEndIndex isValueClass }
+   equals: #(false 'acme.sales.Customer' true).
  t2 := db newTransaction.
  w2 := PBEntityWriter on: t2 semanticSession.
  ends := w2 _keyedEnds: 'acme.sales.Order' attribute: 'date' role: nil.

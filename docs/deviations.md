@@ -4185,6 +4185,10 @@ immutable: a single-element or empty range such as `1 to: 1` is a `NumericInterv
 as a mutable. push-and-cache saves atoms of one attribute, whose `PBAtomEnvelope >> encode` builds its wire state over
 `(1 to: ks size)`, one such range per save. That the commit's and trace-off's entry are the same range was not
 isolated. 0.20.0 rows are kept as history; the floor stays at 0.20.0, since nothing in `src` needs 0.20.1.
+Task 13c fix round 1 (V-27, V-34) makes the schema's parts and element maps values: create goes from 6,129 to 6,109
+and update from 1,330 to 1,320 per 10 commits at about 30 customers (7,170 to 7,150 and 1,330 to 1,320 at about
+210); the other phases, the pushes, the births and every site keep their figure. A count with only `entities.st`
+taken back to its Task 13d form gives the old figures back, one with only `PBEndIndex`'s file taken back does not.
 
 #### Maintainer report: values, not mutables
 

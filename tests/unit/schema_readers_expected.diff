@@ -1,0 +1,32 @@
+15092c15092
+< predicate 10 pyRepr => 'a PBItemMap()'
+---
+> predicate 10 pyRepr => 'a PBValueItemMap()'
+15098c15098
+< predicate 10 codec canonical => ERR PBValidationError 'PBCodec: a PBItemMap cannot be stored (a PBItemMap()): its order is unspecified, and the order is part of the bytes; use PBFrozenDict'
+---
+> predicate 10 codec canonical => ERR PBValidationError 'PBCodec: a PBValueItemMap cannot be stored (a PBValueItemMap()): its order is unspecified, and the order is part of the bytes; use PBFrozenDict'
+15120c15120
+< predicate 11 pyRepr => 'a PBItemMap(''b''->1 ''a''->#(2 3))'
+---
+> predicate 11 pyRepr => 'a PBValueItemMap(''b''->1 ''a''->a ValueSequence(2 3))'
+15126c15126
+< predicate 11 codec canonical => ERR PBValidationError 'PBCodec: a PBItemMap cannot be stored (a PBItemMap(''b''->1 ''a''->#(2 3))): its order is unspecified, and the order is part of the bytes; use PBFrozenDict'
+---
+> predicate 11 codec canonical => ERR PBValidationError 'PBCodec: a PBValueItemMap cannot be stored (a PBValueItemMap(''b''->1 ''a''->a ValueSequence(2 3))): its order is unspecified, and the order is part of the bytes; use PBFrozenDict'
+15148c15148
+< predicate 12 pyRepr => 'a PBItemMap(''x''->a PBItemMap(''y''->#(''z'')))'
+---
+> predicate 12 pyRepr => 'a PBValueItemMap(''x''->a PBValueItemMap(''y''->a ValueSequence(''z'')))'
+15154c15154
+< predicate 12 codec canonical => ERR PBValidationError 'PBCodec: a PBItemMap cannot be stored (a PBItemMap(''x''->a PBItemMap(''y''->#(''z'')))): its order is unspecified, and the order is part of the bytes; use PBFrozenDict'
+---
+> predicate 12 codec canonical => ERR PBValidationError 'PBCodec: a PBValueItemMap cannot be stored (a PBValueItemMap(''x''->a PBValueItemMap(''y''->a ValueSequence(''z'')))): its order is unspecified, and the order is part of the bytes; use PBFrozenDict'
+15176c15176
+< predicate 13 pyRepr => 'a Dictionary(''k''->''v'')'
+---
+> predicate 13 pyRepr => 'a PBValueItemMap(''k''->''v'')'
+15182c15182
+< predicate 13 codec canonical => ERR PBValidationError 'PBCodec: a Dictionary cannot be stored (a Dictionary(''k''->''v'')): its order is unspecified, and the order is part of the bytes; use PBFrozenDict'
+---
+> predicate 13 codec canonical => ERR PBValidationError 'PBCodec: a PBValueItemMap cannot be stored (a PBValueItemMap(''k''->''v'')): its order is unspecified, and the order is part of the bytes; use PBFrozenDict'

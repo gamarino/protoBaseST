@@ -11,10 +11,10 @@
  Pinned per selector and at each depth of an item: the model, a part (entities), an item (an entity), its lists
  (attributes, key, constraints), an element, its maps (an expression, a label), the lists inside an element (the
  values of an Enum, an intent's parameters and one parameter pair). An expression tree of a stored catalog is the
- stored value as it is (a PBFrozenList, which has no writer): a write into it is refused too. A free-form map
- (an ext) is a value at every depth. A transaction's
- pending model (one that stages an install) is a value as well, and so is the model memoIn:key:verify: keeps for
- a nil key. The work directory is a new mktemp -d under $WORK/scratch when WORK is set, else under
+ stored value as it is (a PBFrozenList, which has no writer: at:put: is not understood). A free-form map (an ext)
+ is a value at every depth. A transaction's pending model (one that stages an install) is a value as well, down to
+ its expression trees, which are the stored form too (Task 13c fix round 1: they were the Arrays the declarations
+ built, see pending_model_invariant.st), and so is the model memoIn:key:verify: keeps for a nil key. The work directory is a new mktemp -d under $WORK/scratch when WORK is set, else under
  ../interop/out; it is left in place."
 Import from: 'protobase'.
 Import from: '_check'.
@@ -22,7 +22,7 @@ Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
 
 | c scratch tree space db session snapshot schema model writer refused customer name constraint order addLine state
-  attempts later laterModel bytes pending t kept copied fresh catalog nested |
+  attempts later laterModel bytes pending t kept copied fresh catalog nested noWriter pendingAst |
 c := Check new.
 scratch := (Smalltalk getenv: 'WORK') ifNil: [''].
 scratch := scratch isEmpty ifTrue: ['../interop/out'] ifFalse: [scratch , '/scratch'].
@@ -33,6 +33,12 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
 refused := [:aBlock |
   [aBlock value. 'written']
     on: ModificationForbidden do: [:e | e return: 'refused']].
+"aBlock writes with at:put: into a canonical value (a PBFrozenList): 'no writer' when exactly that selector is not
+ understood, 'written' when it ran; any other error is not caught."
+noWriter := [:aBlock |
+  [aBlock value. 'written']
+    on: MessageNotUnderstood do: [:e |
+      e message selector asString = 'at:put:' ifTrue: [e return: 'no writer'] ifFalse: [e pass]]].
 [db := space newDatabase: 'acme'.
  db run: [:tx | tx installModule: 'acme_sales'].
  session := db newTransaction semanticSession.
@@ -80,8 +86,8 @@ refused := [:aBlock |
    is: { refused value: [constraint at: 'enforced' put: false].
      refused value: [(constraint at: 'expression') at: 'ast' put: #('const' true)].
      ((constraint at: 'expression') at: 'ast') class name.
-     ([((constraint at: 'expression') at: 'ast') at: 1 put: 'planted'. 'written'] on: Error do: [:e | e return: 'refused']) }
-   equals: #('refused' 'refused' 'PBFrozenList' 'refused').
+     noWriter value: [((constraint at: 'expression') at: 'ast') at: 1 put: 'planted'] }
+   equals: #('refused' 'refused' 'PBFrozenList' 'no writer').
  order := schema entities at: 'acme.sales.Order'.
  state := schema element: 'acme.sales.Order' name: 'state'.
  addLine := schema intent: 'acme.sales.Order' name: 'add_line'.
@@ -125,10 +131,22 @@ refused := [:aBlock |
   pending := PBSemanticStore verifiedModelOf: t semanticSession snapshot.
   attempts := { pending class name. pending == model. (pending at: 'modules') includesKey: 'acme_delivery'.
     refused value: [pending at: 'entities' put: nil].
-    refused value: [((pending at: 'entities') at: 'acme.sales.Customer') at: 'meaning' put: 'planted'] }]
+    refused value: [((pending at: 'entities') at: 'acme.sales.Customer') at: 'meaning' put: 'planted'] }.
+  pendingAst := ((((pending at: 'entities') at: 'acme.sales.Customer') at: 'constraints') first at: 'expression') at: 'ast'.
+  attempts := attempts , {
+    refused value: [((((pending at: 'entities') at: 'acme.sales.Customer') at: 'constraints') first at: 'expression')
+      at: 'ast' put: #('const' true)].
+    pendingAst class name. (pendingAst at: 2) class name.
+    noWriter value: [pendingAst at: 1 put: 'planted'].
+    noWriter value: [(pendingAst at: 2) at: 2 put: 'credit_limit'].
+    pendingAst = (((((model at: 'entities') at: 'acme.sales.Customer') at: 'constraints') first at: 'expression') at: 'ast').
+    ((((((PBSemanticStore verifiedModelOf: t semanticSession snapshot) at: 'entities') at: 'acme.sales.Customer')
+      at: 'constraints') first at: 'expression') at: 'ast') printString }]
    ensure: [t abort].
- c that: 'a transaction''s pending model (an install staged) is a value too'
-   is: attempts equals: #('PBValueItemMap' false true 'refused' 'refused').
+ c that: 'a transaction''s pending model (an install staged) is a value too, down to its expression trees'
+   is: attempts equals: { 'PBValueItemMap'. false. true. 'refused'. 'refused'. 'refused'. 'PBFrozenList'. 'PBFrozenList'.
+     'no writer'. 'no writer'. true. (((((model at: 'entities') at: 'acme.sales.Customer') at: 'constraints') first
+       at: 'expression') at: 'ast') printString }.
  c that: 'the session''s catalog is still a copy the caller owns (a PBItemMap)'
    is: { catalog := session catalog. catalog class name. catalog at: 'planted' put: 1. catalog size > 3.
      (model includesKey: 'planted') } allButFirst

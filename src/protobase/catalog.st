@@ -54,6 +54,7 @@ Import from: 'protobase/errors'.
 Import from: 'protobase/values'.
 Import from: 'protobase/registry'.
 Import from: 'protobase/format'.
+Import from: 'protobase/itemmap'.
 
 "=== the construction shared by the types ======================================"
 
@@ -67,10 +68,11 @@ _PBCatalogBuild class >> immutable: aTypeName field: aName
 
 "The given fields of aCollection (Associations name -> value, or a Dictionary) as a Dictionary; a name that
  is not a String, or one given twice, is PBValidationError naming aTypeName (Python's keyword arguments
- cannot be either)."
+ cannot be either). A map of a verified catalog model (a PBValueItemMap, Task 13c) is given as the Dictionary it
+ stands for, as it was when the model's maps were PBItemMaps."
 _PBCatalogBuild class >> given: aCollection of: aTypeName
   | out pairs |
-  pairs := (aCollection isClassObject not and: [aCollection isKindOf: Dictionary])
+  pairs := (aCollection isClassObject not and: [(aCollection isKindOf: Dictionary) or: [aCollection isKindOf: PBValueItemMap]])
     ifTrue: [aCollection associations]
     ifFalse: [
       (aCollection isClassObject not and: [(aCollection isKindOf: Array) or: [aCollection isKindOf: OrderedCollection]]) ifFalse: [

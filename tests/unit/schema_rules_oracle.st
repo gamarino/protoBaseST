@@ -85,12 +85,22 @@ OracleChecks class >> checkInvariants: aConstraints entity: anEntity type: aType
           ^ (PBConstraints violation: constraint type: aTypeName cell: aCellName record: aRecord model: aModel
             reader: aReader) signal]]].
 
+"A part's contents as plain Arrays: the parts are ValueSequences since Task 13c fix round 1 (V-27), the oracles'
+ answers Arrays, and the comparison is of what they hold, not of the collection class."
+Object subclass: #Plain.
+Plain class >> of: aValue
+  | out |
+  ((aValue isKindOf: ValueSequence) or: [aValue isKindOf: Array]) ifFalse: [^ aValue].
+  out := Array new: aValue size.
+  1 to: aValue size do: [:i | out at: i put: (self of: (aValue at: i))].
+  ^ out.
+
 "'ok', or the class and text of the refusal."
 Object subclass: #Outcome.
 Outcome class >> of: aBlock
   ^ [aBlock value. 'ok'] on: Error do: [:e | e return: e class name asString , ': ' , e messageText asString].
 Outcome class >> answer: aBlock
-  ^ [{ aBlock value }] on: Error do: [:e | e return: e class name asString , ': ' , e messageText asString].
+  ^ [{ Plain of: aBlock value }] on: Error do: [:e | e return: e class name asString , ': ' , e messageText asString].
 
 "An entity reader for records that need no conversion."
 Object subclass: #HandEntities.
@@ -147,10 +157,10 @@ Compare class >> schema: aSchema counts: aCounts
   types do: [:type |
     | entity rules keyed |
     entity := aSchema _entity: type.
-    (aSchema _subtypesOf: type) = (PBComposition subtypesOf: type in: aSchema model) asArray
+    (Plain of: (aSchema _subtypesOf: type)) = (PBComposition subtypesOf: type in: aSchema model) asArray
       ifFalse: [wrong add: '_subtypesOf: ' , type].
     rules := PBConstraints enforcedInvariants: entity.
-    (aSchema _invariantsOf: type) = rules ifFalse: [wrong add: '_invariantsOf: ' , type].
+    (Plain of: (aSchema _invariantsOf: type)) = (Plain of: rules) ifFalse: [wrong add: '_invariantsOf: ' , type].
     self count: #rules in: aCounts by: rules size.
     1 to: rules size do: [:i |
       | theirs mine |
@@ -161,7 +171,7 @@ Compare class >> schema: aSchema counts: aCounts
         wrong add: '_operandsOf: ' , type , ' ' , i printString].
       self count: #operands in: aCounts by: theirs size].
     keyed := PBConstraints keyedEnds: aSchema model type: type.
-    (aSchema _relKeysOf: type) = keyed ifFalse: [wrong add: '_relKeysOf: ' , type].
+    (Plain of: (aSchema _relKeysOf: type)) = (Plain of: keyed) ifFalse: [wrong add: '_relKeysOf: ' , type].
     self count: #keyed in: aCounts by: keyed size].
   ^ wrong asArray.
 

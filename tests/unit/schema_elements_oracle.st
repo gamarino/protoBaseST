@@ -54,7 +54,8 @@ OracleSchema class >> checkNotRetired: aSchema type: aTypeName name: aName where
     ifNone: [nil].
   element isNil ifTrue: [^ self].
   owner := element at: 'inherited_from' ifAbsent: [aTypeName].
-  op := aSchema _retiredBy at: { owner. element at: 'name' } ifAbsent: ['retire'].
+  "Since Task 13c fix round 1 the schema keeps its retirements as a ValueMap keyed by ValueSequences."
+  op := aSchema _retiredBy at: (ValueSequence with: owner with: (element at: 'name')) ifAbsent: ['retire'].
   ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: aName) , ' of ' , (PBStatements repr: aTypeName)
     , ' is retired (the ' , (PBStatements repr: op) , ' migration of ' , owner , '.' , (element at: 'name')
     , '); a current read or write refuses it, it is not an absent attribute (a snapshot of an earlier version still reads it)'.

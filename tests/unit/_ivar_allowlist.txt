@@ -84,7 +84,6 @@ PBKeyRange>>_setRoot:index:low:high:lowInclusive:highInclusive:
 PBUnit>>_setKind:root:key:index:
 PBReadLog>>_setWholeToken:entries:fine:whole:ranges:next:
 PBOrderKey class>>_initializeInfinities
-_PBElementMap>>_setMembers:named:aliased:retired:moved:
 _PBLoadResolver>>_setStorage:chain:
 _PBNameMap>>_setEntries:
 _PBPlace>>_setPointer:storage:
@@ -277,7 +276,6 @@ PBEntityReader>>_setSession:
 PBComposedEntityReader>>_setSession:schema:
 PBFamilyNames>>_setMutables:prefixes:after:
 PBEntityWriter>>_setSession:
-PBEndIndex>>_setSchema:owner:end:element:
 PBEntityVersion>>_setReader:record:entity:stored:bound:
 PBMembers>>_setReader:collection:ordered:entries:holds:
 PBEntityConceptReader>>_setEntityReader:schema:

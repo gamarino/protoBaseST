@@ -28,8 +28,36 @@ Import from: 'protobase/modules/erp_rules'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'protobase/modules/acme_delivery'.
 
-"The oracle of one end index: PBEndIndex >> _setSchema:owner:end:element: at 20b05b9 (entitywrites.st), a copy."
-PBEndIndex subclass: #OracleEndIndex.
+"The oracle of one end index: PBEndIndex >> _setSchema:owner:end:element: at 20b05b9 (entitywrites.st), a copy,
+ with the readers and the check it had. Since Task 13c fix round 1 PBEndIndex is a value class, which an ordinary
+ class cannot subclass, so the oracle holds the same fields on its own."
+Object subclass: #OracleEndIndex instanceVariableNames: 'owner end memberType inverse ordered records indexes key refusal'.
+OracleEndIndex class >> schema: aSchema owner: anOwner end: anEnd element: anElement
+  ^ self basicNew _setSchema: aSchema owner: anOwner end: anEnd element: anElement.
+OracleEndIndex class >> storageKey: aSchema type: aTypeName name: aName
+  ^ PBEndIndex storageKey: aSchema type: aTypeName name: aName.
+OracleEndIndex >> owner
+  ^ owner.
+OracleEndIndex >> end
+  ^ end.
+OracleEndIndex >> memberType
+  ^ memberType.
+OracleEndIndex >> inverse
+  ^ inverse.
+OracleEndIndex >> ordered
+  ^ ordered.
+OracleEndIndex >> records
+  ^ records.
+OracleEndIndex >> indexes
+  ^ indexes.
+OracleEndIndex >> key
+  ^ key.
+OracleEndIndex >> refusal
+  ^ refusal.
+OracleEndIndex >> entries
+  ^ key notNil.
+OracleEndIndex >> check
+  refusal isNil ifFalse: [^ PBNotSupportedError signal: refusal].
 OracleEndIndex >> _setSchema: aSchema owner: anOwner end: anEnd element: anElement
   | entity where inverseElement paths plain identified |
   owner isNil ifFalse: [^ PBUserError signal: 'PBEndIndex is immutable'].

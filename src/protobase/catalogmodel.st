@@ -114,10 +114,11 @@ PBCatalogModel class >> fromCatalog: aCatalog
  when its verification ends: valueOf: answers the same model with each of its maps a PBValueItemMap (itemmap.st) in
  the same order and each of its lists a ValueSequence, at any depth of items (the parts, the items, an item's
  elements, names, maps, transitions, parameters, its expression, an Extension's entity map). A write into any of
- them signals ModificationForbidden. The values a field of kind value or ast holds are kept as they are: in a stored
- model they are decoded canonical values (PBFrozenList, PBTuple, PBFrozenDict, which have no writer); in a
- transaction's pending model, composed from the code's declarations, an expression tree is the Array the
- composition built, and that model is the transaction's own (decision V-33). A model that is a value already
+ them signals ModificationForbidden. A field of kind value or ast holds its decoded canonical value (PBFrozenList,
+ PBTuple, PBFrozenDict, which have no writer): a stored model holds it so already, and a transaction's pending model,
+ composed from the code's declarations, has each expression tree and default written to its wire form and decoded
+ (_storedForm:), so no Array its declaration built is reachable: what the transaction enforces is what it commits
+ (decision V-33). A model that is a value already
  answers itself, and so does anything that is not a Dictionary (nil, the answer of a test's verification block).
  Every predicate of this class (_isDict:, _isList:, pyTypeName:, repr:, frozen:, _isFalsy:) reads a value model as it reads the plain one, so check:, expanded:, canonicalBytes: and toAtoms: answer the same
  for both."
@@ -168,8 +169,34 @@ PBCatalogModel class >> _value: aClass name: aName kind: aKind value: aValue
     allowed := PBCatalogItems _elementTypesOf: aClass name: aName.
     ^ ValueSequence withAll: (aValue asArray collect: [:item |
       self _value: (allowed size = 1 ifTrue: [allowed first] ifFalse: [self itemType: item allowed: allowed]) item: item])].
-  "text, bool, int, value, ast"
+  (aKind = 'value' or: [aKind = 'ast']) ifTrue: [^ self _storedForm: aValue].
+  "text, bool, int"
   ^ aValue.
+
+"aValue, a field of kind value or ast, in the form a stored model holds it: the canonical value its wire form decodes
+ to (PBFrozenList, PBTuple, PBFrozenDict, scalars), the form every reader of an expression tree or a default already
+ reads in a stored model. A value in that form already (a stored model's) is answered as it is; any other (a pending
+ model's tree, the Arrays its declaration built) is written to its wire form and decoded, as a commit and a later
+ load would."
+PBCatalogModel class >> _storedForm: aValue
+  (self _isStoredForm: aValue) ifTrue: [^ aValue].
+  ^ PBCodec fromWire: (self _wire: aValue) resolver: nil.
+
+"Whether aValue is a decoded canonical value at every depth: nil, a Boolean, a number, a String, or a PBFrozenList,
+ PBTuple or PBFrozenDict of such values (keys included). Any other value (a Dictionary, an Array, an
+ OrderedCollection, a value collection, a Set, a temporal value) answers false, and _storedForm: decodes its wire
+ form, which is the same value when it already was one."
+PBCatalogModel class >> _isStoredForm: aValue
+  aValue isClassObject ifTrue: [^ false].
+  (aValue isNil or: [aValue == true or: [aValue == false]]) ifTrue: [^ true].
+  (aValue isNumber or: [aValue isString and: [aValue isSymbol not]]) ifTrue: [^ true].
+  (aValue isKindOf: _PBSequence) ifTrue: [
+    aValue do: [:each | (self _isStoredForm: each) ifFalse: [^ false]].
+    ^ true].
+  (aValue isKindOf: PBFrozenDict) ifTrue: [
+    aValue keysAndValuesDo: [:k :v | ((self _isStoredForm: k) and: [self _isStoredForm: v]) ifFalse: [^ false]].
+    ^ true].
+  ^ false.
 
 "The map aMap (a PBItemMap, a Dictionary or a PBFrozenDict: an ext map, a language map, a map of a list of maps) as
  a PBValueItemMap, each of its values a value at every depth (_valueTree:)."
