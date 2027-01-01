@@ -7,6 +7,10 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **Ceilings re-keyed to protoST 0.20.1** (Task 13d, V-34). Same `src`: commit 15,036 to 15,026 entries per 10
+  commits at about 30 customers (2,328.0 to 2,327.0 per commit) and 20,692 to 20,682 at about 210 (2,997.7 to
+  2,996.7); push-and-cache and trace-off one entry fewer per call. 0.20.1's `NumericInterval` is born immutable,
+  and a single-element range was a mutable on 0.20.0. The floor stays at 0.20.0; the 0.20.0 rows stay as history.
 - **The verified catalog model is a value; protoST floor 0.20.0** (Task 13c, V-30 closed, V-33). The model every
   session over a key shares is frozen once verified: each map a `PBValueItemMap` (new, `itemmap.st`: a value class
   over a `ValueMap` that keeps its key order), each list a `ValueSequence`, at any depth. `PBSemanticStore

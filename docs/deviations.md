@@ -4176,6 +4176,16 @@ from 20,702 to 20,692 at about 210 (total 2,998.7 to 2,997.7); begin, create, up
 311) and the births are unchanged, and every site keeps its 0.20.0 figure. The 0.20.0 commit ceiling is lowered to
 15,036. Which of the commit's reads lost the entry was not measured.
 
+**protoST 0.20.1** (Task 13d, V-34), the same `src` and seed on the installed 0.20.1: commit goes from 15,036 to
+15,026 entries per 10 commits at about 30 customers (total 2,328.0 to 2,327.0 per commit) and from 20,692 to 20,682
+at about 210 (total 2,997.7 to 2,996.7); begin, create, update, between, the pushes (226 and 311) and the births are
+unchanged. Two sites move by one entry per call: push-and-cache 28 to 27 and trace-off 418.18 to 417.18; the
+others keep their 0.20.0 figure. The cause visible in the 0.20.1 CHANGELOG is that a `NumericInterval` is born
+immutable: a single-element or empty range such as `1 to: 1` is a `NumericInterval`, and 0.20.0 registered each one
+as a mutable. push-and-cache saves atoms of one attribute, whose `PBAtomEnvelope >> encode` builds its wire state over
+`(1 to: ks size)`, one such range per save. That the commit's and trace-off's entry are the same range was not
+isolated. 0.20.0 rows are kept as history; the floor stays at 0.20.0, since nothing in `src` needs 0.20.1.
+
 #### Maintainer report: values, not mutables
 
 Changes of phase 1 that the maintainer should know of; none changes stored bytes.

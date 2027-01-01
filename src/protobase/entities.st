@@ -525,8 +525,9 @@ PBSchema >> _computeSubtypes: aTypeName
  aggregates_over), an Array. The part 'aggregates <type>' holds them for every end of the type, by end, so that the
  key holds all the answer depends on. An end with none is absent from the part and answers NoPairs: whatever a
  model names as an end is a key of the part, so no value of it can stand for 'no end'. A value that is no String
- is no key to look up: protoST's empty String answers '' = 7 (and = nil, = false) with true, so which ends match
- such a value is decided end by end, stored end first, and nothing is kept for it (no write asks one)."
+ is no key to look up: on protoST 0.20.0, the floor, the empty String answers '' = 7 (and = nil, = false) with
+ true (STATUS S55, fixed in 0.20.1), so which ends match such a value is decided end by end, stored end first, and
+ nothing is kept for it (no write asks one)."
 PBSchema >> _aggregatesOf: aTypeName over: anEnd
   | byEnd |
   anEnd isString ifFalse: [^ self _computeAggregates: aTypeName matching: anEnd].
