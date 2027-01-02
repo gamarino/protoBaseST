@@ -120,8 +120,8 @@ assocs := map associations.
 assocs at: 1 put: assocs first key -> 5.
 (map at: 'k') = 1 ifFalse: [failures add: 'PBFrozenDict associations expose the entries'].
 handle := PBMutableObject name: 'a'.
-[handle _setCellName: 'b'] on: PBUserError do: [:e | nil].
-handle name = 'a' ifFalse: [failures add: 'PBMutableObject initialiser runs twice'].
+[handle instVarAt: 1 put: 'b'] on: ModificationForbidden do: [:e | nil].
+handle name = 'a' ifFalse: [failures add: 'PBMutableObject takes a reflective write'].
 
 failures do: [:f | ('FAIL ' , f) displayNl].
 (failures isEmpty ifTrue: ['ok'] ifFalse: ['failed']) displayNl.

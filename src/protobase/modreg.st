@@ -98,7 +98,10 @@ PBCall >> arguments
 
 "=== PBDefinition ================================================================"
 
-Object subclass: #PBDefinition instanceVariableNames: 'kind value'.
+"A definition is a protoST value (values phases 1-3, Task 13c fix round 3, decision V-35): its kind and value are
+ fixed at birth, since every registry over its module shares it; the generated constructor _kind:_value: is an engine
+ selector, the class-side data:, method:, descriptor: and intent: check what they are given."
+Object valueSubclass: #PBDefinition instanceVariableNames: '_kind _value'.
 
 "A data default: the canonical form of aValue (PBCodec canonical:), which may hold no atom at any
  depth (registry.py:533-535: a default is shared by every object that inherits it)."
@@ -109,7 +112,7 @@ PBDefinition class >> data: aValue
   found isNil ifFalse: [
     ^ PBValidationError signal: 'a data default may not hold an atom (found ' , (self _pyTypeNameOfAtom: found)
       , '); a default is shared by every object that inherits it'].
-  ^ self basicNew _setKind: #data value: canonical.
+  ^ self _kind: #data _value: canonical.
 
 "As data:, after the definition name aName is checked (registry.py _check_definition_name, which
  runs before the value is looked at); a PBValidationError of data:'s own (canonical:'s, or the atom
@@ -132,7 +135,7 @@ PBDefinition class >> method: aBlock
     and: [aBlock numArgs = 2]) ifFalse: [
     ^ PBValidationError signal: 'A method definition is a block of two arguments (the receiver and a PBCall), not '
       , aBlock printString].
-  ^ self basicNew _setKind: #method value: aBlock.
+  ^ self _kind: #method _value: aBlock.
 
 "A descriptor of S1-D (declarations.st: PBFieldDescriptor, PBComputedDescriptor, ...): kind #descriptor,
  resolved by PBResolution through its valueFor: (registry.py DESCRIPTOR)."
@@ -140,7 +143,7 @@ PBDefinition class >> descriptor: aDescriptor
   (aDescriptor isClassObject not and: [aDescriptor isKindOf: PBDescriptor]) ifFalse: [
     ^ PBValidationError signal: 'A descriptor definition is a PBDescriptor (PBFieldDescriptor, ...), not '
       , aDescriptor printString].
-  ^ self basicNew _setKind: #descriptor value: aDescriptor.
+  ^ self _kind: #descriptor _value: aDescriptor.
 
 "An intent (a PBIntent): a method definition, as Python's intent is a function (registry.py METHOD), which a
  view refuses to run (declarations.st)."
@@ -172,41 +175,34 @@ PBDefinition class >> _pyTypeNameOfAtom: anAtom
   name := (anAtom isKindOf: PBAtom) ifTrue: [anAtom class typeName] ifFalse: [anAtom class name asString].
   ^ (name subStrings: '.') last.
 
-PBDefinition >> _setKind: aSymbol value: aValue
-  "Runs once, on a fresh instance."
-  kind isNil ifFalse: [^ PBUserError signal: 'PBDefinition is immutable'].
-  kind := aSymbol.
-  value := aValue.
-  ^ self.
-
 "#data, #method or #descriptor."
 PBDefinition >> kind
-  ^ kind.
+  ^ _kind.
 
 "The canonical default (#data), the block (#method) or the descriptor (#descriptor)."
 PBDefinition >> value
-  ^ value.
+  ^ _value.
 
 PBDefinition >> isMethod
-  ^ kind == #method.
+  ^ _kind == #method.
 
 "Whether it is an intent (a method whose value is a PBIntent)."
 PBDefinition >> isIntent
-  ^ kind == #method and: [value isClassObject not and: [value isKindOf: PBIntent]].
+  ^ _kind == #method and: [_value isClassObject not and: [_value isKindOf: PBIntent]].
 
 "Whether it makes a semantic declaration (compose.py _semantic_extension): a descriptor or an intent."
 PBDefinition >> isSemantic
-  ^ kind == #descriptor or: [self isIntent].
+  ^ _kind == #descriptor or: [self isIntent].
 
 PBDefinition >> = other
-  ^ (other isKindOf: PBDefinition) and: [kind == other kind and: [value = other value]].
+  ^ (other isKindOf: PBDefinition) and: [_kind == other kind and: [_value = other value]].
 
 PBDefinition >> hash
-  ^ kind hash.
+  ^ _kind hash.
 
 PBDefinition >> printOn: aStream
-  aStream nextPutAll: 'PBDefinition('; print: kind.
-  kind == #data ifTrue: [aStream nextPutAll: ' '; print: value].
+  aStream nextPutAll: 'PBDefinition('; print: _kind.
+  _kind == #data ifTrue: [aStream nextPutAll: ' '; print: _value].
   aStream nextPut: $).
 
 "=== PBExtensionDeclaration ======================================================"
@@ -457,7 +453,11 @@ PBModuleDirectory >> names
 
 "=== PBChainLink ================================================================="
 
-Object subclass: #PBChainLink instanceVariableNames: 'registryName module position definitions qualname semantic'.
+"A link is a protoST value (Task 13c fix round 3, decision V-35): every session over a registry reads it. Its
+ definitions are a ValueSequence of { name. PBDefinition } ValueSequences and its semantic declarations their value
+ form (PBCatalogModel _valueTree:, PBValueItemMaps and ValueSequences at every depth); the readers answer fresh
+ Associations and a fresh PBItemMap copy, as before. The generated constructor is an engine selector."
+Object valueSubclass: #PBChainLink instanceVariableNames: '_registryName _module _position _definitions _qualname _semantic'.
 
 "The extension of aRegistryName declared by the module aModuleName, at aPosition (0 for the newest)
  in its chain, with the definitions anArray (name -> PBDefinition)."
@@ -467,62 +467,57 @@ PBChainLink class >> registryName: aRegistryName module: aModuleName position: a
 
 "As registryName:module:position:definitions:qualname:, with the semantic declarations aDictionary."
 PBChainLink class >> registryName: aRegistryName module: aModuleName position: anInteger definitions: anArray qualname: aQualname semantic: aDictionary
-  ^ self basicNew _setRegistryName: aRegistryName module: aModuleName position: anInteger
-    definitions: (anArray collect: [:each | each key -> each value]) qualname: aQualname semantic: (PBCatalogItems copy: aDictionary).
-
-PBChainLink >> _setRegistryName: aRegistryName module: aModuleName position: anInteger definitions: anArray qualname: aQualname semantic: aDictionary
-  "Runs once, on a fresh instance."
-  definitions isNil ifFalse: [^ PBUserError signal: 'PBChainLink is immutable'].
-  registryName := aRegistryName.
-  module := aModuleName.
-  position := anInteger.
-  definitions := anArray.
-  qualname := aQualname.
-  semantic := aDictionary.
-  ^ self.
+  ^ self _registryName: aRegistryName _module: aModuleName _position: anInteger
+    _definitions: (ValueSequence withAll: (anArray asArray collect: [:each | ValueSequence with: each key with: each value]))
+    _qualname: aQualname _semantic: (PBCatalogModel _valueTree: (PBCatalogItems copy: aDictionary)).
 
 PBChainLink >> registryName
-  ^ registryName.
+  ^ _registryName.
 
 "The registry module that declares it."
 PBChainLink >> module
-  ^ module.
+  ^ _module.
 
 "Its index in the chain of its registry name, 0 for the newest."
 PBChainLink >> position
-  ^ position.
+  ^ _position.
 
 "Its definitions in declaration order, a fresh Array of fresh name -> PBDefinition Associations."
 PBChainLink >> definitions
-  ^ definitions collect: [:each | each key -> each value].
+  ^ _definitions asArray collect: [:each | (each at: 1) -> (each at: 2)].
 
 "The PBDefinition of aName, or nil."
 PBChainLink >> definitionNamed: aName
-  definitions do: [:each | each key = aName ifTrue: [^ each value]].
+  _definitions do: [:each | (each at: 1) = aName ifTrue: [^ each at: 2]].
   ^ nil.
 
 PBChainLink >> qualname
-  ^ qualname.
+  ^ _qualname.
 
 "The semantic declarations of the extension (registry.py Extension.semantic), a fresh deep copy (PBCatalogItems copy:)."
 PBChainLink >> semantic
-  ^ PBCatalogItems copy: semantic.
+  ^ PBCatalogItems copy: _semantic.
 
 PBChainLink >> = other
   ^ (other isKindOf: PBChainLink)
-    and: [registryName = other registryName and: [module = other module and: [position = other position
-    and: [qualname = other qualname and: [definitions = other definitions and: [semantic = other semantic]]]]]].
+    and: [_registryName = other registryName and: [_module = other module and: [_position = other position
+    and: [_qualname = other qualname and: [self definitions = other definitions and: [self semantic = other semantic]]]]]].
 
 PBChainLink >> hash
-  ^ registryName hash bitXor: position hash.
+  ^ _registryName hash bitXor: _position hash.
 
 PBChainLink >> printOn: aStream
-  aStream nextPutAll: 'PBChainLink('; nextPutAll: (PBCodec _pyRepr: registryName); nextPutAll: ' of module ';
-    nextPutAll: (PBCodec _pyRepr: module); nextPutAll: ' at '; print: position; nextPut: $).
+  aStream nextPutAll: 'PBChainLink('; nextPutAll: (PBCodec _pyRepr: _registryName); nextPutAll: ' of module ';
+    nextPutAll: (PBCodec _pyRepr: _module); nextPutAll: ' at '; print: _position; nextPut: $).
 
 "=== PBRegistry =================================================================="
 
-Object subclass: #PBRegistry instanceVariableNames: 'key extensions names chains parents modules'.
+"A registry is a protoST value (values phases 1-3, Task 13c fix round 3, decision V-35): one registry is shared by
+ every session over a module list, so each field is a value fixed at birth: the load order, the extensions and the
+ registry names ValueSequences, the chains and parents ValueMaps of ValueSequences, and of each module its
+ dependencies (a ValueMap of ValueSequences) and its data directory (a ValueMap). The links are PBChainLinks, a
+ value class. A reflective write signals ModificationForbidden. The generated constructor is an engine selector."
+Object valueSubclass: #PBRegistry instanceVariableNames: '_key _extensions _names _chains _parents _depends _dataDirectories'.
 
 "The registry module and registry name base (registry.py BASE)."
 PBRegistry class >> base
@@ -748,8 +743,25 @@ PBRegistry class >> _assemble: anOrder modules: aDictionary
     (aDictionary at: moduleName) extensions do: [:item | extensions addLast: (placed at: item)]].
   cycle := self _cycle: names asArray edges: parents.
   cycle isNil ifFalse: [^ PBValidationError signal: 'Registry-name parent cycle: ' , (self _arrow: cycle)].
-  ^ self basicNew _setKey: anOrder extensions: extensions asArray names: names asArray
-    chains: chains parents: parents modules: aDictionary.
+  ^ self _key: (ValueSequence withAll: anOrder asArray) _extensions: (ValueSequence withAll: extensions asArray)
+    _names: (ValueSequence withAll: names asArray)
+    _chains: (self _valueMap: chains) _parents: (self _valueMap: parents)
+    _depends: (self _valueMap: (self _modules: aDictionary collect: [:m | m depends]))
+    _dataDirectories: (self _modules: aDictionary collect: [:m | m dataDirectory]) asValueMap.
+
+"aDictionary (name -> a list) as a ValueMap of ValueSequences."
+PBRegistry class >> _valueMap: aDictionary
+  | out |
+  out := Dictionary new.
+  aDictionary keysAndValuesDo: [:k :v | out at: k put: (ValueSequence withAll: v asArray)].
+  ^ out asValueMap.
+
+"A Dictionary of the module name -> aBlock's answer to its declaration, for every module of aDictionary."
+PBRegistry class >> _modules: aDictionary collect: aBlock
+  | out |
+  out := Dictionary new.
+  aDictionary keysAndValuesDo: [:k :v | out at: k put: (aBlock value: v)].
+  ^ out.
 
 "'a -> b -> a'."
 PBRegistry class >> _arrow: anArray
@@ -772,42 +784,31 @@ PBRegistry class >> _codePoints: aString notAfter: anotherString
     x = y ifFalse: [^ x < y]].
   ^ aString size <= anotherString size.
 
-PBRegistry >> _setKey: anOrder extensions: anArray names: aNames chains: aChains parents: aParents modules: aModules
-  "Runs once, on a fresh instance."
-  key isNil ifFalse: [^ PBUserError signal: 'PBRegistry is immutable'].
-  key := anOrder.
-  extensions := anArray.
-  names := aNames.
-  chains := aChains.
-  parents := aParents.
-  modules := aModules.
-  ^ self.
-
 "The module names in load order, a fresh Array."
 PBRegistry >> key
-  ^ key copy.
+  ^ _key asArray.
 
 "Every extension (PBChainLink) in load order: by module, then by declaration; a fresh Array."
 PBRegistry >> extensions
-  ^ extensions copy.
+  ^ _extensions asArray.
 
 "The extensions of aName, newest first (a fresh Array; empty for a name no module extends)."
 PBRegistry >> chainOf: aName
-  ^ (chains at: aName ifAbsent: [#()]) copy.
+  ^ (_chains at: aName ifAbsent: [#()]) asArray.
 
 "The registry-name parents of aName: the union of its extensions' parents in load order, each
  once, then base (R204); a name no module extends has base alone, or nothing in a registry without
  base, and base has none (Registry.parents_of)."
 PBRegistry >> parentsOf: aName
-  ^ (parents at: aName ifAbsent: [
-    ((key includes: PBRegistry base) and: [aName ~= PBRegistry base]) ifTrue: [{ PBRegistry base }] ifFalse: [#()]]) copy.
+  ^ (_parents at: aName ifAbsent: [
+    ((_key includes: PBRegistry base) and: [aName ~= PBRegistry base]) ifTrue: [{ PBRegistry base }] ifFalse: [#()]]) asArray.
 
 "The names of anArray (in the order given, each once) that no module of this registry extends."
 PBRegistry >> unknownNames: anArray
   | out |
   out := OrderedCollection new.
   anArray do: [:each |
-    ((chains includesKey: each) or: [out includes: each]) ifFalse: [out addLast: each]].
+    ((_chains includesKey: each) or: [out includes: each]) ifFalse: [out addLast: each]].
   ^ out asArray.
 
 "The definition names of this registry (in load order, each once) that aClass understands as a unary
@@ -816,7 +817,7 @@ PBRegistry >> unknownNames: anArray
 PBRegistry >> shadowedNamesFor: aClass
   | out |
   out := OrderedCollection new.
-  extensions do: [:link |
+  _extensions do: [:link |
     link definitions do: [:each |
       ((out includes: each key) not and: [(aClass canUnderstand: each key asSymbol)
         or: [aClass canUnderstand: (each key , ':') asSymbol]]) ifTrue: [out addLast: each key]]].
@@ -825,27 +826,27 @@ PBRegistry >> shadowedNamesFor: aClass
 "The dependencies the declaration of the module aModuleName declares (empty when the registry
  does not contain it), a fresh Array."
 PBRegistry >> dependsOf: aModuleName
-  ^ (modules at: aModuleName ifAbsent: [^ #()]) depends.
+  ^ (_depends at: aModuleName ifAbsent: [^ #()]) asArray.
 
 "The data directory of the module aModuleName (nil when it has none or the registry does not
  contain it)."
 PBRegistry >> dataDirectoryOf: aModuleName
-  ^ (modules at: aModuleName ifAbsent: [^ nil]) dataDirectory.
+  ^ _dataDirectories at: aModuleName ifAbsent: [nil].
 
 "Two registries are equal when every answer is: the load order, the extensions and the parents
  of every name, the dependencies and data directory of every module."
 PBRegistry >> = other
   (other isKindOf: PBRegistry) ifFalse: [^ false].
   self == other ifTrue: [^ true].
-  (key = other key and: [extensions = other extensions]) ifFalse: [^ false].
-  names do: [:each | (self parentsOf: each) = (other parentsOf: each) ifFalse: [^ false]].
-  key do: [:each |
+  (self key = other key and: [self extensions = other extensions]) ifFalse: [^ false].
+  _names do: [:each | (self parentsOf: each) = (other parentsOf: each) ifFalse: [^ false]].
+  _key do: [:each |
     ((self dependsOf: each) = (other dependsOf: each)
       and: [(self dataDirectoryOf: each) = (other dataDirectoryOf: each)]) ifFalse: [^ false]].
   ^ true.
 
 PBRegistry >> hash
-  ^ key hash.
+  ^ self key hash.
 
 PBRegistry >> printOn: aStream
-  aStream nextPutAll: 'PBRegistry('; nextPutAll: (PBCodec _pyRepr: key); nextPut: $).
+  aStream nextPutAll: 'PBRegistry('; nextPutAll: (PBCodec _pyRepr: self key); nextPut: $).

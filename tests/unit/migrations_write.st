@@ -118,12 +118,13 @@ features := ((tr getRootObject: PBStatements statementsRoot) items asArray
   collect: [:assoc | PBFormat featuresOf: (assoc value at: 'value')].
 c that: 'rc6 test_a_version_7_reader_refuses_a_space_with_a_migration: each Migration record carries semantic_evolution alone'
   is: (features asArray collect: [:f | f asArray]) equals: #(#('semantic_evolution') #('semantic_evolution')).
+"PBAtomPointer is a value class since Task 13c fix round 3: its fields are _segmentBytes and _offset."
 pointer := (tr getMutable: item name) pointer.
 envelope := MessagePack decodeOrdered: (space storage recordAt: pointer) last strictKeys: false.
 c that: 'rc6 test_the_writing_version_is_not_reachable_from_an_entity_version: an entity record''s envelope holds its type, oid, state and parents only, its pointer a segment and an offset'
   is: { (envelope associations collect: [:pair | pair key]) asArray allSatisfy: [:k | #('t' 'oid' 's' 'p') includes: k].
     PBAtomPointer instVarNames asArray }
-  equals: { true. #('segmentBytes' 'offset') }.
+  equals: { true. #('_segmentBytes' '_offset') }.
 tr abort.
 space close.
 c that: 'the space a migration was accepted in has a root of format version 8'

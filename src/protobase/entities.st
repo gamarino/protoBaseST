@@ -357,6 +357,43 @@ PBSchema class >> _sequenceValue: aValue
     ifFalse: [^ aValue].
   ^ ValueSequence withAll: (aValue asArray collect: [:each | self _sequenceValue: each]).
 
+"aValue, a part about to be kept under aKey, checked to be a value at every depth (Task 13c fix round 3, decision
+ V-35: the content of a shared cell is a value, never changed in place): nil, a Boolean, a number, a String or
+ Symbol, a Character, a ByteArray, a class, a ValueSequence, ValueMap or ValueSet of values, an instance of a value
+ class whose fields are values, or one of protoST's library values of the format (Decimal, CalendarDate, TimeOfDay,
+ DateTime, TimeSpan, UUID), which protoST 0.20.1 makes as ordinary objects that no protoBaseST code writes (V-35
+ records it). Anything else is PBUserError naming the key: a part that is not a value would be a writable path into
+ state every session over the schema reads. _part:ifAbsent: gives it the value form first (PBCatalogModel
+ _valueTree:: each Dictionary a PBValueItemMap, each Array or OrderedCollection a ValueSequence, at every depth).
+ It does so for a schema over a verified model (a PBValueItemMap, decision V-30), the only schema that is kept and
+ shared (PBSemanticSession >> _schema); a schema over a plain model (a pending catalog's) is built for one call of one
+ session, never kept, and its parts answer that model's own maps, as they did."
+PBSchema class >> _checkPart: aValue key: aKey
+  | stack |
+  stack := OrderedCollection with: aValue.
+  [stack isEmpty] whileFalse: [
+    | item |
+    item := stack removeLast.
+    (item isNil or: [item == true or: [item == false]]) ifFalse: [
+      (item isClassObject or: [item isNumber or: [item isString or: [(item isKindOf: Character)
+          or: [(item isKindOf: ByteArray) or: [PBSchema _isLibraryValue: item]]]]]) ifFalse: [
+        ((item isKindOf: ValueSequence) or: [item isKindOf: ValueSet])
+          ifTrue: [item do: [:each | stack addLast: each]]
+          ifFalse: [
+            (item isKindOf: ValueMap)
+              ifTrue: [item keysAndValuesDo: [:k :v | stack addLast: k; addLast: v]]
+              ifFalse: [
+                item class isValueClass ifFalse: [
+                  ^ PBUserError signal: 'A part of the schema (' , aKey printString , ') must be a value, not '
+                    , item class name].
+                1 to: item class allInstVarNames size do: [:i | stack addLast: (item instVarAt: i)]]]]]].
+  ^ aValue.
+
+"Whether anObject is one of protoST's library values of the format (see _checkPart:key:)."
+PBSchema class >> _isLibraryValue: anObject
+  ^ (anObject isKindOf: Decimal) or: [(anObject isKindOf: CalendarDate) or: [(anObject isKindOf: TimeOfDay)
+    or: [(anObject isKindOf: DateTime) or: [(anObject isKindOf: TimeSpan) or: [anObject isKindOf: UUID]]]]].
+
 "The part kept under aKey, else aBlock's value, kept (see the class comment). The block runs outside the swap, so a
  part that reads the catalog never holds anything while it computes; a lost swap re-reads the current map, and
  answers the winner's value when the winner kept this key, else retries its own install over the new map."
@@ -366,6 +403,7 @@ PBSchema >> _part: aKey ifAbsent: aBlock
   (current includesKey: aKey) ifTrue: [^ current at: aKey].
   value := aBlock value.
   value isNil ifTrue: [^ nil].
+  (model isKindOf: PBValueItemMap) ifTrue: [value := PBSchema _checkPart: (PBCatalogModel _valueTree: value) key: aKey].
   [_parts value: (current _with: aKey value: value) ifCurrent: current] whileFalse: [
     current := _parts value.
     (current includesKey: aKey) ifTrue: [^ current at: aKey]].

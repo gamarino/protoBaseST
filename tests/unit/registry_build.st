@@ -293,13 +293,13 @@ defs := link definitions.
 defs at: 1 put: defs first key -> (PBDefinition data: 'changed').
 (r key) at: 1 put: 'changed'.
 (r chainOf: 'reg.Partner') at: 1 put: nil.
+"Value classes since Task 13c fix round 3: a reflective write into either is refused."
 c that: 'PBRegistry and PBChainLink are immutable objects built once by class-side constructors'
   is: { (link definitionNamed: 'kind') value. r key. (r chainOf: 'reg.Partner') first == link.
         link respondsTo: #position:. r respondsTo: #key:.
-        errorOf value: [link _setRegistryName: 'x' module: 'x' position: 9 definitions: #() qualname: 'x' semantic: Dictionary new].
-        errorOf value: [r _setKey: #() extensions: #() names: #() chains: nil parents: nil modules: nil] }
-  equals: { 'partner'. #('base' 'reg_base'). true. false. false.
-            'PBUserError: PBChainLink is immutable'. 'PBUserError: PBRegistry is immutable' }.
+        [link instVarAt: 4 put: #(). 'written'] on: ModificationForbidden do: [:e | e return: 'refused'].
+        [r instVarAt: 1 put: #(). 'written'] on: ModificationForbidden do: [:e | e return: 'refused'] }
+  equals: { 'partner'. #('base' 'reg_base'). true. false. false. 'refused'. 'refused' }.
 
 "=== unknownNames:, dependsOf:, dataDirectoryOf:, shadowedNamesFor: ==============================="
 

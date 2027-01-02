@@ -38,14 +38,14 @@ space := [ | dir s |
   { s. s newDatabase: 'db'. dir }].
 reopen := [:aDir | PBObjectSpace storage: (PBFileStorage path: aDir pathString)].
 
-"test_handle_equality_hash_and_immutability (rc6 sets and deletes attributes: here the one writer of the
- name, _setCellName:, refuses a second write)"
+"test_handle_equality_hash_and_immutability (rc6 sets and deletes attributes: here a handle is a protoST value,
+ values phases 1-3 Task 13c fix round 3, and a reflective write into its name signals ModificationForbidden)"
 a := PBMutableObject name: 'acct'.
 b := PBMutableObject name: 'acct'.
 x := PBMutableObject name: 'other'.
 c that: 'rc6 test_handle_equality_hash_and_immutability' is: {
   a = b. a hash = b hash. a = x. a name. a = 'acct'. (Set withAll: { a. b. x }) size.
-  [a _setCellName: 'x'. 'changed'] on: PBUserError do: [:e | 'refused'].
+  [a instVarAt: 1 put: 'x'. 'changed'] on: ModificationForbidden do: [:e | 'refused'].
   ({ ''. nil. 3. #[120] } collect: [:bad |
     [PBMutableObject name: bad. 'accepted'] on: PBValidationError do: [:e | 'refused']]) asSet asArray.
   a printString includesSubstring: 'acct' }

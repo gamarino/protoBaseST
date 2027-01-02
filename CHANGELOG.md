@@ -7,6 +7,19 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **Task 13c fix round 3: shared cells hold values; the pointer, the handle and the registry are values** (V-35).
+  Round 2 left the content of a schema's parts cell an ordinary map over a Dictionary: a reflective write planted an
+  empty invariant list every session read, and another transaction committed a Customer with `credit_limit -5`.
+  `_PBNameMap` is a value class over a `ValueMap` now, each update a whole new map, and a shared schema's parts are
+  checked to be values before they are kept (the `migrationItems` part was an Array of `PBItemMap`s). `PBAtomPointer`
+  (a rewritten offset made another transaction read another root), `PBMutableObject` and `PBUnresolvedRef` are value
+  classes; `PBRegistry`, `PBChainLink` and `PBDefinition` too, the registry's fields value collections. Pinned by
+  `shared_cells_values.st` (red at `4df113e`). Visible: a host subclass of `PBMutableObject` is a `valueSubclass:`;
+  the `_set...:` initializers of these classes are gone. The bytes do not change. V-35 is corrected (it called the
+  schema closed) and records the shared-cell ruling, `PBFileStorage` under the native-resource exception, and
+  protoST's library values (`Decimal`, the calendar classes, `UUID`) that protoST 0.20.1 makes as ordinary objects.
+  Measured on protoST 0.20.1: create 5298 to 5028, update 1190 to 1080, commit 14490 to 14184 and between 738 to
+  648 entries per 10 commits (the 0.20.1 rows re-pinned; push-and-cache 25, trace-off 386.18).
 - **Task 13c fix round 2: the canonical containers and the schema refuse a reflective write** (V-33, V-34, V-35).
   `PBFrozenList`, `PBTuple` and `PBFrozenDict` were ordinary objects over Arrays: `(aStoredTree instVarAt: 1)`
   answered the Array every session over a version reads, a swap of its slots ran, and another transaction committed

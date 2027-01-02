@@ -322,7 +322,10 @@ Resolution through registry names is `PBResolution`'s (above).
 | `PBChainLink >> registryName`, `module`, `position`, `definitions`, `definitionNamed:`, `qualname`, `semantic` | One extension placed in a registry (`proto_db`'s `Extension`). `definitions` answers fresh `name -> PBDefinition` Associations; `definitionNamed:` answers a `PBDefinition` or `nil`; `semantic` a deep copy of the declaration's semantic declarations (`PBCatalogItems copy:`). |
 
 Every object above is immutable, built by its class-side constructor. Accessors answer copies of
-their Arrays. Every walk is iterative: the load order, the cycle search, the assembly and the
+their Arrays. A `PBRegistry`, its `PBChainLink`s and their `PBDefinition`s are protoST value classes (values
+phases 1-3, Task 13c fix round 3, decision V-35): one registry is shared by every session over a module list, so its
+fields are value collections (`ValueSequence`s and `ValueMap`s) fixed at birth and a reflective write signals
+`ModificationForbidden`; a registry keeps of each module its dependencies and data directory, not its declaration. Every walk is iterative: the load order, the cycle search, the assembly and the
 install plan.
 
 ### Registry modules (read side, 0.5.0)
@@ -884,7 +887,10 @@ the class. A host subclass of a mapped class is stored as its base value.
   `PBNotation describe:` answers `{'unknown': true}` / `{'no_value': true}`;
   `PBFormat featuresOfTag:state:hasParents:` answers `#('semantic_evolution')` for a record holding one.
 - `PBMissing default`; `PBAtomPointer` (`segment:offset:`, `segmentBytes`, `segmentHex`, `offset`,
-  `pythonText`); `PBUnresolvedRef` (`pointer:tag:`, `pointer`, `tag`).
+  `pythonText`); `PBUnresolvedRef` (`pointer:tag:`, `pointer`, `tag`). Both are value classes, as is
+  `PBMutableObject` (Task 13c fix round 3, V-35): a pointer is shared by every transaction that reads its atom, and a
+  reflective write into one signals `ModificationForbidden`. A host subclass of `PBMutableObject` is declared with
+  protoST's valueSubclass:.
 - `PBLegacyZoneDateTime`: a format-3 `["zone", key]` datetime, read lazily. `isLegacyZone` answers
   true (`DateTime >> isLegacyZone` answers false). It signals `PBNotSupportedError` whenever an
   answer needs the zone's offset. It is never written.
@@ -2360,7 +2366,9 @@ built, and a caller's write into one changed what the transaction enforced and c
 are values too: each `PBEndIndex` and element map is a value class, and the subtypes, aggregates, single ends,
 invariants, operands, keyed relationship ends and retirements are `ValueSequence`s and `ValueMap`s. A `PBSchema` is a
 value class itself (Task 13c fix round 2): its model, registry, retirements and closed aliases are fixed at birth, and
-its one mutable cell is the Atom of its computed parts, a derived field born with each schema.
+its one mutable cell is the Atom of its computed parts, a derived field born with each schema. What that cell holds
+is a value too (Task 13c fix round 3): a value-class name map over a `ValueMap`, each update a whole new map, and
+each part of a shared schema (one over a verified model) a value at every depth, checked before it is kept.
 
 | Message | Meaning |
 |---|---|

@@ -413,9 +413,9 @@ PBCodec class >> _canonicalLeaf: v
     ^ UUID fromBytes: (self _uuidBytes: v)].
   v == PBMissing default ifTrue: [^ v].
   (v isKindOf: PBMutableObject) ifTrue: [
-    self _checkUTF8: (self _field: 'cellName' of: v base: PBMutableObject).
+    self _checkUTF8: (self _field: '_cellName' of: v base: PBMutableObject).
     v class == PBMutableObject ifTrue: [^ v].
-    ^ PBMutableObject name: (self _field: 'cellName' of: v base: PBMutableObject)].
+    ^ PBMutableObject name: (self _field: '_cellName' of: v base: PBMutableObject)].
   "A PBValueItemMap (a map of a verified model, V-30) is refused as the PBItemMap it was before Task 13c."
   ((v isKindOf: Dictionary) or: [v isKindOf: PBValueItemMap]) ifTrue: [
     ^ self _refuse: v because: 'its order is unspecified, and the order is part of the bytes; use PBFrozenDict'].

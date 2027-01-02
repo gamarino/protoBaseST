@@ -4194,6 +4194,11 @@ classes: create goes from 6,109 to 5,298, update from 1,320 to 1,190, commit fro
 765 to 738 per 10 commits at about 30 customers (7,150 to 6,251, 1,320 to 1,190, 20,682 to 20,030 and 765 to 738 at
 about 210); begin, the pushes and the births keep their figure; push-and-cache goes from 27 to 26 entries per call,
 trace-off from 417.18 to 398.18 and second-session from 22 to 19. Which change saves which entries was not isolated.
+Task 13c fix round 3 (V-34, V-35) makes the content of the shared cells, the atom pointer, the handle and the registry
+values: create goes from 5,298 to 5,028, update from 1,190 to 1,080, commit from 14,490 to 14,184 and between from 738
+to 648 per 10 commits at about 30 customers (6,251 to 5,981, 1,190 to 1,080, 20,030 to 19,639 and 738 to 648 at about
+210); begin, the pushes and the births keep their figure; push-and-cache goes from 26 to 25 entries per call and
+trace-off from 398.18 to 386.18. Which change saves which entries was not isolated.
 
 #### Maintainer report: values, not mutables
 

@@ -153,66 +153,66 @@ Import from: 'protobase/binding'.
 "=== _PBNameMap, _PBWriteMap ==================================================="
 
 "A map from name to value, in first-insertion order, persistent. Adding a name
- answers a new map in O(log n) and leaves the receiver unchanged: the entries
- live in a protoST Dictionary, which is a wrapper over an immutable protoCore
- map, so copy shares the structure and at:put: on the copy path-copies one
- branch (LANGUAGE 9.10). The Dictionary is filled before the new map is made
- and never changed afterwards, nor ever answered (immutability by convention,
- as every value of this module). Each entry is { position. value }, so the
- order is rebuilt in O(n) when the map is walked or answered as a PBFrozenDict
- (review M5 of plan Task 13: a PBFrozenDict rebuilt on every insertion made n
- insertions cost O(n^2)). _PBWriteMap holds the root writes and the cell
- writes: a later write of a name replaces its value and keeps its place, as a
- Python dict does."
-Object subclass: #_PBNameMap instanceVariableNames: 'entries'.
+ answers a new map in O(log n) and leaves the receiver unchanged. It is a protoST
+ value (values phases 1-3, Task 13c fix round 3, decision V-35): its one field,
+ _entries, is a ValueMap from name to the ValueSequence { position. value }, fixed
+ at birth, so a map held in a shared cell (a schema's parts, a transaction's
+ bookkeeping) refuses a reflective write, and every publication into such a cell
+ is a whole new map. The order is rebuilt in O(n) when the map is walked or
+ answered as a PBFrozenDict (review M5 of plan Task 13: a PBFrozenDict rebuilt on
+ every insertion made n insertions cost O(n^2)). _PBWriteMap holds the root
+ writes and the cell writes: a later write of a name replaces its value and keeps
+ its place, as a Python dict does. The generated constructor _entries: and the
+ update with_entries: are engine selectors; initialize takes a Dictionary given to
+ either as its ValueMap (no copy)."
+Object valueSubclass: #_PBNameMap instanceVariableNames: '_entries'.
 
 _PBNameMap class >> empty
-  ^ self basicNew _setEntries: Dictionary new.
+  ^ self _entries: ValueMap new.
 
-_PBNameMap >> _setEntries: aDictionary
-  "Runs once, on a fresh instance."
-  entries isNil ifFalse: [^ PBUserError signal: self class name , ' is immutable'].
-  entries := aDictionary.
-  ^ self.
+_PBNameMap >> initialize
+  (_entries isKindOf: Dictionary) ifTrue: [_entries := _entries asValueMap].
+  (_entries isKindOf: ValueMap) ifFalse: [
+    PBUserError signal: 'A name map holds a ValueMap, not ' , _entries printString].
 
 _PBNameMap >> size
-  ^ entries size.
+  ^ _entries size.
 
 _PBNameMap >> isEmpty
-  ^ entries isEmpty.
+  ^ _entries isEmpty.
 
 _PBNameMap >> includesKey: aName
-  ^ entries includesKey: aName.
+  ^ _entries includesKey: aName.
 
 "The value of aName; an absent name signals KeyNotFound."
 _PBNameMap >> at: aName
-  ^ (entries at: aName) at: 2.
+  ^ (_entries at: aName) at: 2.
 
 "A map of the receiver's class that also maps aName to aValue: a new name
  goes last, a known one keeps its place."
 _PBNameMap >> _with: aName value: aValue
-  | copy |
-  copy := entries copy.
-  copy at: aName put: { (entries at: aName ifAbsent: [{ entries size + 1 }]) at: 1. aValue }.
-  ^ self class basicNew _setEntries: copy.
+  | entry position |
+  entry := _entries at: aName ifAbsent: [nil].
+  position := entry isNil ifTrue: [_entries size + 1] ifFalse: [entry at: 1].
+  ^ self with_entries: (_entries withAt: aName put: (ValueSequence with: position with: aValue)).
 
 "A map of the receiver's class without aName (the receiver when it lacks it): the other names keep their order."
 _PBNameMap >> _without: aName
   | copy position |
-  (entries includesKey: aName) ifFalse: [^ self].
+  (_entries includesKey: aName) ifFalse: [^ self].
   copy := Dictionary new.
   position := 0.
   self associations do: [:a |
     a key = aName ifFalse: [
       position := position + 1.
-      copy at: a key put: { position. a value }]].
-  ^ self class basicNew _setEntries: copy.
+      copy at: a key put: (ValueSequence with: position with: a value)]].
+  ^ self with_entries: copy asValueMap.
 
 "name -> value Associations, in first-insertion order."
 _PBNameMap >> associations
   | ordered |
-  ordered := Array new: entries size.
-  entries keysAndValuesDo: [:name :entry | ordered at: (entry at: 1) put: name -> (entry at: 2)].
+  ordered := Array new: _entries size.
+  _entries keysAndValuesDo: [:name :entry | ordered at: (entry at: 1) put: name -> (entry at: 2)].
   ^ ordered.
 
 "Evaluates aBlock with each name and its value, in first-insertion order."
@@ -224,7 +224,7 @@ _PBNameMap >> asFrozenDict
   ^ PBFrozenDict withAssociations: self associations.
 
 "The writes of a transaction: name -> the value written (or PBTxState removed)."
-_PBNameMap subclass: #_PBWriteMap.
+_PBNameMap valueSubclass: #_PBWriteMap.
 
 "A map that maps aName to aValue: last in order when aName is new, in its
  place otherwise."

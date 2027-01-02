@@ -354,7 +354,7 @@ PBNoValue _initializeDefault.
 
 "ProtoBase MutableObject, the value part: a handle naming a cell of the
  database's mutable table (@mut). get: and set:value: are in transactions.st."
-Object subclass: #PBMutableObject instanceVariableNames: 'cellName'.
+Object valueSubclass: #PBMutableObject instanceVariableNames: '_cellName'.
 
 "aName is a non-empty String; a Symbol is accepted and kept as its String,
  since a name is always a string on disk (Spec 4.4)."
@@ -364,33 +364,27 @@ PBMutableObject class >> name: aName
     ^ PBValidationError signal: 'A mutable name must be a non-empty String, not '
       , aName printString].
   text := aName isSymbol ifTrue: [aName asString] ifFalse: [aName].
-  ^ self basicNew _setCellName: text.
-
-PBMutableObject >> _setCellName: aString
-  "Runs once, on a fresh instance."
-  cellName isNil ifFalse: [^ PBUserError signal: 'PBMutableObject is immutable'].
-  cellName := aString.
-  ^ self.
+  ^ self _cellName: text.
 
 "The cell name."
 PBMutableObject >> name
-  ^ cellName.
+  ^ _cellName.
 
 PBMutableObject >> = anObject
   ^ (anObject isClassObject not and: [anObject class == PBMutableObject])
-    and: [cellName = anObject name].
+    and: [_cellName = anObject name].
 
 PBMutableObject >> hash
-  ^ cellName hash.
+  ^ _cellName hash.
 
 PBMutableObject >> printOn: aStream
-  aStream nextPutAll: 'PBMutableObject('; print: cellName; nextPut: $).
+  aStream nextPutAll: 'PBMutableObject('; print: _cellName; nextPut: $).
 
 "=== PBAtomPointer ==========================================================="
 
 "ProtoBase AtomPointer: where an atom's record is, as the 16 bytes of its
  segment's UUID (RFC 4122 order) and an offset >= 0."
-Object subclass: #PBAtomPointer instanceVariableNames: 'segmentBytes offset'.
+Object valueSubclass: #PBAtomPointer instanceVariableNames: '_segmentBytes _offset'.
 
 "aUUID is a UUID (anything answering bytes) or its 16 bytes as a ByteArray."
 PBAtomPointer class >> segment: aUUID offset: anInteger
@@ -404,32 +398,25 @@ PBAtomPointer class >> segment: aUUID offset: anInteger
   (anInteger isInteger and: [anInteger >= 0]) ifFalse: [
     ^ PBValidationError signal: 'PBAtomPointer: an offset >= 0 was expected, not '
       , anInteger printString].
-  ^ self basicNew _setSegmentBytes: bytes offset: anInteger.
-
-PBAtomPointer >> _setSegmentBytes: aByteArray offset: anInteger
-  "Runs once, on a fresh instance."
-  segmentBytes isNil ifFalse: [^ PBUserError signal: 'PBAtomPointer is immutable'].
-  segmentBytes := aByteArray.
-  offset := anInteger.
-  ^ self.
+  ^ self _segmentBytes: bytes _offset: anInteger.
 
 "The 16 segment bytes (a ByteArray, immutable in protoST)."
 PBAtomPointer >> segmentBytes
-  ^ segmentBytes.
+  ^ _segmentBytes.
 
 "The segment as 32 lowercase hexadecimal digits (uuid.hex)."
 PBAtomPointer >> segmentHex
-  ^ segmentBytes hex asLowercase.
+  ^ _segmentBytes hex asLowercase.
 
 PBAtomPointer >> offset
-  ^ offset.
+  ^ _offset.
 
 PBAtomPointer >> = anObject
   ^ (anObject isClassObject not and: [anObject class == PBAtomPointer])
-    and: [offset = anObject offset and: [segmentBytes = anObject segmentBytes]].
+    and: [_offset = anObject offset and: [_segmentBytes = anObject segmentBytes]].
 
 PBAtomPointer >> hash
-  ^ (segmentBytes hash bitXor: offset hash) \\ 1073741824.
+  ^ (_segmentBytes hash bitXor: _offset hash) \\ 1073741824.
 
 "The pointer as ProtoBase prints it (the repr of its AtomPointer dataclass),
  for the messages that quote it word for word:
@@ -439,18 +426,18 @@ PBAtomPointer >> pythonText
   h := self segmentHex.
   ^ 'AtomPointer(segment=UUID(''' , (h copyFrom: 1 to: 8) , '-' , (h copyFrom: 9 to: 12) , '-'
     , (h copyFrom: 13 to: 16) , '-' , (h copyFrom: 17 to: 20) , '-' , (h copyFrom: 21 to: 32)
-    , '''), offset=' , offset printString , ')'.
+    , '''), offset=' , _offset printString , ')'.
 
 PBAtomPointer >> printOn: aStream
   aStream nextPutAll: 'PBAtomPointer('; nextPutAll: self segmentHex;
-    nextPutAll: ', '; print: offset; nextPut: $).
+    nextPutAll: ', '; print: _offset; nextPut: $).
 
 "=== PBUnresolvedRef ========================================================="
 
 "A @ref decoded with no resolver: the pointer and the type tag as read (an
  alias Integer or a type name). It encodes back to the same @ref, with the type
  in its canonical spelling (PBCodec, PBTypeRegistry writerTag:)."
-Object subclass: #PBUnresolvedRef instanceVariableNames: 'pointer tag'.
+Object valueSubclass: #PBUnresolvedRef instanceVariableNames: '_pointer _tag'.
 
 PBUnresolvedRef class >> pointer: aPBAtomPointer tag: aTag
   (aPBAtomPointer isKindOf: PBAtomPointer) ifFalse: [
@@ -459,20 +446,13 @@ PBUnresolvedRef class >> pointer: aPBAtomPointer tag: aTag
   ((aTag isInteger and: [aTag >= 0]) or: [aTag isString and: [aTag isSymbol not and: [aTag isEmpty not]]])
     ifFalse: [^ PBValidationError signal: 'PBUnresolvedRef: a type alias or name was expected, not '
       , aTag printString].
-  ^ self basicNew _setPointer: aPBAtomPointer tag: aTag.
-
-PBUnresolvedRef >> _setPointer: aPBAtomPointer tag: aTag
-  "Runs once, on a fresh instance."
-  pointer isNil ifFalse: [^ PBUserError signal: 'PBUnresolvedRef is immutable'].
-  pointer := aPBAtomPointer.
-  tag := aTag.
-  ^ self.
+  ^ self _pointer: aPBAtomPointer _tag: aTag.
 
 PBUnresolvedRef >> pointer
-  ^ pointer.
+  ^ _pointer.
 
 PBUnresolvedRef >> tag
-  ^ tag.
+  ^ _tag.
 
 "A reference to an atom, for PBCodec."
 PBUnresolvedRef >> isPBReference
@@ -482,10 +462,10 @@ PBUnresolvedRef >> isPBReference
  pointer and by the type their tags name, which needs the alias table."
 
 PBUnresolvedRef >> hash
-  ^ pointer hash.
+  ^ _pointer hash.
 
 PBUnresolvedRef >> printOn: aStream
-  aStream nextPutAll: 'PBUnresolvedRef('; print: pointer; nextPutAll: ', '; print: tag; nextPut: $).
+  aStream nextPutAll: 'PBUnresolvedRef('; print: _pointer; nextPutAll: ', '; print: _tag; nextPut: $).
 
 "=== PBLegacyZoneDateTime ===================================================="
 

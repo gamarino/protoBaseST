@@ -41,9 +41,6 @@ PBUndeclared class>>_initializeDefault
 PBUnknown class>>_initializeDefault
 PBNoValue class>>_initializeDefault
 PBVectorMath class>>_initializeKernel
-PBMutableObject>>_setCellName:
-PBAtomPointer>>_setSegmentBytes:offset:
-PBUnresolvedRef>>_setPointer:tag:
 PBZoneKeys class>>_initializeKeys
 PBTypeRegistry class>>_initializeRegistry
 PBFormat class>>_initializeTables
@@ -80,7 +77,6 @@ PBUnit>>_setKind:root:key:index:
 PBReadLog>>_setWholeToken:entries:fine:whole:ranges:next:
 PBOrderKey class>>_initializeInfinities
 _PBLoadResolver>>_setStorage:chain:
-_PBNameMap>>_setEntries:
 _PBPlace>>_setPointer:storage:
 PBPublisher>>_setSpace:
 PBCommitEntry>>_setTransaction:name:willRetry:caller:deadline:candidate:
@@ -215,12 +211,9 @@ PBResolved>>_setValue:position:kind:module:registryName:
 PBResolved>>_setDescriptor:record:registry:implicit:
 PBReadContext>>_setImplicit:source:periods:migrated:
 PBCall>>_setSelector:arguments:
-PBDefinition>>_setKind:value:
 PBExtensionDeclaration>>_setRegistryName:parents:definitions:qualname:semantic:
 PBModuleDeclaration>>_setName:depends:extensions:dataDirectory:source:
 PBModuleDirectory>>_setDeclarations:
-PBChainLink>>_setRegistryName:module:position:definitions:qualname:semantic:
-PBRegistry>>_setKey:extensions:names:chains:parents:modules:
 PBExtensionMethod>>_setExtension:selector:block:where:
 PBObjectView>>_setRecord:reader:registry:running:invoked:caller:context:
 PBObjectView>>_publishReturned
@@ -345,3 +338,4 @@ PBFrozenDict>>initialize
 PBOrderKey>>initialize
 PBMapKeyIndex>>initialize
 PBSchema>>initialize
+_PBNameMap>>initialize

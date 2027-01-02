@@ -31,7 +31,8 @@ CountingStorage >> loadAt: aPointer expecting: aTag
   ^ PBAtomEnvelope tag: aTag oid: (ByteArray new: 16) state: (PBFrozenDict withAssociations: #()).
 CountingStorage >> loadAt: aPointer expecting: aTag within: aChain
   ^ self loadAt: aPointer expecting: aTag.
-PBMutableObject subclass: #SpecialHandle.
+"A host subclass of a handle: PBMutableObject is a value class (Task 13c fix round 3), so it is a valueSubclass:."
+PBMutableObject valueSubclass: #SpecialHandle.
 
 | c u v kinds storage pointer stub token e copy space base db a b t mk caught |
 c := Check new.

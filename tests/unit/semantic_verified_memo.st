@@ -126,10 +126,11 @@ c that: 'a session keeps its migration items, equal to a fresh decode'
   equals: #(true true true).
 shared := memoReader schema.
 oracle := OracleSchemaBuild schemaOf: memoSession model: memoSession _verified.
-c that: 'the shared schema equals the pre-change build: model, registry, retirements, closed aliases, items; another session that read the model reads its items'
+c that: 'the shared schema equals the pre-change build: model, registry, retirements, closed aliases, items (compared plain: a shared part is a value since Task 13c fix round 3); another session that read the model reads its items'
   is: { shared model == oracle model. shared registry == oracle registry.
     (shared instVarAt: 3) = (oracle instVarAt: 3). (shared instVarAt: 4) = (oracle instVarAt: 4).
-    (shared _part: 'migrationItems' ifAbsent: [nil]) = (OracleSchemaBuild items: memoSession).
+    (PBCatalogItems plain: (shared _part: 'migrationItems' ifAbsent: [nil]))
+      = (PBCatalogItems plain: (OracleSchemaBuild items: memoSession)).
     ([:session | session _verified. session _migrationItems] value: s9 semanticSession)
       == (shared _part: 'migrationItems' ifAbsent: [nil]).
     registries schemaAt: k9 }
@@ -139,8 +140,8 @@ types := ((memoSession _verified at: 'entities') keys asArray) sorted: [:a :b | 
 other := s9 semanticSession.
 other _verified.
 c that: 'each type''s migrations equal the pre-change computation, and a second session reads the same values'
-  is: { types allSatisfy: [:t | (memoSession _migrationsOf: t model: shared model)
-      = (OracleSchemaBuild migrationsOf: t session: memoSession model: shared model)].
+  is: { types allSatisfy: [:t | (PBCatalogItems plain: (memoSession _migrationsOf: t model: shared model))
+      = (PBCatalogItems plain: (OracleSchemaBuild migrationsOf: t session: memoSession model: shared model))].
     types allSatisfy: [:t | (other _migrationsOf: t model: shared model) == (memoSession _migrationsOf: t model: shared model)].
     (memoSession _migrationsOf: 'erp.Product' model: shared model) notEmpty }
   equals: #(true true true).

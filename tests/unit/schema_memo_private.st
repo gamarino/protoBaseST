@@ -60,11 +60,11 @@ space := PBObjectSpace storage: (PBFileStorage path: tree , '/space').
      (later schema currentName: 'acme.sales.Customer' name: 'name') }
    equals: #('name' 'name').
  session := db newTransaction semanticSession.
- c that: 'the migrations of a type the catalog does not describe are computed and kept nowhere; a catalog type''s are kept'
+ c that: 'the migrations of a type the catalog does not describe are computed and kept nowhere; a catalog type''s are kept (as a ValueSequence, Task 13c fix round 3)'
    is: { (PBEntityReader on: session) schema == s1.
      session _migrationsOf: 'acme.sales.NoSuchType' model: model1.
      (s1 _part: 'migrations acme.sales.NoSuchType' ifAbsent: [nil]) isNil.
-     session _migrationsOf: 'acme.sales.Customer' model: model1.
+     (session _migrationsOf: 'acme.sales.Customer' model: model1) asArray.
      (s1 _part: 'migrations acme.sales.Customer' ifAbsent: [nil]) notNil }
    equals: #(true #() true #() true)]
   ensure: [space close].
