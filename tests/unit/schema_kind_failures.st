@@ -22,7 +22,7 @@ PBSchema >> _kindOf: aNode type: aTypeName active: anActive periods: isPeriods
 
 | c schema caught |
 c := Check new.
-schema := PBSchema basicNew.
+schema := PBSchema model: nil registry: nil _retiredBy: nil _closed: nil.
 c that: 'the failures rc6 reads as None answer nil'
   is: (#('mnu' 'key' 'index' 'type') collect: [:each | schema termKind: each type: 'x'])
   equals: #(nil nil nil nil).

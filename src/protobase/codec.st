@@ -238,14 +238,14 @@ PBCodec class >> valueDepth: aValue
     ((PBAtom _isAtom: v) not and: [v isClassObject not and: [v isKindOf: _PBSequence]])
       ifTrue: [
         d := d + ((v isKindOf: PBTuple) ifTrue: [2] ifFalse: [1]).
-        items := self _field: 'items' of: v base: _PBSequence]
+        items := self _field: '_items' of: v base: _PBSequence]
       ifFalse: [((PBAtom _isAtom: v) not and: [v isClassObject not and: [v isKindOf: PBFrozenDict]])
         ifTrue: [
-          (self _field: 'keys' of: v base: PBFrozenDict) isEmpty
+          (self _field: '_keys' of: v base: PBFrozenDict) isEmpty
             ifTrue: [d := d + 2]
             ifFalse: [
               d := d + 3.
-              items := (self _field: 'keys' of: v base: PBFrozenDict) , (self _field: 'values' of: v base: PBFrozenDict)]]
+              items := (self _field: '_keys' of: v base: PBFrozenDict) , (self _field: '_values' of: v base: PBFrozenDict)]]
         ifFalse: [d := d + (self _leafContainers: v)]].
     d > best ifTrue: [best := d].
     items isNil ifFalse: [1 to: items size do: [:i | stack addLast: (items at: i) -> d]]].
@@ -318,18 +318,18 @@ PBCodec class >> _canonicalOpen: v depth: d on: aStack
     d + 2 > self maxValueDepth ifTrue: [^ self _tooDeep].
     ^ checked].
   v isClassObject ifFalse: [
-    (v isKindOf: PBTuple) ifTrue: [kind := #tuple. inner := d + 2. items := self _field: 'items' of: v base: _PBSequence].
+    (v isKindOf: PBTuple) ifTrue: [kind := #tuple. inner := d + 2. items := self _field: '_items' of: v base: _PBSequence].
     (kind isNil and: [v isKindOf: PBFrozenList]) ifTrue: [
-      kind := #list. inner := d + 1. items := self _field: 'items' of: v base: _PBSequence].
+      kind := #list. inner := d + 1. items := self _field: '_items' of: v base: _PBSequence].
     "A ValueSequence (a list of a verified model, decision V-30) is the list an Array is: a caller that stores a
      list it read from the model stores what it stored when the model's lists were Arrays."
     (kind isNil and: [(v isKindOf: Array) or: [(v isKindOf: OrderedCollection) or: [v isKindOf: ValueSequence]]]) ifTrue: [
       kind := #array. inner := d + 1. items := v asArray].
     (kind isNil and: [v isKindOf: PBFrozenDict]) ifTrue: [
       kind := #map.
-      inner := (self _field: 'keys' of: v base: PBFrozenDict) isEmpty ifTrue: [d + 2] ifFalse: [d + 3].
-      items := self _interleave: (self _field: 'keys' of: v base: PBFrozenDict)
-        with: (self _field: 'values' of: v base: PBFrozenDict)]].
+      inner := (self _field: '_keys' of: v base: PBFrozenDict) isEmpty ifTrue: [d + 2] ifFalse: [d + 3].
+      items := self _interleave: (self _field: '_keys' of: v base: PBFrozenDict)
+        with: (self _field: '_values' of: v base: PBFrozenDict)]].
   kind isNil ifTrue: [
     (self _isAbsence: v) ifTrue: [
       d > 0 ifTrue: [^ PBValidationError signal: (self _absenceError: v)].
@@ -662,11 +662,11 @@ PBCodec class >> _wireOpen: v ref: aBlock on: aStack
   (PBAtom _isAtom: v) ifTrue: [^ aBlock value: v].
   (v isKindOf: _PBSequence) ifTrue: [
     frame := _PBValueFrame kind: ((v isKindOf: PBTuple) ifTrue: [#tuple] ifFalse: [#list])
-      source: v items: (self _field: 'items' of: v base: _PBSequence) depth: 0].
+      source: v items: (self _field: '_items' of: v base: _PBSequence) depth: 0].
   (v isKindOf: PBFrozenDict) ifTrue: [
     frame := _PBValueFrame kind: #map source: v
-      items: (self _interleave: (self _field: 'keys' of: v base: PBFrozenDict)
-        with: (self _field: 'values' of: v base: PBFrozenDict))
+      items: (self _interleave: (self _field: '_keys' of: v base: PBFrozenDict)
+        with: (self _field: '_values' of: v base: PBFrozenDict))
       depth: 0].
   frame isNil ifTrue: [^ self _wireLeaf: v ref: aBlock].
   aStack isNil ifFalse: [aStack addLast: frame].

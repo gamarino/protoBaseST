@@ -864,6 +864,14 @@ the class. A host subclass of a mapped class is stored as its base value.
   `keysAndValuesDo:`, `associations`, `asArray`, `=`, `hash`.
 - `PBFrozenDict`: `withAssociations:`, `size`, `at:`, `at:ifAbsent:`, `includesKey:`, `do:`,
   `keysAndValuesDo:`, `keys`, `associations`, `=` (ignores order, as Python's dict equality).
+- The three are protoST value classes (values phases 1-3, Task 13c fix round 2), and so are the key index of a
+  `PBFrozenDict` (`PBMapKeyIndex`) and the map-key ids it keeps (`PBOrderKey`, `PBIdentityKey`): a reflective write
+  (the kernel's instVarNamed:put: and instVarAt:put:) signals `ModificationForbidden`, and what a field holds is a value too (the
+  items, keys and values are `ValueSequence`s, the index's ids a `ValueMap` whose list ids are `ValueSequence`s).
+  `asArray`, `keys` and `associations` answer fresh Arrays; `copy` answers the value itself. The generated
+  constructors and updates (_items:, _keys:_values:_index:) are private; a birth turns an Array or an
+  OrderedCollection it is given into a `ValueSequence`. The slots an atom keeps, and the values of a record the
+  atom cache keeps, are the state's `ValueSequence` too.
 - `PBUnknown default` (the value exists and is not known) and `PBNoValue default` (it is known not to exist):
   singletons, ranks 16 and 17 of the order (`MISSING < nil < ... < a mutable handle < UNKNOWN < NO_VALUE`),
   payload 0, each equal only to itself; wire forms `{"@unknown": 0}` and `{"@novalue": 0}`. They are read as the
@@ -2350,7 +2358,9 @@ decodes to (a `PBFrozenList`, `PBTuple` or `PBFrozenDict`, which have no writer)
 transaction's pending model alike (Task 13c fix round 1: a pending model's trees were the Arrays the declarations
 built, and a caller's write into one changed what the transaction enforced and committed). The schema's own parts
 are values too: each `PBEndIndex` and element map is a value class, and the subtypes, aggregates, single ends,
-invariants, operands, keyed relationship ends and retirements are `ValueSequence`s and `ValueMap`s.
+invariants, operands, keyed relationship ends and retirements are `ValueSequence`s and `ValueMap`s. A `PBSchema` is a
+value class itself (Task 13c fix round 2): its model, registry, retirements and closed aliases are fixed at birth, and
+its one mutable cell is the Atom of its computed parts, a derived field born with each schema.
 
 | Message | Meaning |
 |---|---|

@@ -7,6 +7,19 @@
 Fewer entries in protoCore's global mutable table per commit, with the same stored bytes and behaviour
 ([design](docs/superpowers/specs/2026-12-30-values-phase-1-3-design.md)). Entries are per task, newest first.
 
+- **Task 13c fix round 2: the canonical containers and the schema refuse a reflective write** (V-33, V-34, V-35).
+  `PBFrozenList`, `PBTuple` and `PBFrozenDict` were ordinary objects over Arrays: `(aStoredTree instVarAt: 1)`
+  answered the Array every session over a version reads, a swap of its slots ran, and another transaction committed
+  a Customer with `credit_limit -5` that the stored invariant refuses. They are value classes now, over
+  `ValueSequence`s, and so are a map's key index (`PBMapKeyIndex`, over a `ValueMap`) and its ids (`PBOrderKey`,
+  `PBIdentityKey`). `PBSchema` is a value class: its fields are fixed at birth and its parts Atom, its one mutable
+  cell, is born with each schema. Pinned by `frozen_values_reflection.st` (red at `f427549`) and
+  `schema_parts_forms.st`. The bytes do not change (27 interop byte checks). Visible: a record state's values, an
+  atom's slots and the values the atom cache keeps are `ValueSequence`s, not Arrays; the containers' fields are
+  `_items`, `_keys`, `_values`, `_index`; `PBSchema basicNew` and `PBFrozenDict basicNew` are refused (a value class
+  is made by its constructor). Measured on protoST 0.20.1: create 6109 to 5298, update 1320 to 1190, commit 15026
+  to 14490 and between 765 to 738 entries per 10 commits (the 0.20.1 rows re-pinned). The setup backoff of
+  `cluster_counted_set_faults.st` is seeded by the schedule.
 - **Task 13c fix round 1: no mutable in the shared schema or in a pending model** (V-25, V-26, V-27, V-33). A
   transaction's pending model held its expression trees as the Arrays its declarations built, so a caller's
   `at:put:` into the tree `verifiedModelOf:` answered changed what the transaction enforced: a Customer that breaks

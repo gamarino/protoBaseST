@@ -9,33 +9,24 @@
 Import from: 'protobase'.
 Import from: 'protobase/modules/acme_sales'.
 Import from: 'probe_common'.
+Import from: 'births_values'.
 
-Object subclass: #Births classVariableNames: 'Counts Phase'.
-Births class >> reset
-  Counts := Dictionary new.
-Births class >> phase: aString
-  Phase := aString.
-Births class >> note: aName
-  | k |
-  Counts isNil ifTrue: [^ self].
-  k := Phase , ' ' , aName.
-  Counts at: k put: (Counts at: k ifAbsent: [0]) + 1.
-Births class >> counts
-  ^ Counts.
-
-"Copies of the constructors' bodies, with a count first."
+"Copies of the constructors' bodies, with a count first. The canonical containers are value classes since values
+ phases 1-3 Task 13c fix round 2: their generated constructors cannot be redefined, so a birth is counted in the
+ pre-birth initialize of each concrete class (PBFrozenList, PBTuple, PBFrozenDict), which runs once per birth after
+ the inherited one, with the same labels as the private initialisers counted before."
 PBAtom >> _installSlots: anArray memo: aMemo
   Births note: 'atom ' , self class name.
   memo isNil ifFalse: [^ PBUserError signal: 'PBAtom: the state is installed once'].
   memo := aMemo.
-  slots := anArray.
+  slots := anArray isNil ifTrue: [nil] ifFalse: [anArray asValueSequence].
   ^ self.
 
 PBKeyNode >> _installSlots: anArray memo: aMemo orderKey: anOrderKey
   Births note: 'atom ' , self class name.
   memo isNil ifFalse: [^ PBUserError signal: 'PBAtom: the state is installed once'].
   memo := aMemo.
-  slots := anArray.
+  slots := anArray isNil ifTrue: [nil] ifFalse: [anArray asValueSequence].
   orderKey := anOrderKey.
   ^ self.
 
@@ -70,20 +61,6 @@ PBAtomEnvelope >> _setTag: aTag oid: aByteArray state: aState slots: anArray siz
   slots := anArray.
   size := anInteger.
   parents := aTuple.
-  ^ self.
-
-PBFrozenDict >> _setKeys: aKeyArray values: aValueArray index: aPBMapKeyIndex
-  Births note: 'PBFrozenDict'.
-  keys isNil ifFalse: [^ PBUserError signal: 'PBFrozenDict is immutable'].
-  keys := aKeyArray.
-  values := aValueArray.
-  index := aPBMapKeyIndex.
-  ^ self.
-
-_PBSequence >> _setItems: anArray
-  Births note: self class name.
-  items isNil ifFalse: [^ PBUserError signal: self class name , ' is immutable'].
-  items := anArray.
   ^ self.
 
 PBFileStorage subclass: #CountingStorage.

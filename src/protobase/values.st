@@ -14,11 +14,18 @@ The containers and handles of ProtoBase's canonical values (format spec,
   PBUnresolvedRef  a @ref decoded without a resolver; it encodes back to the @ref,
                    with the type in its canonical spelling
 
-Every value is immutable (Spec decision 3): a class-side constructor copies its
-arguments and calls a private initialiser once; no other method assigns an
-instance variable, and no accessor answers internal state that a caller could
-change (associations and asArray answer fresh copies). The constructors are
-shallow: PBCodec canonical: is what freezes a whole tree.
+Every value is immutable (Spec decision 3). PBFrozenList, PBTuple and PBFrozenDict
+are protoST value classes (Task 13c fix round 2): each field is fixed at birth, a
+reflective write (instVarNamed:put:, instVarAt:put:) signals ModificationForbidden,
+and the storage a field holds is itself a value: the items, keys and values are
+ValueSequences and the key index a value class over a ValueMap, so what reflection
+reads cannot be written either (a stored model's trees are read by every session
+over its version). A birth's initialize turns an Array or an OrderedCollection
+given to the generated constructor or to a generated with_x: into a
+ValueSequence (asValueSequence shares the snapshot, no element is copied), so no
+route makes one over a writable collection. associations and asArray answer
+fresh Arrays. The constructors are shallow: PBCodec canonical: is what freezes a
+whole tree.
 
 Keys. A PBFrozenDict's keys follow the map-key rule of the format (keys.st,
 PBMapKeyIndex): true, 1, 1.0 and Decimal 1.00 are one key, so a map holding
@@ -61,93 +68,105 @@ _PBItems class >> offsetWindow
 
 "=== the two sequence kinds ================================================="
 
-"The shared protocol of PBFrozenList and PBTuple: an Array that is never
- exposed, 1-based as Smalltalk's collections."
-Object subclass: #_PBSequence instanceVariableNames: 'items'.
+"The shared protocol of PBFrozenList and PBTuple: a ValueSequence of the items,
+ 1-based as Smalltalk's collections. The generated constructor _items: and update
+ with_items: are private (the engine's constructors are withAll: and
+ _trustedOn:); initialize makes any collection they are given a ValueSequence."
+Object valueSubclass: #_PBSequence instanceVariableNames: '_items'.
 
-"A copy of aSequence as an Array: an Array, an OrderedCollection, a
- PBFrozenList or a PBTuple."
+_PBSequence >> initialize
+  _items := _items asValueSequence.
+
+"A sequence of aSequence's items: an Array, an OrderedCollection, a PBFrozenList
+ or a PBTuple. An Array or an OrderedCollection is taken as asValueSequence
+ takes it (its snapshot, not a copy of each item; a later write into it never
+ reaches the new sequence)."
 _PBSequence class >> withAll: aSequence
-  | copy |
-  (aSequence isKindOf: _PBSequence)
-    ifTrue: [copy := aSequence asArray]
-    ifFalse: [
-      ((aSequence isKindOf: Array) or: [aSequence isKindOf: OrderedCollection])
-        ifFalse: [^ PBValidationError signal: self name , ' withAll: an Array, an OrderedCollection, a PBFrozenList or a PBTuple was expected, not a '
-          , aSequence class name].
-      copy := Array new: aSequence size.
-      1 to: aSequence size do: [:i | copy at: i put: (aSequence at: i)]].
-  ^ self basicNew _setItems: copy.
-
-_PBSequence >> _setItems: anArray
-  "Runs once, on a fresh instance."
-  items isNil ifFalse: [^ PBUserError signal: self class name , ' is immutable'].
-  items := anArray.
-  ^ self.
+  (aSequence isKindOf: _PBSequence) ifTrue: [^ self _items: aSequence _items].
+  ((aSequence isKindOf: Array) or: [aSequence isKindOf: OrderedCollection])
+    ifFalse: [^ PBValidationError signal: self name , ' withAll: an Array, an OrderedCollection, a PBFrozenList or a PBTuple was expected, not a '
+      , aSequence class name].
+  ^ self _items: aSequence.
 
 _PBSequence >> size
-  ^ items size.
+  ^ _items size.
 
 _PBSequence >> isEmpty
-  ^ items isEmpty.
+  ^ _items isEmpty.
 
 _PBSequence >> notEmpty
-  ^ items notEmpty.
+  ^ _items notEmpty.
 
 "The item at anInteger, 1-based; out of range signals SubscriptOutOfBounds."
 _PBSequence >> at: anInteger
-  ^ items at: anInteger.
+  ^ _items at: anInteger.
 
 _PBSequence >> do: aBlock
-  items do: aBlock.
+  _items do: aBlock.
 
 "aBlock receives the 1-based index and the item."
 _PBSequence >> keysAndValuesDo: aBlock
-  1 to: items size do: [:i | aBlock value: i value: (items at: i)].
+  1 to: _items size do: [:i | aBlock value: i value: (_items at: i)].
 
 "index -> item Associations, fresh on each call."
 _PBSequence >> associations
-  ^ (1 to: items size) asArray collect: [:i | i -> (items at: i)].
+  ^ (1 to: _items size) asArray collect: [:i | i -> (_items at: i)].
 
 "A fresh Array of the items: changing it changes nothing here."
 _PBSequence >> asArray
-  ^ items copy.
+  ^ _items asArray.
 
 _PBSequence >> = anObject
   (anObject isClassObject not and: [anObject class == self class]) ifFalse: [^ false].
-  anObject size = items size ifFalse: [^ false].
-  1 to: items size do: [:i | (_PBItems same: (items at: i) as: (anObject at: i)) ifFalse: [^ false]].
+  anObject size = _items size ifFalse: [^ false].
+  1 to: _items size do: [:i | (_PBItems same: (_items at: i) as: (anObject at: i)) ifFalse: [^ false]].
   ^ true.
 
 _PBSequence >> hash
-  ^ (self class name hash bitXor: items size) \\ 1073741824.
+  ^ (self class name hash bitXor: _items size) \\ 1073741824.
 
 _PBSequence >> printOn: aStream
   aStream nextPutAll: self class name; nextPut: $(.
-  items doWithIndex: [:each :i |
+  _items doWithIndex: [:each :i |
     i > 1 ifTrue: [aStream nextPutAll: ', '].
     aStream print: each].
   aStream nextPut: $).
 
 "ProtoBase FrozenList: the list kind, read back from every msgpack array. It
  is not orderable and cannot be a map key."
-_PBSequence subclass: #PBFrozenList.
+_PBSequence valueSubclass: #PBFrozenList.
 
 "A Python tuple: the tuple kind (@tup). Orderable when its items are."
-_PBSequence subclass: #PBTuple.
+_PBSequence valueSubclass: #PBTuple.
 
-"A sequence (a PBTuple or a PBFrozenList) holding anArray itself, not a copy
- (withAll: copies): the private constructor for a caller that made anArray
- fresh (a brace, or the decoder's own wire Array, PBCodec fromWireValue:) and
- never touches it again."
+"A sequence (a PBTuple or a PBFrozenList) over anArray's snapshot, not an item
+ by item copy (withAll: copies): the private constructor for a caller that made
+ anArray fresh (a brace, or the decoder's own wire Array, PBCodec
+ fromWireValue:). The sequence holds anArray asValueSequence, so a later write
+ into anArray never reaches it."
 _PBSequence class >> _trustedOn: anArray
-  ^ self basicNew _setItems: anArray.
+  ^ self _items: anArray.
 
 "=== PBFrozenDict ============================================================"
 
 "ProtoBase FrozenDict: the map kind (@map). Insertion order is kept and is
- part of the value's bytes; = ignores it, as Python's dict equality does."
-Object subclass: #PBFrozenDict instanceVariableNames: 'keys values index'.
+ part of the value's bytes; = ignores it, as Python's dict equality does. The
+ keys and the values are ValueSequences and the index a PBMapKeyIndex (a value
+ class): initialize makes an Array or an OrderedCollection of keys or values a
+ ValueSequence and refuses an index that is not a PBMapKeyIndex. The generated
+ constructor _keys:_values:_index: and updates with_keys:, with_values:,
+ with_index: are private; the engine's constructors are withAssociations: and
+ _keys:index:values:."
+Object valueSubclass: #PBFrozenDict instanceVariableNames: '_keys _values _index'.
+
+PBFrozenDict >> initialize
+  _keys := _keys asValueSequence.
+  _values := _values asValueSequence.
+  (_index isKindOf: PBMapKeyIndex) ifFalse: [
+    ^ PBValidationError signal: 'PBFrozenDict: its key index is a PBMapKeyIndex, not a ' , _index class name].
+  _keys size = _values size ifFalse: [
+    ^ PBValidationError signal: 'PBFrozenDict: ' , _keys size printString , ' keys and '
+      , _values size printString , ' values'].
 
 "anArray holds Associations, in insertion order. Two keys that conflict under
  the map-key rule (keys.st, PBMapKeyIndex: true, 1, 1.0 and Decimal 1.00 are
@@ -170,7 +189,7 @@ PBFrozenDict class >> withAssociations: anArray
         , each class name].
     ks at: i put: each key.
     vs at: i put: each value].
-  ^ self basicNew _setKeys: ks values: vs index: (PBMapKeyIndex on: ks).
+  ^ self _keys: ks _values: vs _index: (PBMapKeyIndex on: ks).
 
 "A map of the keys aKeyArray, filed by aPBMapKeyIndex (PBMapKeyIndex on:
  aKeyArray, which the caller built once and shares between maps of the same
@@ -179,33 +198,25 @@ PBFrozenDict class >> _keys: aKeyArray index: aPBMapKeyIndex values: aValueArray
   aKeyArray size = aValueArray size ifFalse: [
     ^ PBValidationError signal: 'PBFrozenDict: ' , aKeyArray size printString , ' keys and '
       , aValueArray size printString , ' values'].
-  ^ self basicNew _setKeys: aKeyArray values: aValueArray index: aPBMapKeyIndex.
-
-PBFrozenDict >> _setKeys: aKeyArray values: aValueArray index: aPBMapKeyIndex
-  "Runs once, on a fresh instance."
-  keys isNil ifFalse: [^ PBUserError signal: 'PBFrozenDict is immutable'].
-  keys := aKeyArray.
-  values := aValueArray.
-  index := aPBMapKeyIndex.
-  ^ self.
+  ^ self _keys: aKeyArray _values: aValueArray _index: aPBMapKeyIndex.
 
 "A map of the receiver's keys (and their index) with the values anArray, in
  order."
 PBFrozenDict >> _withValues: anArray
-  ^ self class _keys: keys index: index values: anArray.
+  ^ self class _keys: _keys index: _index values: anArray.
 
 PBFrozenDict >> size
-  ^ keys size.
+  ^ _keys size.
 
 PBFrozenDict >> isEmpty
-  ^ keys isEmpty.
+  ^ _keys isEmpty.
 
 PBFrozenDict >> notEmpty
-  ^ keys notEmpty.
+  ^ _keys notEmpty.
 
 "The position of aKey under the map-key rule (1.0 finds the key 1), or 0."
 PBFrozenDict >> _indexOfKey: aKey
-  ^ index indexOf: aKey.
+  ^ _index indexOf: aKey.
 
 "The value at aKey; an absent key signals KeyNotFound."
 PBFrozenDict >> at: aKey
@@ -216,65 +227,63 @@ PBFrozenDict >> at: aKey ifAbsent: aBlock
   | i |
   i := self _indexOfKey: aKey.
   i = 0 ifTrue: [^ aBlock value].
-  ^ values at: i.
+  ^ _values at: i.
 
 "The value at position anIndex (1-based, from _indexOfKey:)."
 PBFrozenDict >> _valueAt: anIndex
-  ^ values at: anIndex.
+  ^ _values at: anIndex.
 
-"The values Array itself when the keys are anArray's elements, in order (the
- identical Array or an equal one), else nil. For the record shapes
- (_PBRecordShape), which keep it as a record's slots: never to be changed."
-PBFrozenDict >> _valuesIfKeys: anArray
-  keys == anArray ifTrue: [^ values].
-  keys = anArray ifTrue: [^ values].
-  ^ nil.
+"The values, the ValueSequence itself, when the keys are aSequence's elements,
+ in order (the identical ValueSequence, or an equal sequence of another class),
+ else nil. For the record shapes (_PBRecordShape), which keep it as a record's
+ slots. The generated reader _values answers it too (a storage that changes a
+ value makes an Array of its own first: PBFileStorage >> _pbOwnValues:)."
+PBFrozenDict >> _valuesIfKeys: aSequence
+  _keys == aSequence ifTrue: [^ _values].
+  _keys size = aSequence size ifFalse: [^ nil].
+  1 to: _keys size do: [:i | (_keys at: i) = (aSequence at: i) ifFalse: [^ nil]].
+  ^ _values.
 
-"The values Array itself, in order: never to be changed (a storage copies it
- before it changes a value: PBFileStorage >> _pbOwnValues:)."
-PBFrozenDict >> _values
-  ^ values.
-
-"Whether the keys are anArray itself (a state built on a shared key Array)."
-PBFrozenDict >> _hasKeys: anArray
-  ^ keys == anArray.
+"Whether the keys are aSequence itself (a state built on a shared key sequence)."
+PBFrozenDict >> _hasKeys: aSequence
+  ^ _keys == aSequence.
 
 PBFrozenDict >> includesKey: aKey
   ^ (self _indexOfKey: aKey) > 0.
 
 "The values, in insertion order."
 PBFrozenDict >> do: aBlock
-  values do: aBlock.
+  _values do: aBlock.
 
 "aBlock receives each key and its value, in insertion order."
 PBFrozenDict >> keysAndValuesDo: aBlock
-  1 to: keys size do: [:i | aBlock value: (keys at: i) value: (values at: i)].
+  1 to: _keys size do: [:i | aBlock value: (_keys at: i) value: (_values at: i)].
 
 "The keys, in insertion order (a fresh Array)."
 PBFrozenDict >> keys
-  ^ keys copy.
+  ^ _keys asArray.
 
 "key -> value Associations in insertion order, fresh on each call."
 PBFrozenDict >> associations
-  ^ (1 to: keys size) asArray collect: [:i | (keys at: i) -> (values at: i)].
+  ^ (1 to: _keys size) asArray collect: [:i | (_keys at: i) -> (_values at: i)].
 
 PBFrozenDict >> = anObject
   (anObject isClassObject not and: [anObject class == PBFrozenDict]) ifFalse: [^ false].
-  anObject size = keys size ifFalse: [^ false].
-  1 to: keys size do: [:i |
+  anObject size = _keys size ifFalse: [^ false].
+  1 to: _keys size do: [:i |
     | other |
-    other := anObject at: (keys at: i) ifAbsent: [^ false].
-    (_PBItems same: (values at: i) as: other) ifFalse: [^ false]].
+    other := anObject at: (_keys at: i) ifAbsent: [^ false].
+    (_PBItems same: (_values at: i) as: other) ifFalse: [^ false]].
   ^ true.
 
 PBFrozenDict >> hash
-  ^ ('PBFrozenDict' hash bitXor: keys size) \\ 1073741824.
+  ^ ('PBFrozenDict' hash bitXor: _keys size) \\ 1073741824.
 
 PBFrozenDict >> printOn: aStream
   aStream nextPutAll: 'PBFrozenDict('.
-  1 to: keys size do: [:i |
+  1 to: _keys size do: [:i |
     i > 1 ifTrue: [aStream nextPutAll: ', '].
-    aStream print: (keys at: i); nextPutAll: '->'; print: (values at: i)].
+    aStream print: (_keys at: i); nextPutAll: '->'; print: (_values at: i)].
   aStream nextPut: $).
 
 "=== PBMissing ==============================================================="

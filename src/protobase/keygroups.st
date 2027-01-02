@@ -183,7 +183,7 @@ PBMemberKeys class >> _tupleRank
  every order key's, so it compares above any of them. It is a bound, never the key of a value,
  so it is built past PBOrderKey rank:payload:, which admits the ranks of values only."
 PBMemberKeys class >> _aboveEveryRank
-  ^ PBOrderKey basicNew _setRank: (PBKeys orderKey: PBMissing default) rank + 1000 payload: 0.
+  ^ PBOrderKey _rank: (PBKeys orderKey: PBMissing default) rank + 1000 _payload: 0.
 
 "=== nesting depth ============================================================
 

@@ -268,7 +268,7 @@ PBKeyNode >> _publishOrderKey: anOrderKey
 PBKeyNode >> _installSlots: anArray memo: aMemo orderKey: anOrderKey
   memo isNil ifFalse: [^ PBUserError signal: 'PBAtom: the state is installed once'].
   memo := aMemo.
-  slots := anArray.
+  slots := anArray isNil ifTrue: [nil] ifFalse: [anArray asValueSequence].
   orderKey := anOrderKey.
   ^ self.
 
@@ -567,7 +567,7 @@ PBKeyNode >> _copyWithSlots: anArray
   cls := self class.
   own size > anArray size ifFalse: [^ cls _unsavedWithSlots: anArray orderKey: self orderKey].
   shape := cls _recordShape.
-  all := anArray , (own copyFrom: anArray size + 1 to: own size).
+  all := (anArray asArray , (own copyFrom: anArray size + 1 to: own size) asArray) asValueSequence.
   carried := shape stateOfSlots: anArray carrying: self _state.
   ^ (cls basicNew _setOid: nil pointer: nil storage: nil)
     _installSlots: all memo: (cls _memoOfState: carried slots: all tag: nil shape: shape) orderKey: self orderKey.

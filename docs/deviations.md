@@ -4189,6 +4189,11 @@ Task 13c fix round 1 (V-27, V-34) makes the schema's parts and element maps valu
 and update from 1,330 to 1,320 per 10 commits at about 30 customers (7,170 to 7,150 and 1,330 to 1,320 at about
 210); the other phases, the pushes, the births and every site keep their figure. A count with only `entities.st`
 taken back to its Task 13d form gives the old figures back, one with only `PBEndIndex`'s file taken back does not.
+Task 13c fix round 2 (V-34, V-35) makes the canonical containers, their key index and ids, and the schema value
+classes: create goes from 6,109 to 5,298, update from 1,320 to 1,190, commit from 15,026 to 14,490 and between from
+765 to 738 per 10 commits at about 30 customers (7,150 to 6,251, 1,320 to 1,190, 20,682 to 20,030 and 765 to 738 at
+about 210); begin, the pushes and the births keep their figure; push-and-cache goes from 27 to 26 entries per call,
+trace-off from 417.18 to 398.18 and second-session from 22 to 19. Which change saves which entries was not isolated.
 
 #### Maintainer report: values, not mutables
 

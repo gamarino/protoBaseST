@@ -138,7 +138,8 @@ base deleteAll.
   entry := (st instVarNamed: 'atomCache') entryAt: ptr class: PBCountedKeyNode.
   c that: 'a save caches the record' isTrue: entry notNil.
   c that: 'the cache keeps what the atom keeps: its oid' is: (entry at: 3) equals: fresh oid.
-  c that: 'and its slots, no envelope' isTrue: ((entry at: 4) class == Array and: [(entry at: 4) = fresh _slots]).
+  "The slots are the state's values, a ValueSequence since values phases 1-3 Task 13c fix round 2 (an Array before)."
+  c that: 'and its slots, no envelope' isTrue: ((entry at: 4) class == ValueSequence and: [(entry at: 4) = fresh _slots]).
   cached := PBCountedKeyNode unloadedAt: ptr storage: st.
   c that: 'a stub of a cached record reads its key' is: cached key equals: 6.
   c that: 'a stub loaded from the cache keeps only its slots' isTrue: (keeps value: cached).

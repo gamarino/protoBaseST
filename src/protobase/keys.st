@@ -144,8 +144,18 @@ _PBValueFrame class >> fold: aValue children: aChildrenBlock leaf: aLeafBlock no
 "=== PBOrderKey ==============================================================="
 
 "An order key: a rank (0 to 17) and a payload of that rank. Keys compare by
- rank, then by payload; = and hash agree, and hash never hashes a Decimal."
-Object subclass: #PBOrderKey instanceVariableNames: 'rank payload' classVariableNames: 'PosInf NegInf'.
+ rank, then by payload; = and hash agree, and hash never hashes a Decimal. A
+ value class (Task 13c fix round 2): an order key is a map key's id in the index
+ of a PBFrozenDict and the key of a stored tree's node, so a reflective write
+ into one is refused; a tuple's payload, its items' order keys, is a
+ ValueSequence (initialize makes an Array one). The generated constructor
+ _rank:_payload: does not check the rank (rank:payload: does; the rank bounds of
+ the key-group index are fractions)."
+Object valueSubclass: #PBOrderKey instanceVariableNames: '_rank _payload' classVariableNames: 'PosInf NegInf'.
+
+PBOrderKey >> initialize
+  ((_payload isKindOf: Array) or: [_payload isKindOf: OrderedCollection]) ifTrue: [
+    _payload := _payload asValueSequence].
 
 "The rank-3 payloads of the two infinities, made once when the module loads:
  private objects compared with ==, never Symbols (a short Symbol is the equal
@@ -164,29 +174,19 @@ PBOrderKey class >> negInf
 PBOrderKey class >> rank: anInteger payload: anObject
   ((anInteger isInteger) and: [anInteger between: 0 and: 17]) ifFalse: [
     ^ PBValidationError signal: 'PBOrderKey: a rank from 0 to 17 was expected, not ' , anInteger printString].
-  ^ self basicNew _setRank: anInteger payload: anObject.
-
-PBOrderKey >> _setRank: anInteger payload: anObject
-  "Runs once, on a fresh instance."
-  rank isNil ifFalse: [^ PBUserError signal: 'PBOrderKey is immutable'].
-  rank := anInteger.
-  payload := anObject.
-  ^ self.
+  ^ self _rank: anInteger _payload: anObject.
 
 PBOrderKey >> rank
-  ^ rank.
+  ^ _rank.
 
 "The payload (a tuple's is a fresh Array of the items' order keys)."
 PBOrderKey >> payload
-  ^ rank = 13 ifTrue: [payload copy] ifFalse: [payload].
-
-PBOrderKey >> _payload
-  ^ payload.
+  ^ _rank = 13 ifTrue: [_payload asArray] ifFalse: [_payload].
 
 "-1, 0 or 1."
 PBOrderKey >> compareWith: other
-  rank = other rank ifFalse: [^ rank < other rank ifTrue: [-1] ifFalse: [1]].
-  ^ PBKeys _comparePayload: payload with: other _payload rank: rank.
+  _rank = other rank ifFalse: [^ _rank < other rank ifTrue: [-1] ifFalse: [1]].
+  ^ PBKeys _comparePayload: _payload with: other _payload rank: _rank.
 
 PBOrderKey >> < other
   ^ (self compareWith: other) < 0.
@@ -208,11 +208,11 @@ PBOrderKey >> = anObject
  so 1, 1.0 and Decimal 1.00 agree, and a huge decimal costs a modular power."
 PBOrderKey >> hash
   | h |
-  rank = 3 ifTrue: [
-    h := payload == PosInf ifTrue: [314159] ifFalse: [
-      payload == NegInf ifTrue: [314158] ifFalse: [PBKeys residue: payload]].
-    ^ (h bitXor: rank) \\ 1073741824].
-  rank = 13 ifTrue: [
+  _rank = 3 ifTrue: [
+    h := _payload == PosInf ifTrue: [314159] ifFalse: [
+      _payload == NegInf ifTrue: [314158] ifFalse: [PBKeys residue: _payload]].
+    ^ (h bitXor: _rank) \\ 1073741824].
+  _rank = 13 ifTrue: [
     "A tuple's key hashes its items' hashes, folded with an explicit stack."
     ^ _PBValueFrame fold: self
       children: [:k | k rank = 13 ifTrue: [k _payload] ifFalse: [nil]]
@@ -224,10 +224,10 @@ PBOrderKey >> hash
   "A rank bound (PBKeyGroupIndex class >> _rankBoundsOf:, a rank between two integers) hashes its doubled rank
    truncated (3.5 gives 7), a value's rank as itself: the two may collide (7 is also a value's rank), and = tells
    them apart."
-  ^ (payload hash bitXor: (rank isInteger ifTrue: [rank] ifFalse: [(rank * 2) truncated])) \\ 1073741824.
+  ^ (_payload hash bitXor: (_rank isInteger ifTrue: [_rank] ifFalse: [(_rank * 2) truncated])) \\ 1073741824.
 
 PBOrderKey >> printOn: aStream
-  aStream nextPutAll: 'PBOrderKey('; print: rank; nextPutAll: ', '; print: payload; nextPut: $).
+  aStream nextPutAll: 'PBOrderKey('; print: _rank; nextPutAll: ', '; print: _payload; nextPut: $).
 
 "=== PBKeys ==================================================================="
 
@@ -788,26 +788,18 @@ PBKeys class >> _undecidable: aLegacy and: other
 "=== PBIdentityKey ============================================================"
 
 "The id of a key identified by identity (a NaN, when read): = is ==, hash is
- the identity hash."
-Object subclass: #PBIdentityKey instanceVariableNames: 'object'.
+ the identity hash. A value class (Task 13c fix round 2), as every id a
+ PBMapKeyIndex keeps; the generated reader _object answers the object."
+Object valueSubclass: #PBIdentityKey instanceVariableNames: '_object'.
 
 PBIdentityKey class >> on: anObject
-  ^ self basicNew _setObject: anObject.
-
-PBIdentityKey >> _setObject: anObject
-  "Runs once, on a fresh instance."
-  object isNil ifFalse: [^ PBUserError signal: 'PBIdentityKey is immutable'].
-  object := anObject.
-  ^ self.
-
-PBIdentityKey >> _object
-  ^ object.
+  ^ self _object: anObject.
 
 PBIdentityKey >> = anObject
-  ^ (anObject isClassObject not and: [anObject class == PBIdentityKey]) and: [object == anObject _object].
+  ^ (anObject isClassObject not and: [anObject class == PBIdentityKey]) and: [_object == anObject _object].
 
 PBIdentityKey >> hash
-  ^ object identityHash.
+  ^ _object identityHash.
 
 "=== PBMapKeyIndex ============================================================"
 
@@ -824,8 +816,19 @@ PBIdentityKey >> hash
  for each the next one of another zone. A lookup then checks only its probe:
  a probe holding no such datetime needs no check (the keys were proved
  pairwise decidable when the map was built), and a probe holding one is placed
- by binary search. Never exposed, never changed after it is built."
-Object subclass: #PBMapKeyIndex instanceVariableNames: 'ids zoned'.
+ by binary search. Never exposed. A value class (Task 13c fix round 2): the ids
+ are a ValueMap whose keys are values (a String, a value-class order or
+ identity key, a ValueSequence for an id that is a list: _idOf: answers the
+ same form for a probe), and the zoned columns ValueMaps of ValueSequences, so
+ nothing a reflective read reaches can be written. initialize makes a
+ Dictionary of ids a ValueMap; the generated constructor _ids:_zoned: is
+ private (on: is the builder)."
+Object valueSubclass: #PBMapKeyIndex instanceVariableNames: '_ids _zoned'.
+
+PBMapKeyIndex >> initialize
+  (_ids isKindOf: Dictionary) ifTrue: [_ids := _ids asValueMap].
+  (_ids isKindOf: ValueMap) ifFalse: [
+    ^ PBValidationError signal: 'PBMapKeyIndex: its ids are a ValueMap, not a ' , _ids class name].
 
 PBMapKeyIndex class >> on: aKeyArray
   | ids plain |
@@ -843,7 +846,7 @@ PBMapKeyIndex class >> on: aKeyArray
     id := self _idOf: k.
     (ids includesKey: id) ifTrue: [^ self _twice: k as: (aKeyArray at: (ids at: id))].
     ids at: id put: i].
-  ^ self basicNew _setIds: ids zoned: (plain ifTrue: [nil] ifFalse: [self _zonedColumnsOf: aKeyArray]).
+  ^ self _ids: ids _zoned: (plain ifTrue: [nil] ifFalse: [self _zonedColumnsOf: aKeyArray]).
 
 "Whether k is a String that is not a Symbol: the attribute names of every
  record state, the most common map."
@@ -862,7 +865,19 @@ PBMapKeyIndex class >> _isPlainString: k
  map of plain String keys also skips those checks and has no zoned columns."
 PBMapKeyIndex class >> _idOf: k
   (self _isPlainString: k) ifTrue: [^ k].
-  ^ PBKeys _keyId: k mode: #read.
+  ^ self _valueId: (PBKeys _keyId: k mode: #read).
+
+"anId as the index keeps it: a list id (an Array or an OrderedCollection, a
+ tuple's { 'tuple' } and its items' ids) a ValueSequence of its items' value
+ ids, at any depth; any other id (a String, a value-class key, a number) as it
+ is."
+PBMapKeyIndex class >> _valueId: anId
+  | out |
+  anId isClassObject ifTrue: [^ anId].
+  ((anId isKindOf: Array) or: [anId isKindOf: OrderedCollection]) ifFalse: [^ anId].
+  out := ValueSequence new.
+  anId do: [:each | out := out copyWith: (self _valueId: each)].
+  ^ out.
 
 PBMapKeyIndex class >> _twice: aKey as: anEarlierKey
   | text earlier |
@@ -887,12 +902,13 @@ PBMapKeyIndex class >> _zonedColumnsOf: aKeyArray
       byPath := groups at: (PBKeys _keyId: k mode: #coarse) ifAbsentPut: [Dictionary new].
       paths do: [:path | (byPath at: path ifAbsentPut: [OrderedCollection new]) add: (PBKeys _at: path in: k)]]].
   groups isEmpty ifTrue: [^ nil].
-  out := Dictionary new.
+  out := ValueMap new.
   groups keysAndValuesDo: [:id :byPath |
     | columns |
-    columns := Dictionary new.
-    byPath keysAndValuesDo: [:path :datetimes | columns at: path put: (self _columnOf: datetimes)].
-    out at: id put: columns].
+    columns := ValueMap new.
+    byPath keysAndValuesDo: [:path :datetimes |
+      columns := columns withAt: (self _valueId: path) put: (self _columnOf: datetimes)].
+    out := out withAt: (self _valueId: id) put: columns].
   ^ out.
 
 PBMapKeyIndex class >> _columnOf: aCollection
@@ -906,15 +922,10 @@ PBMapKeyIndex class >> _columnOf: aCollection
   n - 1 to: 1 by: -1 do: [:i |
     next at: i put: (((legacy at: i + 1) zone = (legacy at: i) zone)
       ifTrue: [next at: i + 1] ifFalse: [i + 1])].
-  ^ { aware. aware collect: [:each | each utcOrdinalMicroseconds].
-      legacy. legacy collect: [:each | each localOrdinalMicroseconds]. next }.
-
-PBMapKeyIndex >> _setIds: aDictionary zoned: aZonedOrNil
-  "Runs once, on a fresh instance."
-  ids isNil ifFalse: [^ PBUserError signal: 'PBMapKeyIndex is immutable'].
-  ids := aDictionary.
-  zoned := aZonedOrNil.
-  ^ self.
+  ^ ValueSequence withAll: {
+      aware asValueSequence. (aware collect: [:each | each utcOrdinalMicroseconds]) asValueSequence.
+      legacy asValueSequence. (legacy collect: [:each | each localOrdinalMicroseconds]) asValueSequence.
+      next asValueSequence }.
 
 "The position of aKey (1-based), or 0. A lookup that needs a zone's offsets
  to answer signals PBNotSupportedError."
@@ -922,8 +933,8 @@ PBMapKeyIndex >> indexOf: aKey
   "ifAbsent: nil (nil value is nil) creates no block: this runs on every
    attribute read."
   | i |
-  zoned isNil ifFalse: [self _checkProbe: aKey].
-  i := ids at: (PBMapKeyIndex _idOf: aKey) ifAbsent: nil.
+  _zoned isNil ifFalse: [self _checkProbe: aKey].
+  i := _ids at: (PBMapKeyIndex _idOf: aKey) ifAbsent: nil.
   ^ i isNil ifTrue: [0] ifFalse: [i].
 
 "Signals PBNotSupportedError when aKey and a key of the map could conflict
@@ -933,10 +944,10 @@ PBMapKeyIndex >> _checkProbe: aKey
   (PBKeys _holdsZoned: aKey) ifFalse: [^ self].
   paths := PBKeys _zonedPathsOf: aKey prefix: #().
   paths isEmpty ifTrue: [^ self].
-  columns := zoned at: (PBKeys _keyId: aKey mode: #coarse) ifAbsent: [^ self].
+  columns := _zoned at: (PBMapKeyIndex _valueId: (PBKeys _keyId: aKey mode: #coarse)) ifAbsent: [^ self].
   paths do: [:path |
     | column |
-    column := columns at: path ifAbsent: [nil].
+    column := columns at: (PBMapKeyIndex _valueId: path) ifAbsent: [nil].
     column isNil ifFalse: [self _check: (PBKeys _at: path in: aKey) against: column]].
 
 PBMapKeyIndex >> _check: aDateTime against: aColumn

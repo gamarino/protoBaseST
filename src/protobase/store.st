@@ -615,6 +615,11 @@ Array >> _pbCachedEnvelopeOf: aClass oid: anOid weight: anInteger in: aStorage
   ^ PBAtomEnvelope basicNew _setTag: nil oid: anOid
     state: (aClass _recordShape _pbStateOver: (aStorage _pbOwnValues: self)) slots: nil size: anInteger.
 
+"The values of a record kept as slots are a state's values, a ValueSequence (Task 13c fix round 2), as an Array's."
+ValueSequence >> _pbCachedEnvelopeOf: aClass oid: anOid weight: anInteger in: aStorage
+  ^ PBAtomEnvelope basicNew _setTag: nil oid: anOid
+    state: (aClass _recordShape _pbStateOver: (aStorage _pbOwnValues: self)) slots: nil size: anInteger.
+
 "anArray, values of a record whose state holds no reference inside a
  container, with a new stub of this storage for each reference: a copy that
  shares every value but the stubs, which belong to the one load that answers
@@ -628,7 +633,9 @@ PBFileStorage >> _pbOwnValues: anArray
     | v |
     v := anArray at: i.
     v _pbReferenceKind = 1 ifTrue: [
-      values isNil ifTrue: [values := anArray copy].
+      "A state's values are a ValueSequence (Task 13c fix round 2): the new stubs go into an Array of this load's
+       own, which the state it makes takes as a ValueSequence."
+      values isNil ifTrue: [values := anArray asArray copy].
       values at: i put: (v _pbStubIn: self)]].
   values isNil ifTrue: [^ anArray].
   ^ values.

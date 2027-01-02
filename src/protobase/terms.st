@@ -343,7 +343,7 @@ PBTerm class >> _isPair: anObject
 PBTerm class >> _orderKeyOrNil: aKey
   "An Integer's key is built directly: it is what PBKeys _orderKeyLeaf: builds for one, which never
    signals, without the handler and the fold."
-  (aKey isClassObject not and: [aKey isInteger]) ifTrue: [^ PBOrderKey basicNew _setRank: 3 payload: aKey].
+  (aKey isClassObject not and: [aKey isInteger]) ifTrue: [^ PBOrderKey _rank: 3 _payload: aKey].
   ^ [PBKeys orderKey: aKey] on: PBValidationError do: [:e | e return: nil].
 
 "Python's bool(aValue): nil, false, PBMissing, a zero number (a NaN is true), an empty String,

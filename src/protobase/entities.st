@@ -147,7 +147,8 @@ PBEntityRecord class >> _initializeFieldIndexes
 
 PBEntityRecord _initializeFieldIndexes.
 PBOpaqueAtom subclass: #PBStoredEntityRecord.
-Object subclass: #PBSchema instanceVariableNames: 'model registry retiredBy closed parts'
+Object valueSubclass: #PBSchema instanceVariableNames: 'model registry _retiredBy _closed'
+  derivedNames: '_parts'
   classVariableNames: 'NoPairs'.
 Object valueSubclass: #_PBElementMap instanceVariableNames: 'members named aliased retired moved'.
 Object subclass: #PBEntityReader instanceVariableNames: 'session'.
@@ -315,19 +316,28 @@ PBSchema class >> on: aVerifiedModel registry: aRegistry retiredBy: aDictionary
 "closed: the { type. alias } pairs whose rename is complete (rc6 Schema's closed, session.py _closed_aliases): an
  alias a write refuses (writtenName:name:where:)."
 PBSchema class >> on: aVerifiedModel registry: aRegistry retiredBy: aDictionary closed: anArray
-  ^ self basicNew _setModel: aVerifiedModel registry: aRegistry retiredBy: aDictionary closed: anArray.
+  ^ self model: aVerifiedModel registry: aRegistry _retiredBy: aDictionary _closed: anArray.
 
-PBSchema >> _setModel: aModel registry: aRegistry retiredBy: aDictionary closed: anArray
-  "Runs once, on a fresh instance."
-  model isNil ifFalse: [^ PBUserError signal: 'PBSchema is immutable'].
-  model := aModel.
-  registry := aRegistry.
-  retiredBy := self class _retiredValue: aDictionary.
-  closed := ValueSequence withAll: (anArray asArray collect: [:pair | ValueSequence withAll: pair asArray]).
-  "The parts computed on first use (_part:ifAbsent:): an Atom over an immutable String -> part map, the one
-   mutable cell of a schema, born once per schema (a C site: the schema is shared across threads)."
-  parts := Atom on: _PBNameMap empty.
-  ^ self.
+"A schema is a value class (Task 13c fix round 2): its model, registry, retirements and closed aliases are fixed at
+ birth and a reflective write into any field (instVarNamed:put:, instVarAt:put:) signals ModificationForbidden.
+ initialize keeps the retirements as a ValueMap keyed by ValueSequences and the closed aliases as a ValueSequence of
+ pairs, whatever the constructor or a generated update was given. _parts is a derived field: the parts computed on
+ first use (_part:ifAbsent:), an Atom over an immutable String -> part map, the one mutable cell of a schema (a
+ cross-thread compare-and-swap cell, a C site: the schema is shared across threads), born with each schema, so a
+ schema an update answers (withModel:, with_closed: and the others) never shares another schema's parts. The
+ retirements, the closed aliases and the parts are underscored fields, so their generated readers are engine
+ selectors, as rc6 keeps them private (_retired_by); model and registry are public, as before."
+PBSchema >> initialize
+  _retiredBy := PBSchema _retiredValue: (_retiredBy isNil ifTrue: [Dictionary new] ifFalse: [_retiredBy]).
+  _closed := PBSchema _closedValue: (_closed isNil ifTrue: [#()] ifFalse: [_closed]).
+  _parts := Atom on: _PBNameMap empty.
+
+"The closed aliases aCollection ({ type. alias } pairs) as a ValueSequence of ValueSequences."
+PBSchema class >> _closedValue: aCollection
+  | out |
+  out := ValueSequence new.
+  aCollection do: [:pair | out := out copyWith: (ValueSequence withAll: pair asArray)].
+  ^ out.
 
 "The retirements aMap ({ type. element name } -> op, a Dictionary) as the value a schema keeps: a ValueMap keyed by
  ValueSequences (Task 13c fix round 1: the Dictionary every session over a schema read was a mutable); a ValueMap
@@ -352,12 +362,12 @@ PBSchema class >> _sequenceValue: aValue
  answers the winner's value when the winner kept this key, else retries its own install over the new map."
 PBSchema >> _part: aKey ifAbsent: aBlock
   | current value |
-  current := parts value.
+  current := _parts value.
   (current includesKey: aKey) ifTrue: [^ current at: aKey].
   value := aBlock value.
   value isNil ifTrue: [^ nil].
-  [parts value: (current _with: aKey value: value) ifCurrent: current] whileFalse: [
-    current := parts value.
+  [_parts value: (current _with: aKey value: value) ifCurrent: current] whileFalse: [
+    current := _parts value.
     (current includesKey: aKey) ifTrue: [^ current at: aKey]].
   ^ value.
 
@@ -369,7 +379,7 @@ PBSchema >> writtenName: aTypeName name: aName where: aWhere
   current := self currentName: aTypeName name: aName.
   current = aName ifTrue: [^ aName].
   ((PBComposition linearizationOf: aTypeName in: model) anySatisfy: [:owner |
-      closed anySatisfy: [:pair | pair first = owner and: [pair last = aName]]]) ifTrue: [
+      _closed anySatisfy: [:pair | pair first = owner and: [pair last = aName]]]) ifTrue: [
     ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: aName) , ' is an alias of '
       , (PBStatements repr: current) , ' of ' , (PBStatements repr: aTypeName)
       , ', and its rename is complete: an alias is read, never written; write ' , (PBStatements repr: current)].
@@ -386,7 +396,7 @@ PBSchema >> registry
  over it, so this is the map they all read (rc6's Schema keeps it
  private too, _retired_by; phase 2 review, Important 2). A composed schema of the install audit is made over it."
 PBSchema >> _retiredBy
-  ^ retiredBy.
+  ^ _retiredBy.
 
 PBSchema >> entities
   ^ model at: 'entities'.
@@ -418,7 +428,7 @@ PBSchema >> _elementMapOf: aTypeName
   | key kept |
   (aTypeName isString and: [aTypeName isSymbol not]) ifFalse: [^ self _computeElements: aTypeName].
   key := 'elements ' , aTypeName.
-  kept := parts value.
+  kept := _parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   (self _entity: aTypeName) isNil ifTrue: [^ self _computeElements: aTypeName].
   ^ self _keepElementsOf: aTypeName key: key.
@@ -481,7 +491,7 @@ PBSchema >> checkNotRetired: aTypeName name: aName where: aWhere
   element := (self _elementMapOf: aTypeName) retiredNamed: aName.
   element isNil ifTrue: [^ self].
   owner := element at: 'inherited_from' ifAbsent: [aTypeName].
-  op := retiredBy at: (ValueSequence with: owner with: (element at: 'name')) ifAbsent: ['retire'].
+  op := _retiredBy at: (ValueSequence with: owner with: (element at: 'name')) ifAbsent: ['retire'].
   ^ PBValidationError signal: aWhere , ': ' , (PBStatements repr: aName) , ' of ' , (PBStatements repr: aTypeName)
     , ' is retired (the ' , (PBStatements repr: op) , ' migration of ' , owner , '.' , (element at: 'name')
     , '); a current read or write refuses it, it is not an absent attribute (a snapshot of an earlier version still reads it)'.
@@ -523,7 +533,7 @@ PBSchema >> _subtypesOf: aTypeName
   | key kept |
   (self _entity: aTypeName) isNil ifTrue: [^ self _computeSubtypes: aTypeName].
   key := 'subtypes ' , aTypeName.
-  kept := parts value.
+  kept := _parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   ^ self _keepSubtypes: aTypeName key: key.
 
@@ -551,7 +561,7 @@ PBSchema >> _aggregatesByEnd: aTypeName
   | key kept |
   (self _entity: aTypeName) isNil ifTrue: [^ self _computeAggregates: aTypeName].
   key := 'aggregates ' , aTypeName.
-  kept := parts value.
+  kept := _parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   ^ self _keepAggregates: aTypeName key: key.
 
@@ -592,7 +602,7 @@ PBSchema >> _singleEndsOf: aTypeName
   | key kept |
   (self _entity: aTypeName) isNil ifTrue: [^ self _computeSingleEnds: aTypeName].
   key := 'singleEnds ' , aTypeName.
-  kept := parts value.
+  kept := _parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   ^ self _keepSingleEnds: aTypeName key: key.
 
@@ -610,7 +620,7 @@ PBSchema >> _invariantsOf: aTypeName
   | key kept |
   (self _entity: aTypeName) isNil ifTrue: [^ NoPairs].
   key := 'invariants ' , aTypeName.
-  kept := parts value.
+  kept := _parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   ^ self _keepInvariantsOf: aTypeName key: key.
 
@@ -626,7 +636,7 @@ PBSchema >> _operandsOf: aTypeName at: aPosition
   | key kept |
   (self _entity: aTypeName) isNil ifTrue: [^ self _computeOperandsOf: aTypeName at: aPosition].
   key := 'operands ' , aTypeName , ' ' , aPosition printString.
-  kept := parts value.
+  kept := _parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   ^ self _keepOperandsOf: aTypeName at: aPosition key: key.
 
@@ -643,7 +653,7 @@ PBSchema >> _relKeysOf: aTypeName
   | key kept |
   (self _entity: aTypeName) isNil ifTrue: [^ PBSchema _sequenceValue: (PBConstraints keyedEnds: model type: aTypeName)].
   key := 'relKeys ' , aTypeName.
-  kept := parts value.
+  kept := _parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   ^ self _keepRelKeysOf: aTypeName key: key.
 
@@ -666,7 +676,7 @@ PBSchema >> endIndexOf: anOwner end: anEnd
   (element isNil or: [(self _isPartName: anOwner) not or: [(self _isPartName: anEnd) not]]) ifTrue: [
     ^ PBEndIndex schema: self owner: anOwner end: anEnd element: element].
   key := 'end ' , anOwner , ' ' , anEnd.
-  kept := parts value.
+  kept := _parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   ^ self _keepEndIndexOf: anOwner end: anEnd element: element key: key.
 
@@ -688,7 +698,7 @@ PBSchema >> keyedEndsOf: aTypeName attribute: anAttributeOrNil role: aRoleOrNil
     ^ self _computeKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil].
   key := 'keyed ' , aTypeName , ' ' , (anAttributeOrNil isNil ifTrue: ['-'] ifFalse: [anAttributeOrNil]) , ' '
     , (aRoleOrNil isNil ifTrue: ['-'] ifFalse: [aRoleOrNil]).
-  kept := parts value.
+  kept := _parts value.
   (kept includesKey: key) ifTrue: [^ kept at: key].
   ^ self _keepKeyedEnds: aTypeName attribute: anAttributeOrNil role: aRoleOrNil key: key.
 

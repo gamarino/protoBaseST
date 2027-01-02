@@ -653,8 +653,8 @@ PBKeyGroupIndex class >> _nilKey
  the key of a value. A rank sits between two integers here, so it compares below and above every
  key of the rank and never reaches a payload."
 PBKeyGroupIndex class >> _rankBoundsOf: anOrderKey
-  ^ { PBOrderKey basicNew _setRank: anOrderKey rank - (1 / 2) payload: nil.
-    PBOrderKey basicNew _setRank: anOrderKey rank + (1 / 2) payload: nil }.
+  ^ { PBOrderKey _rank: anOrderKey rank - (1 / 2) _payload: nil.
+    PBOrderKey _rank: anOrderKey rank + (1 / 2) _payload: nil }.
 
 "{ low order key. high order key. include low. include high } of a range term, within the
  operand's rank (keyed.py _range)."

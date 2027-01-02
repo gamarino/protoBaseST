@@ -167,7 +167,7 @@ problems := [:cs :outcomes | | out known total |
 "One schedule of seed s, the token aPlantOrNil (or nil) added twice: { the lease overlaps. whether every final
  add was acknowledged. whether every node holds one content. the problems on the committed roots. whether the
  restarted nodes read that content. the problems after the restart. the outcomes }."
-schedule := [:s :aPlantOrNil | | kit dbs drop dup cut phase outcomes finals agree sets after bs out pre post failures hung created tries |
+schedule := [:s :aPlantOrNil | | kit dbs drop dup cut phase outcomes finals agree sets after bs out pre post failures hung created tries backoff |
   LeaseCore reset.
   FaultWorker reset.
   FaultKit seed: s.
@@ -175,15 +175,17 @@ schedule := [:s :aPlantOrNil | | kit dbs drop dup cut phase outcomes finals agre
   kit openAll.
   "The setup commit is retried as the workers' commits are (run:retries: 100, backoff 1 to 200 ms): a build slower
    than the lease's send reserve leaves it a definite PBConflictError, nothing replicated (the engine refuses
-   conservatively), which a loaded machine meets; the test's progress, not its safety, depended on the timing."
+   conservatively), which a loaded machine meets; the test's progress, not its safety, depended on the timing. The
+   backoff's Random is seeded by the schedule's seed, as the rest of the schedule is."
   created := false.
+  backoff := Random seed: s.
   tries := 0.
   [created] whileFalse: [
     [(kit space: 'n0') newDatabase: 'db'. created := true]
       on: PBConflictError do: [:e |
         tries := tries + 1.
         tries > 100 ifTrue: [e pass].
-        (Future after: (PBDatabase backoffFor: tries - 1 low: 1 high: 200 random: Random new)) wait.
+        (Future after: (PBDatabase backoffFor: tries - 1 low: 1 high: 200 random: backoff)) wait.
         e return: nil]].
   dbs := ids collect: [:id | kit db: 'db' on: id].
   drop := #(0.05 0.1 0.15) at: s \\ 3 + 1.

@@ -40,10 +40,10 @@ protoST 0.20.1	calibrate-brace	1.0	Task 13d
 protoST 0.20.1	writer-tag	0	Task 13d
 protoST 0.20.1	format-features	0	Task 13d
 protoST 0.20.1	record-header	0	Task 13d
-protoST 0.20.1	push-and-cache	27	Task 13d
+protoST 0.20.1	push-and-cache	26	Task 13c fix round 2
 protoST 0.20.1	delta-plan	75	Task 13d
-protoST 0.20.1	trace-off	417.18	Task 13d
-protoST 0.20.1	second-session	22	Task 13d
+protoST 0.20.1	trace-off	398.18	Task 13c fix round 2
+protoST 0.20.1	second-session	19	Task 13c fix round 2
 protoST 0.20.1	element-lookup	0	Task 13d
 protoST 0.20.1	end-index	0	Task 13d
 protoST 0.20.1	keyed-ends	0	Task 13d

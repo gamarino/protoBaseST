@@ -587,7 +587,8 @@ PBAtom >> _installSlots: anArray memo: aMemo
    write group."
   memo isNil ifFalse: [^ PBUserError signal: 'PBAtom: the state is installed once'].
   memo := aMemo.
-  slots := anArray.
+  "The slots are a ValueSequence (Task 13c fix round 2), the values of the state over them."
+  slots := anArray isNil ifTrue: [nil] ifFalse: [anArray asValueSequence].
   ^ self.
 
 "A new, unsaved atom of this class whose slots are anArray, the values of the
@@ -668,7 +669,7 @@ PBAtom >> _publishMemo: aMemo
  field keeps the first, and every racer answers the installed memo."
 PBAtom >> _publishOid: anOid slots: anArray memo: aShape
   self _publishOid: anOid.
-  self compareAndSet: #slots from: nil to: anArray.
+  self compareAndSet: #slots from: nil to: (anArray isNil ifTrue: [nil] ifFalse: [anArray asValueSequence]).
   ^ self _publishMemo: aShape.
 
 "The load of a record the atom keeps as an envelope (PBAtom class >>
@@ -1357,7 +1358,7 @@ _PBRecordShape class >> for: aClass
  slotFields do not start with its superclass's (the literal accessors it
  inherits would read the wrong slots)."
 _PBRecordShape class >> build: aClass
-  | persisted slotFields inherited fields required ints optional |
+  | persisted slotFields inherited fields required ints optional same |
   aClass _checkRecordClass.
   persisted := Array withAll: aClass persistedFields.
   persisted asSet size = persisted size ifFalse: [
@@ -1379,8 +1380,14 @@ _PBRecordShape class >> build: aClass
     (fields includes: f) ifFalse: [
       ^ PBUserError signal: aClass name , ': the integer field ' , f printString , ' is not a persisted field'].
     ((required includes: f) ifTrue: [ints] ifFalse: [optional]) addLast: (fields indexOf: f)].
+  "The keys every state on this shape shares are ValueSequences (Task 13c fix round 2): a state keeps them as they
+   are (PBFrozenDict keeps a ValueSequence as it is), so they stay the identical object its _valuesIfKeys: and
+   _hasKeys: test, and fields stays persisted itself when it was."
+  same := fields == persisted.
+  persisted := persisted asValueSequence.
+  fields := same ifTrue: [persisted] ifFalse: [fields asValueSequence].
   ^ self basicNew _setPersisted: persisted index: (PBMapKeyIndex on: persisted) fields: fields
-    persistedSlots: (persisted collect: [:f | fields indexOf: f])
+    persistedSlots: (persisted collect: [:f | fields indexOf: f]) asArray
     integerSlots: ints asArray optional: optional asArray
     required: (Array withAll: required).
 
@@ -1532,8 +1539,11 @@ _PBRecordShape >> stateOfSlots: anArray carrying: aState
 "The slots of a record of this shape, given by a writer that has fewer values
  than fields: padded with nil (the fields it does not know are absent)."
 _PBRecordShape >> slotsPadded: anArray
-  anArray size = fields size ifTrue: [^ anArray].
-  ^ (1 to: fields size) asArray collect: [:i | i <= anArray size ifTrue: [anArray at: i] ifFalse: [nil]].
+  "A ValueSequence (Task 13c fix round 2): the atom keeps it as its slots, and a state over them keeps it as its
+   values, the identical object."
+  anArray size = fields size ifTrue: [^ anArray asValueSequence].
+  ^ ((1 to: fields size) asArray collect: [:i | i <= anArray size ifTrue: [anArray at: i] ifFalse: [nil]])
+    asValueSequence.
 
 "Checks the integer fields of aSlotArray, a record of anAtom: a required one
  must be an Integer (not a Boolean), an optional one nil or an Integer;

@@ -35,11 +35,6 @@ PBIndex>>_publishKeySpec:
 PBAtom>>_installSlots:memo:
 PBKeyNode>>_installSlots:memo:orderKey:
 PBNode class>>_initializeShapes
-_PBSequence>>_setItems:
-PBFrozenDict>>_setKeys:values:index:
-PBOrderKey>>_setRank:payload:
-PBMapKeyIndex>>_setIds:zoned:
-PBIdentityKey>>_setObject:
 _PBValueFrame>>_setKind:source:items:depth:
 PBMissing class>>_initializeDefault
 PBUndeclared class>>_initializeDefault
@@ -271,7 +266,6 @@ PBAgentQueryReader>>_setPolicy:
 PBQueryEnd>>_setSchema:owner:end:element:
 PBQueryReads>>_setEntities:
 PBEntityRecord>>_setRecordTypeName:
-PBSchema>>_setModel:registry:retiredBy:closed:
 PBEntityReader>>_setSession:
 PBComposedEntityReader>>_setSession:schema:
 PBFamilyNames>>_setMutables:prefixes:after:
@@ -342,3 +336,12 @@ _PBCatchUp>>_setPrevious:version:added:removed:
 # through PBObjectSpace>>_plant: (Atom swap, no assignment); and PBTransaction's built (the version its commit
 # made, PBTransaction>>committedVersion), an Atom made by _setDatabase:... above and set by _buildOn:stamp:
 # candidate: through its swap. Neither adds an assigning method.
+# Values phases 1 to 3, Task 13c fix round 2: the pre-birth initialize of a value class (protoST LANGUAGE.md 4.14.3),
+# the only place protoST lets a value's field be assigned, before the value exists: each field is a temporary preloaded
+# with what the generated constructor or a generated update was given. They turn the storage a birth is given into
+# values (an Array or an OrderedCollection a ValueSequence, a Dictionary a ValueMap) and make a schema's parts cell.
+_PBSequence>>initialize
+PBFrozenDict>>initialize
+PBOrderKey>>initialize
+PBMapKeyIndex>>initialize
+PBSchema>>initialize
